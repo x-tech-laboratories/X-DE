@@ -6,10 +6,11 @@ Each milestone ends with something that runs on a real device and numbers measur
 
 Prove that sharing one runtime works and saves what it should.
 
-- X-WebView split into target and backend: `HostLink` as an interface and a `Backend` that chooses it (done), then a
-  shared implementation and a window host that holds many apps. Standalone launches keep working unchanged.
+- X-WebView split into target and backend: `HostLink` as an interface and a `Backend` that chooses it, a shared
+  implementation, a window host that holds many apps, and a worker backend (done). Standalone launches keep working
+  unchanged.
 - X-DE's system process runs two apps at once, each app's main code in its own worker, and both apps' windows in one
-  window host with a WebKit context each.
+  window host with a WebKit context each (done: `x-de run`, checked in a real window host by `npm run smoke`).
 - `x-webview` hands an app to X-DE when X-DE is running.
 - The app registry reads each app's manifest, and the `x-de` command runs apps with `dev` and `run`.
 - One X-App app, such as X-Tasks, runs with its daemon as a worker.
@@ -57,8 +58,10 @@ See [Capacitor apps](apps.md#capacitor-apps).
 | Where     | Change                                                                       | Milestone |
 | --------- | ---------------------------------------------------------------------------- | --------- |
 | X-WebView | `HostLink` as an interface, and a `Backend` that chooses it (done)           | 1         |
-| X-WebView | A shared `HostLink` that tags messages with the app's id                     | 1         |
-| X-WebView | A window host that holds many apps                                           | 1         |
+| X-WebView | A shared `HostLink` that tags messages with the app's id (done)              | 1         |
+| X-WebView | A window host that holds many apps (done)                                    | 1         |
+| X-WebView | A worker backend, linking an app in a worker through a port (done)           | 1         |
+| X-WebView | Builds when npm installs it from git, as X-DE does                           | 1         |
 | X-WebView | The launcher hands apps to X-DE when it is running                           | 1         |
 | X-WebView | An armv7 package                                                             | 4         |
 | X-WebView | `wrap_app` writes the X-DE manifest from the app's `define_app`               | 5         |

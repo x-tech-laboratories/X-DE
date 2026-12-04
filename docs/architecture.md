@@ -45,10 +45,13 @@ X-WebView's `electron` module reaches the window host only through `host()` in `
    `spawn_host` starts a GJS host of the app's own over its standard input and output.
 2. **Done:** a `Backend` decides where an app's window host comes from (`start_host`) and how the app ends (`exit`).
    `standalone_backend` is the default; a desktop that hosts many apps calls `use_backend` before the app's main code
-   runs. X-DE's backend will return a link to the shared host, tagging every message with the app's id.
-3. The window host learns to hold many apps: windows, WebKit contexts, URL schemes and application names per app,
-   instead of the one app it reads from `X_WEBVIEW_APP_ID` and `X_WEBVIEW_APP_NAME` today.
-4. The `x-webview` launcher looks for X-DE's socket before starting anything.
+   runs.
+3. **Done:** the window host holds many apps, each attached as a session with its own windows, WebKit context, URL
+   schemes and theme choice. `SharedHost` starts it and links each app to its session, tagging every message with the
+   app's id.
+4. **Done:** `worker_backend` links an app's main code in a worker to its session through a `MessagePort`, which X-DE's
+   process serves with `serve_port`. X-DE's `x-de run` puts these together: see `src/system.ts`.
+5. The `x-webview` launcher looks for X-DE's socket before starting anything.
 
 What the runtime reads from `process.env` and `process` needs no change: a `worker_threads` worker gets its own copy
 of every module, its own `process.env` and `argv`, and `process.exit` in a worker ends only that worker. One exception:

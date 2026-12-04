@@ -1,0 +1,107 @@
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { SharedHost } from "@x-tech-laboratories/x-webview/host";
+import { describe, expect, it } from "vitest";
+
+import { resolve_app } from "../src/apps.ts";
+import { host_options, main, run, usage } from "../src/cli.ts";
+import { System } from "../src/system.ts";
+
+const fake_host = fileURLToPath(new URL("./support/fake_host.mjs", import.meta.url));
+const report_app = fileURLToPath(new URL("./fixtures/report_app", import.meta.url));
+
+// A copy of the report app under another name, so two can run side by side.
+function app_named(name: string): string {
+  const folder = mkdtempSync(join(tmpdir(), "x-de-app-"));
+  cpSync(report_app, folder, { recursive: true });
+  writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version: "1.0.0", main: "main.mjs", type: "module" }));
+  return folder;
+}
+
+function scratch(): { log: string; report: (name: string) => string } {
+  const folder = mkdtempSync(join(tmpdir(), "x-de-run-"));
+  return { log: join(folder, "host.log"), report: (name) => join(folder, `${name}.json`) };
+}
+
+function host_lines(log: string): unknown[] {
+  return existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
+}
+
+describe("System", () => {
+  it("runs two apps' main code in workers, each in its own session of one host, and detaches each as it quits", async () => {
+    const files = scratch();
+    const shared = new SharedHost({ gjs: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
+    await shared.ready;
+    const system = new System(shared, { ...process.env, ELECTRON_RUN_AS_NODE: "1" });
+    const apps = ["app-one", "app-two"].map((name) => ({ name, launch: resolve_app(app_named(name)) }));
+
+    const running = apps.map(({ name, launch }) => {
+      launch.environment.REPORT_FILE = files.report(name);
+      return system.open(launch);
+    });
+    expect(system.running).toEqual(["app-one", "app-two"]);
+    expect(await Promise.all(running.map((app) => app.ended))).toEqual([0, 0]);
+    expect(system.running).toEqual([]);
+    shared.stop();
+
+    for (const { name, launch } of apps) {
+      expect(JSON.parse(readFileSync(files.report(name), "utf8"))).toEqual({ name, in_worker: true, run_as_node: null, app_path: launch.app_path, title: null, stored_before: null });
+    }
+    const lines = host_lines(files.log);
+    for (const name of ["app-one", "app-two"]) {
+      expect(lines).toContainEqual({ attach: { app: name, name } });
+      expect(lines).toContainEqual(expect.objectContaining({ app: name, message: expect.objectContaining({ type: "create_window" }) }));
+      expect(lines).toContainEqual({ detach: name });
+    }
+  });
+
+  it("refuses an app that is already running, and stops the ones that are", async () => {
+    const files = scratch();
+    const shared = new SharedHost({ gjs: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
+    await shared.ready;
+    const system = new System(shared, { ...process.env, REPORT_STAY: "1" });
+    const launch = resolve_app(app_named("app-staying"));
+    launch.environment.REPORT_FILE = files.report("app-staying");
+
+    const app = system.open(launch);
+    expect(() => system.open(launch)).toThrow("app-staying is already running.");
+    while (!existsSync(files.report("app-staying"))) await new Promise((resolve) => setTimeout(resolve, 20));
+    await system.stop();
+
+    expect(await app.ended).toBe(1);
+    expect(system.running).toEqual([]);
+    expect(host_lines(files.log)).toContainEqual({ detach: "app-staying" });
+  });
+});
+
+describe("x-de run", () => {
+  it("runs every app given in one host until all have ended", async () => {
+    const files = scratch();
+    const folders = ["run-one", "run-two"].map(app_named);
+    process.env.REPORT_FILE = files.report("%name");
+    try {
+      const code = await run(folders, { gjs: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
+      expect(code).toBe(0);
+    } finally {
+      delete process.env.REPORT_FILE;
+    }
+    const attached = host_lines(files.log).filter((line) => typeof line === "object" && line !== null && "attach" in line);
+    expect(attached).toHaveLength(2);
+  });
+
+  it("refuses no apps, the same app twice, and commands it does not know", async () => {
+    await expect(run([])).rejects.toThrow(usage);
+    await expect(run([report_app, report_app])).rejects.toThrow("Each app can run only once.");
+    await expect(main(["dance"])).rejects.toThrow(usage);
+  });
+
+  it("sets the shared host up for the rendering mode asked for", () => {
+    const options = host_options({ X_WEBVIEW_GJS: "/bin/gjs", X_WEBVIEW_RENDERING: "software" });
+    expect(options.gjs).toBe("/bin/gjs");
+    expect(options.environment).toMatchObject({ X_WEBVIEW_RENDERING: "software", WEBKIT_DISABLE_COMPOSITING_MODE: "1", X_WEBVIEW_APP_ID: "x-de" });
+    expect(host_options({}).gjs).toBe("gjs");
+  });
+});

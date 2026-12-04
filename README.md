@@ -4,8 +4,8 @@ A Linux desktop environment where every app, and the desktop shell itself, is wr
 in one shared runtime. Building a full system app should be as easy as building a website, and the shell should be
 as easy to change as a web page.
 
-X-DE is at the design stage: nothing runs yet. These documents describe what it is meant to be and the decisions made
-so far.
+X-DE is early: its system process runs apps side by side in one shared runtime, with no shell yet. These documents
+describe what it is meant to be and the decisions made so far.
 
 ## The idea
 
@@ -27,6 +27,23 @@ little more than a browser tab in memory.
   [Halon](https://github.com/x-tech-laboratories/X-Themes), and extended with plugins.
 - **Old and small hardware.** WebKit draws through the GPU on OpenGL ES 2.0 devices that Chromium cannot use, such as
   the PinePhone and Google Glass.
+
+## Running apps
+
+```sh
+npm ci
+npm run build
+node dist/cli.js run <app>...
+```
+
+`x-de run` starts one X-WebView window host and runs each app in it, its main code in a worker of X-DE's process, until
+every app has ended. An app is an Electron app's folder, or a packaged app's launcher as X-WebView's `wrap_app` builds
+it, such as `/run/current-system/sw/bin/x-tasks-desktop`. X-DE needs what X-WebView needs: `gjs` with the GTK 3 and
+WebKitGTK 4.1 typelibs, found through `X_WEBVIEW_GJS` and `GI_TYPELIB_PATH`; `X_WEBVIEW_RENDERING` picks the rendering
+mode for every app.
+
+`npm test` runs the tests against a stand-in window host. `npm run smoke` runs two apps in a real window host on a
+private Xvfb display, and checks that both load in workers and keep their website data apart.
 
 ## Layer map
 

@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// The x-de command. `x-de run <app>...` starts one window host and runs each app in it, its main code in a worker,
+// until every app has ended. An app is an app folder or a packaged app's launcher.
+
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { host_environment, rendering_mode, SharedHost, type SpawnHostOptions } from "@x-tech-laboratories/x-webview/host";
+
+import { resolve_app } from "./apps.ts";
+import { System } from "./system.ts";
+
+export const usage = "usage: x-de run <app folder or packaged app launcher>...";
+
+// The shared host's own options: X-DE's environment, set up for the rendering mode X_WEBVIEW_RENDERING asks for.
+export function host_options(environment: NodeJS.ProcessEnv): SpawnHostOptions {
+  return { gjs: environment.X_WEBVIEW_GJS ?? "gjs", environment: host_environment(environment, rendering_mode(environment.X_WEBVIEW_RENDERING), "x-de") };
+}
+
+// Runs the apps in one host and settles with the highest exit code among them once all have ended.
+export async function run(targets: string[], options: SpawnHostOptions = host_options(process.env)): Promise<number> {
+  if (targets.length === 0) throw new Error(usage);
+  const launches = targets.map(resolve_app);
+  const ids = new Set(launches.map((launch) => launch.id));
+  if (ids.size !== launches.length) throw new Error("Each app can run only once.");
+
+  const shared = new SharedHost(options);
+  await shared.ready;
+  const system = new System(shared);
+  const stop = () => void system.stop();
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  try {
+    const codes = await Promise.all(launches.map((launch) => system.open(launch).ended));
+    return Math.max(0, ...codes);
+  } finally {
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
+    shared.stop();
+  }
+}
+
+export async function main(arguments_given: string[]): Promise<number> {
+  const [command, ...rest] = arguments_given;
+  if (command !== "run") throw new Error(usage);
+  return run(rest);
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (error: unknown) => {
+      console.error(error instanceof Error ? error.message : error);
+      process.exit(1);
+    },
+  );
+}
