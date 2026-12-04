@@ -76,17 +76,18 @@ before.
 
 X-DE lives in a local repository until the decision to publish it at `github.com/x-tech-laboratories/X-DE`.
 
-## Tentative: Capacitor apps as a kind of app
+## Capacitor apps are a kind of app
 
-Not decided. X-DE could be a Capacitor platform, answering Capacitor's bridge and its common plugins on the `x-de`
-module, so Capacitor and Ionic phone apps install on X-DE. See [Capacitor apps](apps.md#capacitor-apps-tentative).
+X-DE becomes a Capacitor platform, answering Capacitor's bridge and its common plugins on the `x-de` module, so
+Capacitor and Ionic phone apps, and X-apps' Android builds, install on X-DE. See [Capacitor apps](apps.md#capacitor-apps).
 
 **Not the interface layer.** Capacitor cannot replace the Electron API as what apps build against: it has no main
 process or daemon, so Electron apps and X-App apps' daemons have no place in it, and its desktop platform, the community
 Electron platform, runs on Chromium, which X-DE moved away from. X-App already uses Capacitor where it fits, wrapping
 its plugins for Android beside the Electron bridge on the desktop.
 
-**If it goes ahead,** it is a later milestone, after permissions.
+**When.** A later milestone, after the shell and permissions, since its plugins sit on the `x-de` module and the
+permission checks those milestones build.
 
 ## Open: who manages windows
 
