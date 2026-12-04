@@ -105,3 +105,31 @@ describe("x-de run", () => {
     expect(host_options({}).gjs).toBe("gjs");
   });
 });
+
+describe("x-de run's start", () => {
+  it("starts the apps before the window host is ready, and they still get their windows", async () => {
+    const files = scratch();
+    const slow_host = join(mkdtempSync(join(tmpdir(), "x-de-slow-")), "slow_host.mjs");
+    // A host that takes a while before it answers anything, as a real one does while GTK and WebKit start.
+    writeFileSync(slow_host, `#!/usr/bin/env node\nsetTimeout(() => import(${JSON.stringify(fake_host)}), 700);\n`, { mode: 0o755 });
+    process.env.REPORT_FILE = files.report("%name");
+    const started = Date.now();
+    try {
+      expect(await run([app_named("slow-one")], { gjs: slow_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } })).toBe(0);
+    } finally {
+      delete process.env.REPORT_FILE;
+    }
+    expect(JSON.parse(readFileSync(files.report("slow-one"), "utf8")).in_worker).toBe(true);
+    expect(Date.now() - started).toBeGreaterThan(700);
+  });
+
+  it("ends the apps and reports a window host that fails to start", async () => {
+    const files = scratch();
+    process.env.REPORT_FILE = files.report("%name");
+    try {
+      await expect(run([app_named("doomed-one")], { gjs: process.execPath, environment: process.env })).rejects.toThrow("shared window host stopped before it was ready");
+    } finally {
+      delete process.env.REPORT_FILE;
+    }
+  });
+});

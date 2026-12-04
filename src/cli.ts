@@ -24,14 +24,22 @@ export async function run(targets: string[], options: SpawnHostOptions = host_op
   const ids = new Set(launches.map((launch) => launch.id));
   if (ids.size !== launches.length) throw new Error("Each app can run only once.");
 
+  // Apps start while the window host does: each attach waits in the host's input until it reads it, so an app's own
+  // startup overlaps the host's instead of following it.
   const shared = new SharedHost(options);
-  await shared.ready;
   const system = new System(shared);
   const stop = () => void system.stop();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   try {
+    // A host that fails to start ends every app; the failure is what x-de reports, not how the apps ended.
+    let host_failure: { error: unknown } | null = null;
+    shared.ready.catch((error: unknown) => {
+      host_failure = { error };
+      void system.stop();
+    });
     const codes = await Promise.all(launches.map((launch) => system.open(launch).ended));
+    if (host_failure) throw (host_failure as { error: unknown }).error;
     return Math.max(0, ...codes);
   } finally {
     process.off("SIGINT", stop);
