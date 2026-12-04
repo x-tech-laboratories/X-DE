@@ -16,7 +16,8 @@ Prove that sharing one runtime works and saves what it should.
 - One X-App app, such as X-Tasks, runs with its daemon as a worker.
 - Runs under phoc on the PinePhone, without Phosh's shell, with gtk-layer-shell checked in the window host.
 - Measured as set out in [Devices](devices.md#what-to-measure-first), against the same two apps launched with
-  `x-webview` on their own.
+  `x-webview` on their own. First run: [three X-apps in X-DE](measurements/2026-12-04-pinephone-x-de.md) save 114 MB
+  against standalone, from the shared window host; workers and network processes are not yet cheaper.
 
 Done when both apps run side by side on the PinePhone and the memory saved is known.
 
