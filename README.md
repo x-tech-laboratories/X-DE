@@ -1,0 +1,50 @@
+# X-DE
+
+A Linux desktop environment where every app, and the desktop shell itself, is written with web technologies and runs
+in one shared runtime. Building a full system app should be as easy as building a website, and the shell should be
+as easy to change as a web page.
+
+X-DE is at the design stage: nothing runs yet. These documents describe what it is meant to be and the decisions made
+so far.
+
+## The idea
+
+A desktop of Electron apps is heavy because each app brings its own browser and its own Node: a few hundred MB on disk
+and a browser's worth of processes in memory, per app. X-DE runs every app in one runtime instead, the way Boot to
+Gecko and webOS ran every app in one web engine. Each app ships only its own code, so it is small on disk and costs
+little more than a browser tab in memory.
+
+- **One runtime.** [X-WebView](https://github.com/x-tech-laboratories/X-WebView) on the system WebKitGTK runs every
+  app: one Node process holds the apps' background work, and one window host draws their windows.
+- **Apps are X-App apps.** An app built on [X-App](https://github.com/x-tech-laboratories/X-App) to the
+  [Application Standard](https://x-tech-laboratories.github.io/standards/application/) runs on X-DE unchanged: its
+  daemon runs in the shared Node, and its page in the shared window host. Plain web apps and PWAs run too.
+- **Existing Electron apps drop in.** X-WebView already answers `import ... from "electron"` with its own module, so an
+  Electron app's built main process, preload and page run without Electron.
+- **A web shell you can mod.** The panels, launcher, notifications and lock screen are web pages, styled by
+  [Halon](https://github.com/x-tech-laboratories/X-Themes), and extended with plugins.
+- **Old and small hardware.** WebKit draws through the GPU on OpenGL ES 2.0 devices that Chromium cannot use, such as
+  the PinePhone and Google Glass.
+
+## Documents
+
+| Document                                   | What it covers                                                         |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| [Architecture](docs/architecture.md)       | The processes, the shared runtime, windows, permissions and memory      |
+| [Apps](docs/apps.md)                       | What an X-DE app is, its manifest, and how to build and run one        |
+| [Shell](docs/shell.md)                     | The desktop shell, its parts and how mods change it                    |
+| [Devices](docs/devices.md)                 | Desktops, the PinePhone and Google Glass, and their limits              |
+| [Decisions](docs/decisions.md)             | What was decided, why, and what was ruled out                          |
+| [Roadmap](docs/roadmap.md)                 | The milestones, starting with what the first one must prove            |
+
+## Related projects
+
+| Project    | Role in X-DE                                                                  |
+| ---------- | ----------------------------------------------------------------------------- |
+| X-WebView  | The runtime: Electron's API on WebKitGTK, grown into a host for every app     |
+| X-App      | The app base every X-DE app is built on, and the shell's widgets and plugins  |
+| Halon      | The system theme: tokens and widget styles for the shell and every app        |
+
+## License
+
+GPL-3.0-or-later.

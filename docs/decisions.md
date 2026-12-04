@@ -1,0 +1,77 @@
+# Decisions
+
+What has been decided about X-DE, why, and what was ruled out. A decision changes only by a new entry that says what
+replaced it and why.
+
+## Apps and the shell are written with web technologies
+
+Every app and the shell are HTML, CSS and TypeScript. Native code is an exception: WebAssembly, or a Node module the
+platform ships prebuilt.
+
+**Why.** Building a full system app should be as easy as building a website. Languages such as Rust, Java on Android or
+C with GTK make a system app a project of its own, which is why Dart and Flutter, Go and the web-based app frameworks
+came about. Web code also makes the shell moddable by anyone who can write a page.
+
+**Ruled out.** Tauri and other frameworks with a Rust or Go backend, for apps written for X-DE. Apps already built with
+them still run, as native windows.
+
+## One shared runtime
+
+Every app runs in one runtime, with only its own code shipped, instead of each app bringing its own browser and Node.
+
+**Why.** Each Electron app carries a few hundred MB of browser on disk and a browser's processes in memory. Sharing one
+runtime, as Boot to Gecko and webOS did, makes each app small and lets small devices hold many of them.
+
+## The runtime is X-WebView on WebKit
+
+X-DE's shared runtime is X-WebView, which runs Electron's API on the system WebKitGTK, grown from one app per process
+into one host for every app.
+
+**Why.**
+
+- WebKitGTK draws through the GPU on OpenGL ES 2.0 devices, where Chromium falls back to the CPU. On the PinePhone,
+  X-WebView measured 55 frames a second for a CSS animation with GPU compositing, against 19 on the CPU.
+- X-WebView already exists and is the Application Standard's Linux phone target, so every X-app is already meant to run
+  on it.
+- It answers `import ... from "electron"` itself, so existing Electron apps drop in.
+
+**Costs accepted.** Chromium-only web APIs (File System Access, WebUSB, Web Serial, Web Bluetooth) are not available,
+and some Electron APIs are not either; X-WebView's README keeps the list. Apps that need them run on real Electron as
+native windows.
+
+**Ruled out.**
+
+- Electron (Chromium) as the shared runtime: full Electron compatibility, but drawing on the CPU on OpenGL ES 2.0
+  devices, and a second runtime to keep beside X-WebView.
+- Both behind one API, WebKit on phones and Chromium on desktops: the most flexible, but two backends to keep.
+- Gecko, as Boot to Gecko used: Electron apps expect a Chromium-like engine, and WebKit is the closer match that also
+  has an Electron layer already written.
+
+## X-DE apps are X-App apps
+
+An X-DE app is an app built on X-App to the Application Standard. Plain web apps, PWAs and existing Electron apps run
+too.
+
+**Why.** The standard already splits every app into a daemon and UIs, which is what X-DE needs: the daemon runs with
+every window closed, and the page is a web page. Making X-DE apps X-App apps means every existing X-app runs on X-DE
+unchanged, and X-DE adds no second way to build apps.
+
+**Follow-up.** The Application Standard gains an X-DE row in its Stack per target table once X-DE runs an X-App app, not
+before.
+
+## The repository is local until published
+
+X-DE lives in a local repository until the decision to publish it at `github.com/x-tech-laboratories/X-DE`.
+
+## Open: who manages windows
+
+Not decided yet. The options, with X-WebView as the runtime:
+
+1. **An existing wlroots compositor** (phoc, labwc or sway), with the shell's parts as WebKit pages in layer-shell
+   surfaces and the window list from the foreign-toplevel protocol. Native Linux apps work, and there is no compositor
+   to write. Mods reach window placement only through what the compositor offers. Recommended, starting on phoc, which
+   Phosh already runs on the PinePhone.
+2. **One full-screen GTK window**, with the shell page placing each app's WebKit view inside it, as Boot to Gecko did.
+   Window management is all web code, but native apps cannot appear.
+3. **A compositor of X-DE's own**, built on wlroots. Full control, but a C or Zig codebase to keep, against the aim of
+   making everything as easy as a website.
