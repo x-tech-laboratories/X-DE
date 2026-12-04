@@ -89,15 +89,23 @@ its plugins for Android beside the Electron bridge on the desktop.
 **When.** A later milestone, after the shell and permissions, since its plugins sit on the `x-de` module and the
 permission checks those milestones build.
 
-## Open: who manages windows
+## Existing compositors manage windows
 
-Not decided yet. The options, with X-WebView as the runtime:
+phoc runs X-DE's windows on the PinePhone and Glass, without Phosh's shell, and labwc on desktops. The shell is WebKit
+pages in layer-shell surfaces and talks to the compositor only through standard Wayland protocols. See
+[Windows](architecture.md#windows).
 
-1. **An existing wlroots compositor** (phoc, labwc or sway), with the shell's parts as WebKit pages in layer-shell
-   surfaces and the window list from the foreign-toplevel protocol. Native Linux apps work, and there is no compositor
-   to write. Mods reach window placement only through what the compositor offers. Recommended, starting on phoc, which
-   Phosh already runs on the PinePhone.
-2. **One full-screen GTK window**, with the shell page placing each app's WebKit view inside it, as Boot to Gecko did.
-   Window management is all web code, but native apps cannot appear.
-3. **A compositor of X-DE's own**, built on wlroots. Full control, but a C or Zig codebase to keep, against the aim of
-   making everything as easy as a website.
+**Why.** Both compositors exist, are built on wlroots and composite through OpenGL ES 2.0; phoc already runs on the
+PinePhone and brings phone behaviour. Native Linux apps work with no extra code. Because the shell uses only standard
+protocols, the compositor can be replaced without touching the shell.
+
+**Costs accepted.** Window placement (where windows open, tiling, snapping) belongs to the compositor, so mods reach it
+only through what the compositor offers.
+
+**Ruled out.**
+
+- One full-screen GTK window with the shell placing each app's WebKit view inside it, as Boot to Gecko did: window
+  management would be all web code, but native apps could not appear.
+- A compositor of X-DE's own on wlroots: full control, but a C or Zig codebase to keep, against the aim of making
+  everything as easy as a website. It stays the fallback if placement mods turn out to matter, and needs no change to
+  the shell.

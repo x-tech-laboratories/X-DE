@@ -13,7 +13,7 @@ Prove that sharing one runtime works and saves what it should.
 - `x-webview` hands an app to X-DE when X-DE is running.
 - The app registry reads each app's manifest, and the `x-de` command runs apps with `dev` and `run`.
 - One X-App app, such as X-Tasks, runs with its daemon as a worker.
-- Runs under phoc on the PinePhone.
+- Runs under phoc on the PinePhone, without Phosh's shell, with gtk-layer-shell checked in the window host.
 - Measured as set out in [Devices](devices.md#what-to-measure-first), against the same two apps launched with
   `x-webview` on their own.
 
@@ -23,7 +23,8 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
 
 - The panel, launcher, notifications and window switcher as layer-shell pages, built with X-App's widgets and Halon.
 - The shell's parts written as bundled X-App plugins, with mods loaded from the user's folder, and safe mode.
-- [Who manages windows](decisions.md#open-who-manages-windows) settled before this starts.
+- Runs on phoc on the PinePhone and labwc on a desktop, through standard protocols only; see
+  [Windows](architecture.md#windows).
 
 ## 3. Permissions and lifecycle
 

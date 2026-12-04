@@ -75,7 +75,7 @@ each.
 ## Processes
 
 ```
-compositor (phoc, labwc or sway; see "Windows")
+compositor (phoc on phones and Glass, labwc on desktops; see "Windows")
 └── x-de system process (Node)
     ├── system services: app registry, permissions, lifecycle, memory
     ├── app A: main code in a worker, daemon in a worker
@@ -123,14 +123,35 @@ in the system process, and their windows are reopened when the host restarts.
 
 ## Windows
 
-Apps' windows are ordinary GTK windows, so they are ordinary Wayland windows to the compositor. Which compositor runs
-them is [still open](decisions.md#open-who-manages-windows). The recommended answer:
+Apps' windows are ordinary GTK windows, so they are ordinary Wayland windows to the compositor. X-DE writes no
+compositor of its own: see [the decision](decisions.md#existing-compositors-manage-windows).
 
-- An existing wlroots compositor (phoc on phones and Glass, labwc or sway on desktops) arranges and composites the
-  windows. These composite through OpenGL ES 2.0, which every target device has.
+| Device             | Compositor | Why                                                                              |
+| ------------------ | ---------- | -------------------------------------------------------------------------------- |
+| PinePhone, Glass   | phoc       | Phosh's compositor, already running on the PinePhone; phone behaviour built in    |
+| Desktops           | labwc      | Small stacking compositor configured with plain files; sway for tiling           |
+
+- phoc runs without Phosh's shell; X-DE's shell takes its place. It brings apps full screen by default, scaling,
+  rotation and the on-screen keyboard.
+- Both are built on wlroots and composite through OpenGL ES 2.0, which every target device has.
 - The shell's own parts are WebKit pages in layer-shell surfaces, through gtk-layer-shell, which GJS can use.
-- The shell learns about windows, and switches between them, through the foreign-toplevel protocol.
+- The shell talks to the compositor only through standard protocols both implement, so the compositor can be
+  swapped and the shell is the same code on every device:
+
+  | Protocol                     | What the shell uses it for                       |
+  | ---------------------------- | ------------------------------------------------ |
+  | wlr layer shell              | Its own surfaces: panel, launcher, notifications |
+  | wlr foreign toplevel management | The window list, switching and closing windows |
+  | ext session lock             | The lock screen                                  |
+  | wlr output management        | Screens, resolution and scale                    |
+  | ext idle notify              | Dimming, locking and memory management when idle |
+
+- Where windows open, tiling and snapping are the compositor's: mods change everything the shell draws, but window
+  placement only through what the compositor offers.
 - Native Linux apps, such as a terminal, appear beside X-DE apps with no extra work.
+
+Checked first, in milestone 1: phoc running without Phosh with X-DE's surfaces in its place, and gtk-layer-shell inside
+X-WebView's window host.
 
 ## Messages
 
