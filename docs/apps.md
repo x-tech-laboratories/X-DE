@@ -23,8 +23,9 @@ with `define_app`. X-DE runs both halves in its shared runtime:
 - the desktop app's main process and preload run through X-WebView, as the standard's Linux phone target already does;
 - the page draws with X-App's widgets and Halon's styles, so it matches the shell.
 
-Nothing in the app changes. X-App gains an X-DE entry point beside `run_desktop`, so an app's flake can package it for
-X-DE as it packages it for X-WebView today with `wrap_app`.
+Nothing in the app changes, and it is not packaged again: the X-WebView package its flake already makes with
+`wrap_app` runs standalone or on X-DE, as [One target, two backends](architecture.md#one-target-two-backends) sets
+out. `wrap_app` gains the X-DE manifest, written from the app's `define_app`.
 
 Once X-DE runs an X-App app, the Application Standard gains an X-DE row in its Stack per target table. Until then the
 standard is unchanged.

@@ -16,6 +16,8 @@ little more than a browser tab in memory.
 
 - **One runtime.** [X-WebView](https://github.com/x-tech-laboratories/X-WebView) on the system WebKitGTK runs every
   app: one Node process holds the apps' background work, and one window host draws their windows.
+- **Build once, run anywhere.** An app built for X-WebView runs standalone on any Linux desktop, or on X-DE as part of
+  the shared runtime, from the same package. The `x-webview` launcher picks whichever is there.
 - **Apps are X-App apps.** An app built on [X-App](https://github.com/x-tech-laboratories/X-App) to the
   [Application Standard](https://x-tech-laboratories.github.io/standards/application/) runs on X-DE unchanged: its
   daemon runs in the shared Node, and its page in the shared window host. Plain web apps and PWAs run too.

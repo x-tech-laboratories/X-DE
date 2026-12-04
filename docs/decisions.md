@@ -47,6 +47,19 @@ native windows.
 - Gecko, as Boot to Gecko used: Electron apps expect a Chromium-like engine, and WebKit is the closer match that also
   has an Electron layer already written.
 
+## Apps build once for X-WebView and run standalone or on X-DE
+
+X-WebView is split into the target and API apps build for, and the backend that runs them. An app built for X-WebView
+runs standalone, with its own Node and window host, or on X-DE, as a worker with its windows in the shared host, without
+being rebuilt. The `x-webview` launcher hands an app to X-DE when an X-DE session is running. See
+[One target, two backends](architecture.md#one-target-two-backends).
+
+**Why.** Run standalone, every app brings its own Node and window host, which is the cost X-DE exists to remove. Making
+X-DE a second backend of the same target, rather than a separate build target, means one package serves desktops with
+and without X-DE, and the `electron` module apps use is one piece of code in X-WebView.
+
+**Ruled out.** A separate X-DE build target: apps would be packaged twice, and the two `electron` modules would drift.
+
 ## X-DE apps are X-App apps
 
 An X-DE app is an app built on X-App to the Application Standard. Plain web apps, PWAs and existing Electron apps run

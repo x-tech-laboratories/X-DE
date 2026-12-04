@@ -10,10 +10,54 @@ X-WebView today runs one app per launch. Each app gets:
 - a GJS window host drawing its windows with GTK 3 and WebKitGTK 4.1, spoken to over JSON lines;
 - WebKit's own web and network processes for its pages.
 
-Ten apps therefore run ten Node processes, ten window hosts and ten network processes. X-DE runs one of each, and
-gives each app only what must be its own.
+Run that way, every app brings its own Node and window host, which is the cost X-DE exists to remove. X-DE does not
+replace X-WebView to remove it: it splits X-WebView into the target apps build for and the backend that runs them.
 
-| Part                          | X-WebView today, per app | X-DE                                                       |
+## One target, two backends
+
+An app is built once, for X-WebView, and runs on either of two backends without being rebuilt. Capacitor works the
+same way: an app is written against one API, and each platform supplies its own implementation.
+
+| Layer       | What it is                                                                          | Same on both backends |
+| ----------- | ----------------------------------------------------------------------------------- | --------------------- |
+| Target      | The built app folder: main code, preloads bundled at build time, pages and manifest  | Yes                   |
+| API         | The `electron` module in the main code, and its page side in the preload             | Yes                   |
+| Host link   | How the API reaches a window host: the messages of X-WebView's protocol              | Yes, the messages     |
+| Backend     | What answers those messages, and which processes the app gets                         | No                    |
+
+The two backends:
+
+- **Standalone.** What X-WebView does today: the app gets its own Node process and its own GJS window host. It suits a
+  desktop without X-DE, such as Phosh or GNOME, and it is how an app is tested on its own.
+- **X-DE.** The app's main code runs as a worker in X-DE's system process, and its windows are drawn by X-DE's one
+  window host. Every message the app's `electron` module sends is tagged with the app's id, and the host keeps each
+  app's windows, WebKit context and URL schemes apart.
+
+The `x-webview` launcher chooses: when an X-DE session is running, it hands the app to X-DE through X-DE's socket,
+`$XDG_RUNTIME_DIR/x-de/apps.sock`, and exits; otherwise it starts the app standalone. The same package, the same command
+and the same desktop file therefore work in both places, and nobody packages an app twice.
+
+### Where X-WebView splits
+
+X-WebView's code already has the seam. Its `electron` module reaches the window host only through `host()` in
+`src/node/runtime.ts`, which today makes a `HostLink` that starts a GJS process. The split:
+
+1. `HostLink` becomes an interface with two implementations: one that starts its own window host, as now, and one that
+   sends the same messages, tagged with the app's id, to a shared host.
+2. The window host learns to hold many apps: windows, WebKit contexts, URL schemes and application names per app,
+   instead of the one app it reads from `X_WEBVIEW_APP_ID` and `X_WEBVIEW_APP_NAME` today.
+3. What the runtime reads from `process.env` and `process` at start, such as the app's path, its folders and
+   `process.exit`, comes from a per-app context instead. A worker already gets its own copy of every module, so the
+   runtime's other state is per app without further change; `process.exit` in a worker ends only that worker.
+4. The `x-webview` launcher looks for X-DE's socket before starting anything.
+
+These changes belong in X-WebView, not X-DE, so that a standalone app and an app on X-DE run the same `electron`
+module. X-DE adds the system process that hosts the workers, the shared window host's lifecycle, the socket, and
+everything else on this page.
+
+### What each backend costs
+
+| Part                          | Standalone, per app      | X-DE                                                       |
 | ----------------------------- | ------------------------ | ---------------------------------------------------------- |
 | Node                          | one process per app      | one shared process, each app's main code in its own worker |
 | Window host (GJS, GTK)        | one per app              | one, drawing every app's windows                           |
@@ -21,8 +65,8 @@ gives each app only what must be its own.
 | WebKit web process            | per page                 | per app, so one app's page cannot take down another's      |
 | Daemon (X-App apps)           | its own Node process     | a worker in the shared Node, or its own process if untrusted |
 
-The changes this needs belong in X-WebView itself, so that a single app launched with `x-webview` and a full X-DE
-desktop run the same code.
+Ten apps run standalone start ten Node processes, ten window hosts and ten network processes; on X-DE they start one of
+each.
 
 ## Processes
 

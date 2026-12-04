@@ -6,8 +6,11 @@ Each milestone ends with something that runs on a real device and numbers measur
 
 Prove that sharing one runtime works and saves what it should.
 
-- X-WebView runs two apps at once in one Node process, each app's main code in its own worker with its own `electron`
-  module, and both apps' windows in one window host with a WebKit context each.
+- X-WebView split into target and backend: `HostLink` with a standalone and a shared implementation, a window host that
+  holds many apps, and per-app context in place of `process.env`. Standalone launches keep working unchanged.
+- X-DE's system process runs two apps at once, each app's main code in its own worker, and both apps' windows in one
+  window host with a WebKit context each.
+- `x-webview` hands an app to X-DE when X-DE is running.
 - The app registry reads each app's manifest, and the `x-de` command runs apps with `dev` and `run`.
 - One X-App app, such as X-Tasks, runs with its daemon as a worker.
 - Runs under phoc on the PinePhone.
@@ -36,7 +39,7 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
 
 ## 5. Packaging and the standard
 
-- X-App gains its X-DE entry point, and every X-app's flake can package it for X-DE.
+- `wrap_app` writes the X-DE manifest, so every X-app's existing X-WebView package installs on X-DE.
 - The Application Standard gains its X-DE row.
 - A NixOS module that boots straight into X-DE.
 
@@ -44,8 +47,11 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
 
 | Where     | Change                                                                       | Milestone |
 | --------- | ---------------------------------------------------------------------------- | --------- |
-| X-WebView | Several apps in one Node and one window host, each with its own `electron`   | 1         |
+| X-WebView | `HostLink` as an interface, with standalone and shared implementations      | 1         |
+| X-WebView | A window host that holds many apps                                           | 1         |
+| X-WebView | Per-app context in place of `process.env`, so main code runs as a worker     | 1         |
+| X-WebView | The launcher hands apps to X-DE when it is running                           | 1         |
 | X-WebView | An armv7 package                                                             | 4         |
-| X-App     | An X-DE entry point beside `run_desktop`                                     | 5         |
+| X-WebView | `wrap_app` writes the X-DE manifest from the app's `define_app`               | 5         |
 | X-App     | A sandbox for plugins from strangers, for shell mods                         | later     |
 | Standard  | The X-DE row in Stack per target                                             | 5         |
