@@ -89,6 +89,23 @@ three apps), although nothing that decides memory changed. One run each is not e
 50 MB or so: the phone's swap and caches differ from run to run, and PSS counts only what is resident. Memory figures
 from here on should be the median of several runs.
 
+## V8 settings for workers
+
+Whether V8's own settings make workers cheaper: X-DE ran the three apps under each setting twice, set before any worker
+started by [v8_flags.mjs](v8_flags.mjs), and [measure_worker_flags.sh](measure_worker_flags.sh) read X-DE's Node
+process once every page had loaded.
+
+| Setting                         | X-DE's Node, three apps |
+| ------------------------------- | ----------------------- |
+| Default                         | 141 MB, 162 MB          |
+| `--max-semi-space-size=1`       | 132 MB, 135 MB          |
+| `--lite-mode`                   | 156 MB, 157 MB          |
+| `--jitless`                     | crashed at start        |
+
+A smaller young generation saves 5 to 8 MB a worker, about the size of the noise between two runs of the same setting.
+Lite mode saves nothing. Jitless cannot be switched on once V8 is running, and slows every app. No setting brings a
+worker near the few MB the estimate assumed: the cost is the app's own code and X-WebView's, loaded once per isolate.
+
 ## Found along the way
 
 - **X-WebView crashed when its host died mid-write.** A window host going down stops reading before its exit is seen,
@@ -101,8 +118,9 @@ from here on should be the median of several runs.
 ## What to try next
 
 - Start apps' workers without waiting for the window host to be ready.
-- Make workers cheaper, or fewer: share one isolate between trusted apps, for example by running their main code in
-  `vm` contexts of one thread; or try V8's lighter settings for workers; then measure again.
+- Make workers fewer rather than cheaper: V8's settings barely move their cost (see above), so the remaining lever is
+  one isolate for several trusted apps, which means emulating each app's own `process` (environment, arguments,
+  exit) in one thread.
 - Share one network process between apps' contexts. WebKitGTK's 6.0 API keeps website data in network sessions rather
   than contexts, which may allow it; to be checked when the window host moves to GTK 4.
 - Run the daemons in X-DE too, where the same per-worker cost decides whether that saves anything.
