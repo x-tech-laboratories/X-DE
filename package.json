@@ -22,7 +22,7 @@
     "smoke": "scripts/smoke.sh"
   },
   "dependencies": {
-    "@x-tech-laboratories/x-webview": "github:x-tech-laboratories/X-WebView#3c6eadd9ef0ccccc39665031385cbb1ea03c51ec"
+    "@x-tech-laboratories/x-webview": "github:x-tech-laboratories/X-WebView#7abbf74a5cb475e6f2e7f3c799852e7d6a8355eb"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
