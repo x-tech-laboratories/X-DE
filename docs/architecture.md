@@ -39,17 +39,21 @@ and the same desktop file therefore work in both places, and nobody packages an 
 
 ### Where X-WebView splits
 
-X-WebView's code already has the seam. Its `electron` module reaches the window host only through `host()` in
-`src/node/runtime.ts`, which today makes a `HostLink` that starts a GJS process. The split:
+X-WebView's `electron` module reaches the window host only through `host()` in `src/node/runtime.ts`. The split:
 
-1. `HostLink` becomes an interface with two implementations: one that starts its own window host, as now, and one that
-   sends the same messages, tagged with the app's id, to a shared host.
-2. The window host learns to hold many apps: windows, WebKit contexts, URL schemes and application names per app,
+1. **Done:** `HostLink` is an interface. `ProtocolHostLink` speaks the protocol over any `HostConnection`, and
+   `spawn_host` starts a GJS host of the app's own over its standard input and output.
+2. **Done:** a `Backend` decides where an app's window host comes from (`start_host`) and how the app ends (`exit`).
+   `standalone_backend` is the default; a desktop that hosts many apps calls `use_backend` before the app's main code
+   runs. X-DE's backend will return a link to the shared host, tagging every message with the app's id.
+3. The window host learns to hold many apps: windows, WebKit contexts, URL schemes and application names per app,
    instead of the one app it reads from `X_WEBVIEW_APP_ID` and `X_WEBVIEW_APP_NAME` today.
-3. What the runtime reads from `process.env` and `process` at start, such as the app's path, its folders and
-   `process.exit`, comes from a per-app context instead. A worker already gets its own copy of every module, so the
-   runtime's other state is per app without further change; `process.exit` in a worker ends only that worker.
 4. The `x-webview` launcher looks for X-DE's socket before starting anything.
+
+What the runtime reads from `process.env` and `process` needs no change: a `worker_threads` worker gets its own copy
+of every module, its own `process.env` and `argv`, and `process.exit` in a worker ends only that worker. One exception:
+the single-instance lock writes and compares `process.pid`, which every worker in a process shares, so X-DE's backend
+handles single instances itself.
 
 These changes belong in X-WebView, not X-DE, so that a standalone app and an app on X-DE run the same `electron`
 module. X-DE adds the system process that hosts the workers, the shared window host's lifecycle, the socket, and

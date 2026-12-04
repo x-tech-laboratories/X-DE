@@ -6,8 +6,8 @@ Each milestone ends with something that runs on a real device and numbers measur
 
 Prove that sharing one runtime works and saves what it should.
 
-- X-WebView split into target and backend: `HostLink` with a standalone and a shared implementation, a window host that
-  holds many apps, and per-app context in place of `process.env`. Standalone launches keep working unchanged.
+- X-WebView split into target and backend: `HostLink` as an interface and a `Backend` that chooses it (done), then a
+  shared implementation and a window host that holds many apps. Standalone launches keep working unchanged.
 - X-DE's system process runs two apps at once, each app's main code in its own worker, and both apps' windows in one
   window host with a WebKit context each.
 - `x-webview` hands an app to X-DE when X-DE is running.
@@ -55,9 +55,9 @@ Not decided; see [Capacitor apps](apps.md#capacitor-apps-tentative). If it goes 
 
 | Where     | Change                                                                       | Milestone |
 | --------- | ---------------------------------------------------------------------------- | --------- |
-| X-WebView | `HostLink` as an interface, with standalone and shared implementations      | 1         |
+| X-WebView | `HostLink` as an interface, and a `Backend` that chooses it (done)           | 1         |
+| X-WebView | A shared `HostLink` that tags messages with the app's id                     | 1         |
 | X-WebView | A window host that holds many apps                                           | 1         |
-| X-WebView | Per-app context in place of `process.env`, so main code runs as a worker     | 1         |
 | X-WebView | The launcher hands apps to X-DE when it is running                           | 1         |
 | X-WebView | An armv7 package                                                             | 4         |
 | X-WebView | `wrap_app` writes the X-DE manifest from the app's `define_app`               | 5         |
