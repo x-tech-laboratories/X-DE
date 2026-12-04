@@ -76,7 +76,7 @@ in the system process, and their windows are reopened when the host restarts.
 ## Windows
 
 Apps' windows are ordinary GTK windows, so they are ordinary Wayland windows to the compositor. Which compositor runs
-them is decision [a7](decisions.md#open-who-manages-windows), still open. The recommended answer:
+them is [still open](decisions.md#open-who-manages-windows). The recommended answer:
 
 - An existing wlroots compositor (phoc on phones and Glass, labwc or sway on desktops) arranges and composites the
   windows. These composite through OpenGL ES 2.0, which every target device has.
