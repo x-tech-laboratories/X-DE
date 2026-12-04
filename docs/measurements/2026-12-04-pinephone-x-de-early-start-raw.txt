@@ -1,0 +1,66 @@
+already running: 5403 5789 
+x-webview command: /nix/store/0r7cwqxq8sv9jfixxv2k1ml1p87v4mvn-x-webview-0.1.0/bin/x-webview
+## baseline at 1796362552 MemAvailable_kB=1498728
+pid=5403 ppid=2610 pss_kB=39825 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-tasks-desktop/lib/x-tasks-desktop/out/main/daemon.js 
+pid=5789 ppid=2610 pss_kB=49981 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-fitness-desktop/lib/x-fitness-desktop/out/main/daemon.js 
+## run 1 (x-tasks): every page clock seen 11100 ms after launch (each clock prints 3 s after its load)
+[x-webview]    915 ms  launcher started
+[x-webview]   3465 ms  starting the window host
+[x-webview]   3610 ms  window host ready
+[x-webview] page clock for window 1: {"text":"Skip to content\n☰\nX-Tasks\nAll tasks\n0 left\nList\nTable\nBoard\nCalendar\nGantt\n\nNothing here yet.","elements":313,"dom_ready":2690,"loaded":2690,"errors":[],"viewport":[480,881,2],"first_paint":3601} ms after its navigation began
+## run 1 with x-tasks open at 1796362584 MemAvailable_kB=1175128
+pid=5403 ppid=2610 pss_kB=36966 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-tasks-desktop/lib/x-tasks-desktop/out/main/daemon.js 
+pid=5789 ppid=2610 pss_kB=47367 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-fitness-desktop/lib/x-fitness-desktop/out/main/daemon.js 
+pid=13961 ppid=13915 pss_kB=87876 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js ~/.cache/x-de-run/dist/cli.js run x-tasks-desktop/bin/x-
+pid=13972 ppid=13961 pss_kB=114398 gjs-1.90.1/bin/gjs -m ~/.cache/x-de-run/node_modules/@x-tech-laboratories/x-webview/dist/host/main.js 
+pid=14018 ppid=13972 pss_kB=37647 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitNetworkProcess 2 21 
+pid=14021 ppid=13972 pss_kB=163370 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitWebProcess 4 23 
+## run 1 closed: 13961 13972 14018 14021
+## run 2 (x-tasks x-fitness): every page clock seen 13523 ms after launch (each clock prints 3 s after its load)
+[x-webview]   1074 ms  launcher started
+[x-webview]   1117 ms  launcher started
+[x-webview]   4024 ms  starting the window host
+[x-webview]   4024 ms  starting the window host
+[x-webview]   4160 ms  window host ready
+[x-webview]   4178 ms  window host ready
+[x-webview] page clock for window 1: {"first_paint":4722,"elements":150,"text":"Skip to content\n☰\nX-Fitness\nOverview\n\nToday and the last few weeks across diet, training and body.","errors":[],"loaded":2352,"dom_ready":2351,"viewport":[480,881,2]} ms after its navigation began
+[x-webview] page clock for window 1: {"first_paint":5208,"elements":36,"dom_ready":3908,"loaded":3908,"text":"Skip to content\n☰\nX-Tasks","errors":[],"viewport":[480,881,2]} ms after its navigation began
+## run 2 with x-tasks x-fitness open at 1796362635 MemAvailable_kB=992984
+pid=5403 ppid=2610 pss_kB=36996 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-tasks-desktop/lib/x-tasks-desktop/out/main/daemon.js 
+pid=5789 ppid=2610 pss_kB=50142 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-fitness-desktop/lib/x-fitness-desktop/out/main/daemon.js 
+pid=14191 ppid=13915 pss_kB=129782 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js ~/.cache/x-de-run/dist/cli.js run x-tasks-desktop/bin/x-
+pid=14204 ppid=14191 pss_kB=118745 gjs-1.90.1/bin/gjs -m ~/.cache/x-de-run/node_modules/@x-tech-laboratories/x-webview/dist/host/main.js 
+pid=14250 ppid=14204 pss_kB=32000 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitNetworkProcess 2 21 
+pid=14253 ppid=14204 pss_kB=127052 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitWebProcess 4 23 
+pid=14256 ppid=14204 pss_kB=32294 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitNetworkProcess 5 30 
+pid=14257 ppid=14204 pss_kB=128064 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitWebProcess 7 30 
+## run 2 closed: 14191 14204 14250 14253 14256 14257
+## run 3 (x-tasks x-fitness x-budget): every page clock seen 18709 ms after launch (each clock prints 3 s after its load)
+[x-webview]   1106 ms  launcher started
+[x-webview]   1120 ms  launcher started
+[x-webview]   1120 ms  launcher started
+[x-webview]   3143 ms  starting the window host
+[x-webview]   4338 ms  starting the window host
+[x-webview]   4370 ms  starting the window host
+[x-webview]   5703 ms  window host ready
+[x-webview]   5710 ms  window host ready
+[x-webview]   5716 ms  window host ready
+[x-webview] page clock for window 1: {"errors":[],"loaded":3087,"elements":11,"text":"","viewport":[480,881,2],"dom_ready":3086} ms after its navigation began
+[x-webview] page clock for window 1: {"elements":150,"text":"Skip to content\n☰\nX-Fitness\nOverview\n\nToday and the last few weeks across diet, training and body.","dom_ready":4141,"errors":[],"viewport":[480,881,2],"loaded":4142} ms after its navigation began
+[x-webview] page clock for window 1: {"elements":36,"text":"Skip to content\n☰\nX-Tasks","dom_ready":6037,"errors":[],"viewport":[480,881,2],"loaded":6038} ms after its navigation began
+## run 3 with x-tasks x-fitness x-budget open at 1796362691 MemAvailable_kB=863020
+pid=5403 ppid=2610 pss_kB=35403 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-tasks-desktop/lib/x-tasks-desktop/out/main/daemon.js 
+pid=5789 ppid=2610 pss_kB=44531 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-fitness-desktop/lib/x-fitness-desktop/out/main/daemon.js 
+pid=14491 ppid=13915 pss_kB=142936 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js ~/.cache/x-de-run/dist/cli.js run x-tasks-desktop/bin/x-
+pid=14504 ppid=14491 pss_kB=122843 gjs-1.90.1/bin/gjs -m ~/.cache/x-de-run/node_modules/@x-tech-laboratories/x-webview/dist/host/main.js 
+pid=14545 ppid=14491 pss_kB=84621 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-budget-desktop/lib/x-budget-desktop/out/main/daemon.js 
+pid=14548 ppid=14504 pss_kB=28628 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitNetworkProcess 2 21 
+pid=14557 ppid=14504 pss_kB=89903 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitWebProcess 4 23 
+pid=14562 ppid=14504 pss_kB=28603 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitNetworkProcess 5 31 
+pid=14563 ppid=14504 pss_kB=92721 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitWebProcess 7 31 
+pid=14575 ppid=14504 pss_kB=14648 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitNetworkProcess 8 39 
+pid=14579 ppid=14504 pss_kB=107280 webkitgtk-2.54.3+abi=4.1/libexec/webkit2gtk-4.1/WebKitWebProcess 10 39 
+## run 3 closed: 14491 14504 14545 14548 14557 14562 14563 14575 14579
+## after closing at 1796362709 MemAvailable_kB=1567308
+pid=5403 ppid=2610 pss_kB=40186 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-tasks-desktop/lib/x-tasks-desktop/out/main/daemon.js 
+pid=5789 ppid=2610 pss_kB=48803 nodejs-24.22.3/bin/node x-webview-0.1.0/lib/x-webview/dist/node/cli.js x-fitness-desktop/lib/x-fitness-desktop/out/main/daemon.js 

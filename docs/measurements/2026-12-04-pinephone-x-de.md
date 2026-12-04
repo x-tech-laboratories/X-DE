@@ -69,6 +69,26 @@ before the first app. Two things stand out in the timing log:
 - The gain the shared host promises, an app opening without starting a host, needs X-DE to be running before the app
   is launched: that is the launcher hand-off, still to come.
 
+## Starting apps with the host
+
+X-DE then started each app's worker straight away instead of after the window host was ready (X-DE 1e092a8), and the
+same three runs were made again. Raw output:
+[2026-12-04-pinephone-x-de-early-start-raw.txt](2026-12-04-pinephone-x-de-early-start-raw.txt).
+
+| Run                    | Every page clock seen, before | After  |
+| ---------------------- | ----------------------------- | ------ |
+| X-Tasks                | 13.9 s                        | 11.1 s |
+| X-Tasks, X-Fitness     | 19.4 s                        | 13.5 s |
+| All three              | 19.7 s                        | 18.7 s |
+
+X-Tasks now loads about 8.1 s after launch, against 10.7 s standalone, so a cold X-DE launch is already faster than a
+standalone one. The three-app run gains least; X-Budget's daemon, started cold, is the likely reason.
+
+Memory in these runs came out higher than in the first, in every process alike (394, 555 and 613 MB for one, two and
+three apps), although nothing that decides memory changed. One run each is not enough to tell X-DE's memory to within
+50 MB or so: the phone's swap and caches differ from run to run, and PSS counts only what is resident. Memory figures
+from here on should be the median of several runs.
+
 ## Found along the way
 
 - **X-WebView crashed when its host died mid-write.** A window host going down stops reading before its exit is seen,
