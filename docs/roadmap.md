@@ -43,6 +43,14 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
 - The Application Standard gains its X-DE row.
 - A NixOS module that boots straight into X-DE.
 
+## Tentative: Capacitor apps
+
+Not decided; see [Capacitor apps](apps.md#capacitor-apps-tentative). If it goes ahead:
+
+- X-DE registers as a Capacitor platform, and answers Capacitor's page-side bridge.
+- Capacitor's common plugins are implemented on the `x-de` module and its permission checks.
+- One Ionic or Capacitor phone app, and one X-App app's Android build, run on X-DE.
+
 ## Changes outside this repository
 
 | Where     | Change                                                                       | Milestone |

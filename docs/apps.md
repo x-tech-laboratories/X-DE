@@ -11,6 +11,7 @@ What runs on X-DE, how an app describes itself, and how to build one.
 | Web app             | A folder with a manifest and pages, with or without a background script | Its pages, and its script as main code           |
 | PWA                 | A site with a web app manifest                                     | Its pages, in a window of its own, with its own storage |
 | Native Linux app    | Any Wayland or X11 program                                         | Nothing: the compositor shows it beside X-DE apps      |
+| Capacitor app (tentative) | A Capacitor or Ionic app's built web assets                  | Its pages, with Capacitor's plugins answered by X-DE   |
 
 ### X-App apps
 
@@ -45,6 +46,23 @@ to review before the app first runs.
 The smallest app is a folder with a `manifest.json` and an `index.html`, and an optional background script for work
 that runs with its windows closed. It needs no build step and no framework, though it can use any. A PWA installed from
 a site is kept the same way, with its pages loaded from the site and its storage kept apart from every other app.
+
+### Capacitor apps (tentative)
+
+Not decided yet: this section describes a possible later addition, not part of the plan.
+
+Capacitor supports third-party platforms beside Android and iOS, so X-DE could be one. X-DE would answer Capacitor's
+page-side bridge, and implement Capacitor's common plugins (App, Preferences, Filesystem, Local Notifications, Share,
+Device, Network, Status Bar and Haptics) on the `x-de` module, checked against the app's permissions like every other
+call. Capacitor and Ionic apps built for phones would then install on X-DE much as Android apps install on a phone, and
+X-App's phone modules, which wrap Capacitor plugins on Android, would work there too.
+
+What it would not do is replace the Electron API as X-DE's interface. A Capacitor app is a page calling plugins, with
+no main process and no daemon, so it cannot carry an Electron app's main process or an X-App app's daemon. It would be
+one more kind of app, beside web apps and PWAs.
+
+If it goes ahead, it comes after [permissions](roadmap.md#3-permissions-and-lifecycle), since its plugins would sit
+on the permission checks that milestone builds.
 
 ## The manifest
 

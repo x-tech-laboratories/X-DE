@@ -28,6 +28,12 @@ little more than a browser tab in memory.
 - **Old and small hardware.** WebKit draws through the GPU on OpenGL ES 2.0 devices that Chromium cannot use, such as
   the PinePhone and Google Glass.
 
+## Layer map
+
+![X-DE layer map: apps, shell, frameworks, the app-facing API, runtime backends, engine, display, OS and hardware](docs/layer-map.png)
+
+The source is [docs/layer-map.drawio](docs/layer-map.drawio), editable in draw.io. Export the PNG again after changing it.
+
 ## Documents
 
 | Document                                   | What it covers                                                         |
