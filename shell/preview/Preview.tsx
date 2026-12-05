@@ -6,15 +6,22 @@ import { useEffect, useMemo } from "react";
 import type { DeviceClass, WindowInfo } from "../bridge.ts";
 import { DesktopShell } from "../desktop/DesktopShell.tsx";
 import { GlassShell } from "../glass/GlassShell.tsx";
+import { PhoneShell } from "../phone/PhoneShell.tsx";
 import { corner_actions, corners, with_widgets, type ShellSettings, type SlidePlace } from "../settings.ts";
 import { StandInBridge } from "../stand_in.ts";
 import { use_system } from "../use_system.ts";
 import { glass_apps } from "../glass/slideshow.ts";
 
-const devices: [DeviceClass, string][] = [["desktop", "Desktop"], ["glass", "Glass"]];
+const devices: [DeviceClass, string][] = [["desktop", "Desktop"], ["phone", "Phone"], ["glass", "Glass"]];
+
+export function device_from(search: string): DeviceClass {
+  const asked = new URLSearchParams(search).get("device");
+  return asked === "phone" || asked === "glass" ? asked : "desktop";
+}
 
 export function Preview() {
-  const bridge = useMemo(() => new StandInBridge({ device: "desktop" }), []);
+  // ?device=phone or ?device=glass opens the preview on that device, for a link or a screenshot.
+  const bridge = useMemo(() => new StandInBridge({ device: device_from(location.search) }), []);
   const system = use_system(bridge);
   const device = system.device.class;
   const set = (change: (settings: ShellSettings) => ShellSettings) => bridge.update_settings(change);
@@ -109,6 +116,17 @@ export function Preview() {
             <p className="preview_note">Super opens the overview, Super+A the launcher, Escape closes. Browsers may keep Super for themselves; the top-left corner works too.</p>
           </>
         )}
+        {device === "phone" && (
+          <fieldset>
+            <legend>Navigation</legend>
+            {(["gestures", "buttons"] as const).map((navigation) => (
+              <label key={navigation}>
+                <input type="radio" name="navigation" checked={system.settings.phone.navigation === navigation} onChange={() => set((s) => ({ ...s, phone: { ...s.phone, navigation } }))} /> {navigation === "gestures" ? "Gesture handle" : "Back, Home and apps buttons"}
+              </label>
+            ))}
+            <p className="preview_note">Drag down from the status bar for the sheet, twice for every tile. On the handle, swipe up for home, hold for the open apps, sideways to change app.</p>
+          </fieldset>
+        )}
         {device === "glass" && (
           <>
             <fieldset>
@@ -167,6 +185,8 @@ export function Preview() {
       <div className={`preview_screen preview_${device}`} style={{ width: system.device.width, height: system.device.height }}>
         {device === "glass" ? (
           <GlassShell bridge={bridge} />
+        ) : device === "phone" ? (
+          <PhoneShell bridge={bridge} window_view={(window) => <Frame window={window} />} />
         ) : (
           <DesktopShell bridge={bridge} thumbnail={(window) => <Frame window={window} small />}>
             <Windows windows={system.windows} active={system.workspaces.find((space) => space.active)?.id} focus={(id) => bridge.focus(id)} />

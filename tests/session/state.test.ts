@@ -93,6 +93,7 @@ describe("SessionState", () => {
     const { state } = make();
     expect(state.call("open_link", ["x-tasks://task/1"])).toBeUndefined();
     expect(state.call("lock", [])).toBeUndefined();
+    expect(state.call("back", [])).toBeUndefined();
     state.call("set_status", [{ volume: 20 }]);
     expect(state.state().status.volume).toBe(20);
     const settings = default_settings();

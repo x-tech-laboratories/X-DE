@@ -1,0 +1,40 @@
+/* The phone shell on Halon's tokens: a 28 px status bar, the app or the home screen, and the navigation at the foot. */
+
+.phone { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; background: var(--surface-root); color: var(--text-body); font-family: var(--font-family-interface); font-size: var(--text-control); }
+.phone button { font: inherit; color: inherit; cursor: pointer; }
+:where(.phone) button { height: auto; }
+.phone ul { margin: 0; padding: 0; list-style: none; }
+
+.phone_status { flex: none; height: 28px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-5); background: var(--surface-shell, var(--surface-secondary)); font-weight: 600; touch-action: none; user-select: none; }
+.phone_status_icons { display: flex; align-items: center; gap: var(--space-3); }
+.phone_status_icons span { display: inline-flex; align-items: center; gap: 2px; }
+
+.phone_body { flex: 1; min-height: 0; position: relative; overflow: auto; }
+.phone_app { position: absolute; inset: 0; }
+
+.phone_home { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-6) var(--space-5); }
+.phone_grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-5) var(--space-3); }
+.phone_grid button { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); border: 0; background: none; padding: var(--space-3) 0; font-size: var(--text-caption); }
+.phone_grid span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.phone_switcher { height: 100%; display: flex; align-items: center; }
+.phone_switcher ul { display: flex; gap: var(--space-5); padding: var(--space-6); overflow-x: auto; scroll-snap-type: x mandatory; }
+.phone_card { flex: none; width: 220px; height: 380px; position: relative; scroll-snap-align: center; border-radius: 16px; background: var(--surface-default); box-shadow: 0 12px 32px var(--shadow-floating); touch-action: pan-x; }
+.phone_card_open { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); border: 0; background: none; }
+.phone_card .desk_row_close { position: absolute; top: var(--space-3); right: var(--space-3); border: 0; background: none; }
+
+.phone_sheet { position: absolute; z-index: 5; top: 28px; left: 0; right: 0; max-height: calc(100% - 28px); box-sizing: border-box; overflow: auto; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); background: var(--surface-shell, var(--surface-secondary)); border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; box-shadow: 0 12px 32px var(--shadow-floating); }
+.phone_tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.phone_tiles .desk_tile { width: 100%; flex-direction: row; justify-content: flex-start; align-items: center; gap: var(--space-4); }
+.phone_tiles .desk_tile_on { background: var(--accent); color: var(--text-on-accent, #fff) !important; }
+.phone_sliders { display: flex; flex-direction: column; gap: var(--space-3); }
+.phone_sliders label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.phone_notices { display: flex; flex-direction: column; gap: var(--space-3); }
+.phone_notices .desk_notice { position: relative; padding: var(--space-4); padding-right: 40px; border-radius: var(--radius-default); background: var(--surface-default); }
+.phone_notices .desk_row_close { position: absolute; top: var(--space-3); right: var(--space-3); border: 0; background: none; }
+.phone_sheet_close { align-self: center; border: 0; background: none; padding: var(--space-3); }
+.phone_sheet_close span, .phone_handle span { display: block; width: 96px; height: 4px; border-radius: 2px; background: var(--text-tertiary); }
+
+.phone_handle { flex: none; height: 20px; display: flex; align-items: center; justify-content: center; background: var(--surface-root); touch-action: none; cursor: grab; }
+.phone_buttons { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-around; background: var(--surface-shell, var(--surface-secondary)); }
+.phone_buttons button { width: 64px; height: 40px; border: 0; background: none; color: var(--text-secondary) !important; }

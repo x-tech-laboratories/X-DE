@@ -312,7 +312,7 @@ export function Sidebar({ system, bridge, search }: { system: SystemState; bridg
 // ---------------------------------------------------------------------------------------------------------------------
 // Search, shared by the launcher and the overview
 
-function use_search(bridge: ShellBridge, query: string): SearchResult[] {
+export function use_search(bridge: ShellBridge, query: string): SearchResult[] {
   const [results, set_results] = useState<SearchResult[]>([]);
   useEffect(() => {
     let current = true;
@@ -330,7 +330,7 @@ export function open_result(bridge: ShellBridge, result: SearchResult) {
   else bridge.open_link(result.id);
 }
 
-function Results({ results, system, bridge, done }: { results: SearchResult[]; system: SystemState; bridge: ShellBridge; done: () => void }) {
+export function Results({ results, system, bridge, done }: { results: SearchResult[]; system: SystemState; bridge: ShellBridge; done: () => void }) {
   const groups: [SearchResult["kind"], string][] = [["app", "Apps"], ["item", "Items"], ["window", "Windows"]];
   return (
     <div className="desk_results">
@@ -365,7 +365,7 @@ function Results({ results, system, bridge, done }: { results: SearchResult[]; s
   );
 }
 
-function SearchField({ query, set_query, label, on_enter }: { query: string; set_query: (query: string) => void; label: string; on_enter: () => void }) {
+export function SearchField({ query, set_query, label, on_enter }: { query: string; set_query: (query: string) => void; label: string; on_enter: () => void }) {
   return (
     <label className="desk_search">
       <Icon icon={SearchIcon} />
@@ -508,7 +508,7 @@ function NoticeList({ notices, system, bridge, clock }: { notices: Notice[]; sys
   );
 }
 
-function NoticeBody({ notice, system, clock }: { notice: Notice; system: SystemState; clock: number }) {
+export function NoticeBody({ notice, system, clock }: { notice: Notice; system: SystemState; clock: number }) {
   return (
     <div className="desk_notice_body">
       <span className="desk_detail">

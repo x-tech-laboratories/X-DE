@@ -241,6 +241,13 @@ For river on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, 
 - **Lock screen**: the clock large, the [widgets](#widgets) the user put there, the notifications the user allows
   while locked, and a PIN pad on a swipe up.
 
+Built so far, in the preview (`npm run shell`, or `?device=phone`): the status bar, the sheet pulled down from it with
+four tiles and the notifications and every tile with the sliders on a second pull, the launcher as home with search,
+apps full screen, the gesture handle (a swipe up home, a held swipe the open apps, sideways the app used before or
+after), the buttons with Back, Home and the open apps, and the switcher's cards closing on a swipe up. Back reaches the
+system as the bridge's `back`, which waits on WPE-Node's driver to ask a page to go back. Still to come: the
+notification banner, the on-screen keyboard, the lock screen, and the phone's surfaces on X-DE.
+
 ### Glass
 
 For river on Google Glass: 640 by 360, driven by the touchpad on the side, with no keyboard and no touchscreen. The
@@ -397,6 +404,8 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `src/shell/settings.ts`       | The shell's settings and their defaults                                           |
 | `shell/stand_in.ts`           | A system in memory with made-up apps, windows and notifications, for the preview and tests |
 | `shell/remote.ts`             | The bridge on X-DE: the system process's state, handed over through the preload  |
+| `shell/phone/PhoneShell.tsx`  | The phone: status bar, sheet, home, open apps, and gestures or buttons            |
+| `shell/phone/gestures.ts`     | What a swipe on the handle or a pull on the status bar means                      |
 | `shell/glass/slideshow.ts`    | Glass's slideshow as plain functions: the slides, moving on, pinning, Other apps  |
 | `shell/glass/GlassShell.tsx`  | Glass's page                                                                      |
 | `shell/desktop/parts.tsx`     | The top bar, dock, sidebar, launcher, sheet, overview, popups and window switcher |

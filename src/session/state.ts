@@ -36,6 +36,7 @@ export const session_calls = [
   "show_home",
   "pin",
   "open_panel",
+  "back",
 ] as const;
 export type SessionCall = (typeof session_calls)[number];
 
@@ -138,6 +139,8 @@ export class SessionState {
         for (const window of this.#view.windows) if (window.workspace === this.#view.workspace && !window.minimized) this.#options.send(`minimize ${window.id}`);
         return undefined;
       case "lock":
+      case "back":
+        // The lock screen and an app's Back wait on WPE-Node: a session-lock surface, and the driver's call into a page.
         return undefined;
       case "dismiss":
         this.#notices = this.#notices.filter((notice) => notice.id !== first);

@@ -34,7 +34,7 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
 
 - The panel, launcher, notifications and window switcher as layer-shell pages, built with X-App's widgets and Halon.
   Started on a stand-in system: Glass's slideshow, and the desktop's top bar, dock, sidebar, launcher, sheet,
-  overview, popups and hot corners (`npm run shell`). The window switcher followed; the phone's layout and the lock screen are
+  overview, popups and hot corners (`npm run shell`). The window switcher and the phone's layout followed; the lock screen is
   next.
 - Widgets: apps' small live views, placed in the desktop's widget sidebar, on the phone's lock screen and on Glass.
   Started: the widget sidebar with the shell's own clock, timer and note; apps' widgets wait on `define_app` in X-App.

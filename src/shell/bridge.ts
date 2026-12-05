@@ -139,6 +139,9 @@ export interface ShellBridge {
   /** Glass: pins the app, so it takes the touchpad; null unpins. */
   pin(app_id: string | null): void;
 
+  /** Phone: asks the focused app to go back a page; X-App's pages answer with their own history. */
+  back(): void;
+
   /** Opens a desktop panel, closing the one open; "none" closes it. */
   open_panel(panel: Panel): void;
 }

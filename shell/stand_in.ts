@@ -261,6 +261,13 @@ export class StandInBridge implements ShellBridge {
     this.change({ pinned: app_id });
   }
 
+  /** How many times an app was asked to go back, for the preview and tests; no stand-in app has pages to go back on. */
+  backs = 0;
+
+  back(): void {
+    this.backs += 1;
+  }
+
   /** Alt+Tab again while the switcher is open, which a browser keeps for itself. */
   switch_next(): void {
     this.change({ switcher_step: this.current.switcher_step + 1 });
