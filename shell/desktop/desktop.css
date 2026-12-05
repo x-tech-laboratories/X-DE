@@ -175,3 +175,6 @@
 .desk_switcher_row { display: flex; gap: var(--space-3); }
 .desk_switcher_item { width: 132px; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-5) var(--space-3); border: 0; border-radius: var(--radius-default); background: none; }
 .desk_switcher_title { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-heading); }
+.desk_widgets_head { display: flex; align-items: center; gap: var(--space-3); min-height: 32px; }
+.desk_widgets_head > :first-child { flex: 1; min-width: 0; }
+.desk_widgets_menu { flex: none; border: 0; background: none; padding: var(--space-2); border-radius: var(--radius-small); color: var(--text-secondary) !important; }

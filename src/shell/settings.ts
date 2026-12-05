@@ -125,3 +125,70 @@ export function with_widget(settings: ShellSettings, id: string, change: (widget
     tabs: widgets.tabs.map((tab) => ({ ...tab, widgets: tab.widgets.map((widget) => (widget.id === id ? change(widget) : widget)) })),
   }));
 }
+
+// ── Changing the widget sidebar ─────────────────────────────────────────────────────────────────────────────────────
+
+/** An id not yet used among `taken`, from a stem such as "tab" or "note". */
+export function fresh_id(stem: string, taken: string[]): string {
+  if (!taken.includes(stem)) return stem;
+  let number = 2;
+  while (taken.includes(`${stem}-${number}`)) number++;
+  return `${stem}-${number}`;
+}
+
+const tab_ids = (widgets: WidgetSidebarSettings) => widgets.tabs.map((tab) => tab.id);
+const widget_ids = (widgets: WidgetSidebarSettings) => widgets.tabs.flatMap((tab) => tab.widgets.map((widget) => widget.id));
+
+/** A new empty tab after the others, opened. */
+export function add_tab(widgets: WidgetSidebarSettings, name: string): WidgetSidebarSettings {
+  const id = fresh_id("tab", tab_ids(widgets));
+  return { ...widgets, tabs: [...widgets.tabs, { id, name, widgets: [] }], active_tab: id };
+}
+
+export function rename_tab(widgets: WidgetSidebarSettings, id: string, name: string): WidgetSidebarSettings {
+  return { ...widgets, tabs: widgets.tabs.map((tab) => (tab.id === id ? { ...tab, name } : tab)) };
+}
+
+/** Removes a tab and its widgets; the last tab stays, so the sidebar always has one. */
+export function remove_tab(widgets: WidgetSidebarSettings, id: string): WidgetSidebarSettings {
+  if (widgets.tabs.length <= 1) return widgets;
+  const tabs = widgets.tabs.filter((tab) => tab.id !== id);
+  const active_tab = widgets.active_tab === id ? (tabs[0]?.id ?? "") : widgets.active_tab;
+  return { ...widgets, tabs, active_tab };
+}
+
+/** Moves a tab one place earlier (-1) or later (1), staying put at either end. */
+export function move_tab(widgets: WidgetSidebarSettings, id: string, by: -1 | 1): WidgetSidebarSettings {
+  return { ...widgets, tabs: shifted(widgets.tabs, widgets.tabs.findIndex((tab) => tab.id === id), by) };
+}
+
+/** A new widget of `kind` at the foot of a tab. */
+export function add_widget(widgets: WidgetSidebarSettings, tab_id: string, kind: WidgetKind): WidgetSidebarSettings {
+  const id = fresh_id(kind, widget_ids(widgets));
+  const data = kind === "note" ? { text: "" } : {};
+  return { ...widgets, tabs: widgets.tabs.map((tab) => (tab.id === tab_id ? { ...tab, widgets: [...tab.widgets, { id, kind, folded: false, data }] } : tab)) };
+}
+
+export function remove_widget(widgets: WidgetSidebarSettings, id: string): WidgetSidebarSettings {
+  return { ...widgets, tabs: widgets.tabs.map((tab) => ({ ...tab, widgets: tab.widgets.filter((widget) => widget.id !== id) })) };
+}
+
+/** Moves a widget one place up (-1) or down (1) within its tab, staying put at either end. */
+export function move_widget(widgets: WidgetSidebarSettings, id: string, by: -1 | 1): WidgetSidebarSettings {
+  return {
+    ...widgets,
+    tabs: widgets.tabs.map((tab) => {
+      const index = tab.widgets.findIndex((widget) => widget.id === id);
+      return index === -1 ? tab : { ...tab, widgets: shifted(tab.widgets, index, by) };
+    }),
+  };
+}
+
+function shifted<Item>(items: Item[], index: number, by: -1 | 1): Item[] {
+  const to = index + by;
+  if (index < 0 || to < 0 || to >= items.length) return items;
+  const next = [...items];
+  const [item] = next.splice(index, 1);
+  next.splice(to, 0, item as Item);
+  return next;
+}

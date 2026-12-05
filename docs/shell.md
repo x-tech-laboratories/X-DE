@@ -381,10 +381,11 @@ The shell's own widgets, such as the clock, a calendar, a timer, a note and a co
 system apps, made the same way, so they carry Linux Sidebar's plugins over.
 
 Built so far: the widget sidebar on the desktop, with the clock, the timer and the note, in the preview and as a layer
-surface of its own on X-DE. The note saves into the shell's settings a moment after typing stops. Widening the collapsed
+surface of its own on X-DE. It is edited in place, as Linux Sidebar's settings are: the tab's menu adds a widget, a new
+tab, renames, moves or removes the tab (the last tab stays), and each widget's menu moves it up or down or removes it.
+Settings will offer the same changes, which are plain functions beside the settings. The note saves into the shell's settings a moment after typing stops. Widening the collapsed
 strip under the pointer works in the preview; on X-DE it waits for WPE-Node to resize a layer surface in place, since
-the surface is only the strip's width while collapsed. Apps' widgets, more than one tab from Settings, the lock screen
-and Glass follow.
+the surface is only the strip's width while collapsed. Apps' widgets, the lock screen and Glass follow.
 
 ### Open
 

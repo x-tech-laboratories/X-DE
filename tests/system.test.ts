@@ -45,6 +45,9 @@ describe("System", () => {
     expect(system.running).toEqual(["app-one", "app-two"]);
     expect(await Promise.all(running.map((app) => app.ended))).toEqual([0, 0]);
     expect(system.running).toEqual([]);
+    // Each detach reaches the host as its app ends, and the host logs it a moment later; stopping the host first races it.
+    const detached = () => ["app-one", "app-two"].every((name) => host_lines(files.log).some((line) => JSON.stringify(line) === JSON.stringify({ detach: name })));
+    for (let tries = 0; tries < 100 && !detached(); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
     shared.stop();
 
     for (const { name, launch } of apps) {

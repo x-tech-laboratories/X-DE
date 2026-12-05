@@ -4,12 +4,14 @@
 
 import { useState } from "react";
 
+import { RenameField } from "@x-tech-laboratories/x-app/web/react/forms";
 import { Icon } from "@x-tech-laboratories/x-app/web/react/icons";
 import { Section, Tabs } from "@x-tech-laboratories/x-app/web/react/layout";
-import { LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { open_context_menu, type MenuItem } from "@x-tech-laboratories/x-app/web/react/menus";
+import { Ellipsis, LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 
 import type { ShellBridge, SystemState } from "../bridge.ts";
-import { with_widget, with_widgets, type WidgetTab } from "../settings.ts";
+import { add_tab, add_widget, move_tab, move_widget, remove_tab, remove_widget, rename_tab, widget_kinds, with_widget, with_widgets, type WidgetSidebarSettings, type WidgetTab } from "../settings.ts";
 import { WidgetBody, widget_info } from "../widgets/widgets.tsx";
 
 /** A tab's icon: its first widget's, or a grid for an empty tab. */
@@ -21,11 +23,27 @@ export function tab_icon(tab: WidgetTab) {
 export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge: ShellBridge }) {
   const widgets = system.settings.desktop.widgets;
   const [hovered, set_hovered] = useState(false);
+  const [renaming, set_renaming] = useState(false);
+  const edit = (change: (was: WidgetSidebarSettings) => WidgetSidebarSettings) => bridge.update_settings((settings) => with_widgets(settings, change));
   const tab = widgets.tabs.find((each) => each.id === widgets.active_tab) ?? widgets.tabs[0];
   const change = (part: Partial<typeof widgets>) => bridge.update_settings((settings) => with_widgets(settings, (was) => ({ ...was, ...part })));
   const open = !widgets.collapsed || (widgets.widen_on_hover && hovered);
   const right = widgets.edge === "right";
   const collapse_icon = right ? (widgets.collapsed ? PanelRightOpen : PanelRightClose) : widgets.collapsed ? PanelLeftOpen : PanelLeftClose;
+
+  const tab_menu = (current: WidgetTab): MenuItem[] => [
+    ...widget_kinds.map((kind) => ({ label: `Add ${widget_info[kind].name.toLowerCase()}`, run: () => edit((was) => add_widget(was, current.id, kind)) })),
+    { label: "New tab", run: () => { edit((was) => add_tab(was, "New tab")); set_renaming(true); }, separator_before: true },
+    { label: "Rename tab", run: () => set_renaming(true) },
+    { label: "Move tab earlier", run: () => edit((was) => move_tab(was, current.id, -1)), disabled: widgets.tabs[0]?.id === current.id },
+    { label: "Move tab later", run: () => edit((was) => move_tab(was, current.id, 1)), disabled: widgets.tabs.at(-1)?.id === current.id },
+    { label: "Remove tab", run: () => edit((was) => remove_tab(was, current.id)), danger: true, disabled: widgets.tabs.length <= 1, separator_before: true },
+  ];
+  const widget_menu = (tab_widgets: WidgetTab["widgets"], id: string): MenuItem[] => [
+    { label: "Move up", run: () => edit((was) => move_widget(was, id, -1)), disabled: tab_widgets[0]?.id === id },
+    { label: "Move down", run: () => edit((was) => move_widget(was, id, 1)), disabled: tab_widgets.at(-1)?.id === id },
+    { label: "Remove", run: () => edit((was) => remove_widget(was, id)), danger: true, separator_before: true },
+  ];
 
   const classes = ["desk_widgets", `desk_widgets_${widgets.edge}`, widgets.collapsed && "desk_widgets_collapsed", widgets.collapsed && open && "desk_widgets_peek"].filter(Boolean).join(" ");
   // Collapsed, the slot keeps the strip's width, so the sidebar widened over it by the pointer moves no window.
@@ -40,7 +58,27 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
     >
       {open ? (
         <>
-          {widgets.tabs.length > 1 && tab && <Tabs label="Widget tabs" items={widgets.tabs.map((each) => ({ id: each.id, label: each.name }))} active={tab.id} on_select={(id) => change({ active_tab: id })} />}
+          {tab && (
+            <div className="desk_widgets_head">
+              {renaming ? (
+                <RenameField
+                  label="Tab name"
+                  value={tab.name}
+                  on_done={(name) => {
+                    set_renaming(false);
+                    if (name?.trim()) edit((was) => rename_tab(was, tab.id, name.trim()));
+                  }}
+                />
+              ) : widgets.tabs.length > 1 ? (
+                <Tabs label="Widget tabs" items={widgets.tabs.map((each) => ({ id: each.id, label: each.name }))} active={tab.id} on_select={(id) => change({ active_tab: id })} />
+              ) : (
+                <span className="desk_label">{tab.name}</span>
+              )}
+              <button type="button" className="desk_widgets_menu" aria-label={`${tab.name} tab menu`} onClick={(event) => open_context_menu(event, tab_menu(tab))}>
+                <Icon icon={Ellipsis} />
+              </button>
+            </div>
+          )}
           <div className="desk_widgets_stack">
             {tab?.widgets.map((widget) => {
               const info = widget_info[widget.kind];
@@ -49,6 +87,11 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
                   key={widget.id}
                   level={3}
                   title={info.name}
+                  tools={
+                    <button type="button" className="desk_widgets_menu" aria-label={`${info.name} menu`} onClick={(event) => open_context_menu(event, widget_menu(tab.widgets, widget.id))}>
+                      <Icon icon={Ellipsis} />
+                    </button>
+                  }
                   class_name={info.fill && !widget.folded ? "desk_widget desk_widget_fill" : "desk_widget"}
                   fold={{ open: !widget.folded, on_toggle: () => bridge.update_settings((settings) => with_widget(settings, widget.id, (was) => ({ ...was, folded: !was.folded }))) }}
                 >
@@ -56,7 +99,7 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
                 </Section>
               );
             })}
-            {tab && tab.widgets.length === 0 && <p className="desk_detail">No widgets on this tab</p>}
+            {tab && tab.widgets.length === 0 && <p className="desk_detail">No widgets on this tab; add one from the tab's menu.</p>}
           </div>
         </>
       ) : (

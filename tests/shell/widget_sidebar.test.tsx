@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@x-tech-laboratories/x-app/web/react/test_stubs";
 
 import { DesktopShell } from "../../shell/desktop/DesktopShell.tsx";
+import { ContextMenus } from "@x-tech-laboratories/x-app/web/react/menus";
+
 import { WidgetSidebar, tab_icon } from "../../shell/desktop/widget_sidebar.tsx";
 import { with_widgets } from "../../shell/settings.ts";
 import { StandInBridge } from "../../shell/stand_in.ts";
@@ -89,7 +91,7 @@ describe("WidgetSidebar", () => {
     fireEvent.click(screen.getByText("Work"));
     expect(bridge.state().settings.desktop.widgets.active_tab).toBe("work");
     rerender(bridge, view);
-    expect(screen.getByText("No widgets on this tab")).toBeTruthy();
+    expect(screen.getByText(/No widgets on this tab/)).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText("Collapse the widgets"));
     rerender(bridge, view);
@@ -118,3 +120,80 @@ describe("the desktop shell's widget sidebar", () => {
     expect(screen.getByLabelText("Widgets")).toBeTruthy();
   });
 });
+
+describe("editing the widget sidebar", () => {
+  const menu_item = (label: string) => screen.getByRole("menuitem", { name: label });
+
+  it("adds widgets, moves and removes them, from the menus", () => {
+    const bridge = new StandInBridge({ device: "desktop" });
+    const view = render(<Editable bridge={bridge} />);
+    const again = () => view.rerender(<Editable bridge={bridge} />);
+    fireEvent.click(screen.getByLabelText("Today tab menu"));
+    fireEvent.click(menu_item("Add note"));
+    again();
+    const today = () => bridge.state().settings.desktop.widgets.tabs[0]?.widgets.map((widget) => widget.id);
+    expect(today()).toEqual(["clock", "timer", "note", "note-2"]);
+    fireEvent.click(screen.getAllByLabelText("Note menu")[1] as HTMLElement);
+    fireEvent.click(menu_item("Move up"));
+    again();
+    expect(today()).toEqual(["clock", "timer", "note-2", "note"]);
+    fireEvent.click(screen.getAllByLabelText("Clock menu")[0] as HTMLElement);
+    fireEvent.click(menu_item("Remove"));
+    again();
+    expect(today()).toEqual(["timer", "note-2", "note"]);
+    fireEvent.click(screen.getByLabelText("Timer menu"));
+    fireEvent.click(menu_item("Move down"));
+    again();
+    expect(today()).toEqual(["note-2", "timer", "note"]);
+    for (const kind of ["clock", "timer"]) {
+      fireEvent.click(screen.getByLabelText("Today tab menu"));
+      fireEvent.click(menu_item(`Add ${kind}`));
+      again();
+    }
+    expect(today()).toEqual(["note-2", "timer", "note", "clock", "timer-2"]);
+  });
+
+  it("adds a tab and names it, renames, moves and removes tabs", () => {
+    const bridge = new StandInBridge({ device: "desktop" });
+    const view = render(<Editable bridge={bridge} />);
+    const again = () => view.rerender(<Editable bridge={bridge} />);
+    fireEvent.click(screen.getByLabelText("Today tab menu"));
+    fireEvent.click(menu_item("New tab"));
+    again();
+    const field = screen.getByLabelText("Tab name") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "Work" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    again();
+    const tabs = () => bridge.state().settings.desktop.widgets.tabs.map((tab) => tab.name);
+    expect(tabs()).toEqual(["Today", "Work"]);
+    expect(bridge.state().settings.desktop.widgets.active_tab).toBe("tab");
+    fireEvent.click(screen.getByLabelText("Work tab menu"));
+    fireEvent.click(menu_item("Move tab earlier"));
+    again();
+    expect(tabs()).toEqual(["Work", "Today"]);
+    fireEvent.click(screen.getByLabelText("Work tab menu"));
+    fireEvent.click(menu_item("Move tab later"));
+    again();
+    expect(tabs()).toEqual(["Today", "Work"]);
+    // Renaming left empty, or with Escape, keeps the name.
+    fireEvent.click(screen.getByLabelText("Work tab menu"));
+    fireEvent.click(menu_item("Rename tab"));
+    again();
+    fireEvent.keyDown(screen.getByLabelText("Tab name"), { key: "Escape" });
+    again();
+    expect(tabs()).toEqual(["Today", "Work"]);
+    fireEvent.click(screen.getByLabelText("Work tab menu"));
+    fireEvent.click(menu_item("Remove tab"));
+    again();
+    expect(tabs()).toEqual(["Today"]);
+  });
+});
+
+function Editable({ bridge }: { bridge: StandInBridge }) {
+  return (
+    <>
+      <WidgetSidebar system={bridge.state()} bridge={bridge} />
+      <ContextMenus />
+    </>
+  );
+}
