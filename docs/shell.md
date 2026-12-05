@@ -8,7 +8,9 @@ widgets and Halon's styles, and anyone who can build a web page can change it.
 
 | Part            | What it does                                                                  |
 | --------------- | ----------------------------------------------------------------------------- |
-| Bar             | The clock, the status area (network, sound, battery, apps' status items) and, on a desktop, the open windows |
+| Top bar         | The clock, the focused window, and the status area (network, sound, battery, apps' status items) |
+| Dock or sidebar | On a desktop, the pinned apps and the open windows                            |
+| Navigation      | On a phone, the gesture handle or the Back, Home and switcher buttons         |
 | Launcher        | Installed apps, and search across apps through their item calls              |
 | Notifications   | Popups as they arrive, and the history, grouped by app                       |
 | Quick settings  | Wi-Fi, Bluetooth, brightness, volume, the theme and do-not-disturb            |
@@ -31,7 +33,8 @@ a surface, not starting a page.
 | ------------------ | ------------------------- | ----------------------------- | ------------------------ | ----------- |
 | Background         | background                | all edges                     | no                       | none        |
 | Bar                | top                       | top edge, full width          | yes                      | on demand   |
-| Gesture handle     | top                       | bottom edge, full width (phone) | yes                    | none        |
+| Dock or sidebar    | top                       | bottom or side edge (desktop) | yes, unless hidden       | none        |
+| Navigation         | top                       | bottom edge, full width (phone) | yes                    | none        |
 | Launcher           | overlay                   | depends on the layout         | no                       | exclusive   |
 | Sheet              | overlay                   | depends on the layout         | no                       | on demand   |
 | Notification popups | overlay                  | depends on the layout         | no                       | none        |
@@ -63,27 +66,15 @@ Rules every layout keeps:
 
 ### Desktop
 
-For labwc on a screen of 1280 by 720 and up, with a pointer and keyboard.
+For labwc on a screen of 1280 by 720 and up, with a pointer and keyboard. The desktop has two layouts, picked in
+Settings: **top bar and dock**, and **top bar and sidebar**. Both share the top bar, the launcher, the sheet,
+notifications and the window switcher; they differ in where the open windows and the pinned apps live.
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ ⬡  [X-Tasks] [X-Budget] [Terminal]     Fri 4 Dec 21:40     ⌂ ▴ ◖)) ▮▮▮ 87% │  bar, 32 px
-├─────────────────────────────────────────────────────────────────────────────┤
-│ ┌──────────────────────┐                          ┌───────────────────────┐ │
-│ │ Search apps & items  │                          │ ▸ X-Tasks             │ │  notification
-│ │ ┌──┐ ┌──┐ ┌──┐ ┌──┐  │     ┌──────────────┐     │   Review X-DE docs    │ │  popup, top right
-│ │ │  │ │  │ │  │ │  │  │     │  app window  │     └───────────────────────┘ │
-│ │ └──┘ └──┘ └──┘ └──┘  │     │              │                               │
-│ │ ┌──┐ ┌──┐ ┌──┐ ┌──┐  │     └──────────────┘                               │
-│ │ └──┘ └──┘ └──┘ └──┘  │                                                     │
-│ └──────────────────────┘                                                     │
-│  launcher, from the ⬡ or the Super key                                       │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+The top bar, in both layouts:
 
-- **Bar at the top**, 32 px, taking its height from windows. Left to right: the launcher button (the X-Tech hexagon),
-  the open windows as buttons from foreign-toplevel (the focused one raised; a click focuses or minimises; a middle
-  click closes), the clock in the centre, then the status area: apps' status items, network, sound and battery.
+- **At the top**, 32 px, taking its height from windows. Left to right: the launcher button (the X-Tech hexagon), the
+  focused window's app and title, the clock in the centre, then the status area: apps' status items, network, sound
+  and battery.
 - **Launcher** drops from the hexagon or the Super key: a search field with the apps grid under it. Typing searches app
   names and, through every app's item calls, the apps' items, so "groceries" finds a list in X-Tasks; Enter opens the
   first result. It is a panel of about 640 by 480, not the whole screen, so the desktop stays in view.
@@ -93,8 +84,72 @@ For labwc on a screen of 1280 by 720 and up, with a pointer and keyboard.
 - **Window switcher** on Alt+Tab: a row of the open windows' titles and icons in the centre of the screen.
 - **Background** holds the wallpaper, and the desktop's widgets as a `CardGrid` a mod fills.
 
-A bar at the bottom, as Windows and KDE place theirs, is a setting, not a second layout: the same bar anchored to the
-other edge, with the launcher and sheet rising from it.
+#### Top bar and dock
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ⬡  X-Tasks · Today              Fri 4 Dec 21:40            ⌂ ▴ ◖)) ▮▮▮ 87% │  top bar, 32 px
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│                     ┌───────────────────────────┐                           │
+│                     │        app window         │                           │
+│                     └───────────────────────────┘                           │
+│                                                                             │
+│               ┌───────────────────────────────────────────┐                 │
+│               │ ⬡  ⬡  ⬡  ⬡  ⬡  │  ⬡  ⬡          ▦        │                 │  dock, 56 px
+│               └─•──•───────────────•───────────────────────┘                 │
+└─────────────────────────────────────────────────────────────────────────────┘
+       pinned apps        │ running apps not pinned     all apps
+```
+
+- **Dock at the bottom**, centred, 56 px: the pinned apps, then a divider and the running apps that are not pinned,
+  then the all-apps button that opens the launcher. A dot under an icon marks an app with open windows.
+- A click on an app with no window starts it; with one window, focuses it or minimises it if focused; with several,
+  shows its windows' titles above the icon to pick from. A middle click opens a new window. Right-click gives the
+  app's menu: its windows, Pin or Unpin, Quit.
+- Apps are pinned by dragging them onto the dock or from the menu, and reordered by dragging.
+- The dock takes its height from windows by default. A setting hides it while a window covers it, so it slides up
+  when the pointer reaches the bottom edge.
+- Settings: the dock's edge (bottom, left or right), its icon size, and hiding.
+
+#### Top bar and sidebar
+
+Laid out like Firefox's vertical tabs: the open windows are a list down the left edge, and the pinned apps sit above
+it as a grid of icons.
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ⬡  X-Tasks · Today              Fri 4 Dec 21:40            ⌂ ▴ ◖)) ▮▮▮ 87% │  top bar, 32 px
+├────────────────────┬────────────────────────────────────────────────────────┤
+│ ⌕ Search           │                                                        │
+│ ⬡ ⬡ ⬡ ⬡            │   pinned apps                                          │
+│ ⬡ ⬡                │                                                        │
+│ ─────────────────  │          ┌───────────────────────────┐                 │
+│ ▣ X-Tasks · Today ×│          │        app window         │                 │
+│ ▢ X-Budget · Dec   │          └───────────────────────────┘                 │
+│ ▾ Terminal (2)     │                                                        │
+│   ▢ ~/X-DE         │                                                        │
+│   ▢ ~/X-Libs       │                                                        │
+│                    │                                                        │
+│ ⚙  ◧               │   settings, collapse                                   │
+└────────────────────┴────────────────────────────────────────────────────────┘
+  sidebar, 240 px; 48 px collapsed
+```
+
+- **Sidebar on the left**, under the top bar, 240 px wide and resizable, taking its width from windows.
+- **At the top**, a search field that opens the launcher with what is typed, then the pinned apps as a grid of icons,
+  as Firefox shows pinned tabs. A click starts or focuses the app.
+- **Under them, the open windows** as rows, one per window, with the app's icon and the window's title, the focused
+  one raised as Halon's selected item. A click focuses a window; a middle click or the row's × closes it; dragging
+  reorders the rows, and the order is kept.
+- **An app with several windows** folds them under one row with a count, opened and closed with its arrow, as a tab
+  group. A setting turns grouping off.
+- **At the foot**, Settings and the button that collapses the sidebar to a 48 px strip of icons, the pinned apps and
+  the open windows. A setting widens the collapsed strip while the pointer is over it, without moving the windows.
+- Settings: the sidebar's edge (left or right), grouping, and collapsed or not at start.
+
+Both layouts are the same parts in different places, so a mod that adds to the top bar's slots works in either, and
+a mod can add a third layout as a provider.
 
 ### Phone
 
@@ -112,20 +167,24 @@ For phoc on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, w
 │                        │
 ├────────────────────────┤
 │         ────           │ gesture handle, 20 px
-└────────────────────────┘
+└────────────────────────┘    or    │  ◁     ○     ▢   │ buttons, 44 px
 ```
 
 - **Status bar at the top**, 28 px: the clock on the left, status icons on the right. It shows no window list.
 - **Sheet** pulled down from the status bar, over the app: quick settings as a grid of tiles at the top (Wi-Fi,
   Bluetooth, do-not-disturb, rotation, the theme, a torch where there is one), brightness and volume sliders, then the
   notifications, newest first, each dismissed with a sideways swipe. A second pull opens every tile.
-- **Gesture handle at the bottom**, 20 px: a short swipe up goes home, to the launcher; a swipe up that holds opens the
-  window switcher; a sideways swipe along it moves to the previous or next app.
+- **Navigation at the bottom**, gestures or buttons, picked in Settings:
+  - **Gestures** (the default): a 20 px handle. A short swipe up goes home, to the launcher; a swipe up that holds
+    opens the window switcher; a sideways swipe along it moves to the previous or next app.
+  - **Buttons**: a 44 px bar with Back, Home and the window switcher. Back asks the focused app to go back a page
+    through the `x-de` module's `windows`; X-App's pages answer it with their own history, and a page with nowhere to
+    go back to closes. Native apps get no Back.
 - **Launcher** is the home screen: search at the top, the apps grid under it, filling the screen between the bars.
   Apps open full screen, as phoc places them.
 - **Window switcher** shows the open apps as cards, side by side, to swipe through; a swipe up on a card closes it.
 - **Notification popups** drop as a banner under the status bar, and a swipe up puts one away.
-- **Keyboard**: the on-screen keyboard rises from the bottom when a text field is focused, over the gesture handle.
+- **Keyboard**: the on-screen keyboard rises from the bottom when a text field is focused, over the navigation.
 - **Lock screen**: the clock large, the notifications the user allows while locked, and a PIN pad on a swipe up.
 
 ### Glass
@@ -222,7 +281,8 @@ author meets the same manifest, extension points and settings section as in any 
 
 What the shell offers mods:
 
-- **Slots**: places in each part where a mod adds its own content: the bar's left, centre and status area, the
+- **Slots**: places in each part where a mod adds its own content: the top bar's left, centre and status area, the
+  dock's and sidebar's ends, the
   quick-settings tiles, the lock screen and the desktop's background widgets;
 - **Providers**: parts a mod can replace whole, such as the launcher, Glass's slideshow, the lock screen, the
   notification layout, or a whole device layout;
@@ -252,6 +312,6 @@ that would mean full rights over the whole desktop, so:
 - **Glass's slide changes.** Bringing another app's window to the front is the compositor's, with no slide animation of
   the shell's; whether phoc's switch is smooth enough, or the shell draws the move over the two screenshots, is checked
   on Glass.
-- **Gestures on the phone** come from the shell's own edge surfaces (the status bar and the gesture handle), as Phosh
+- **Gestures on the phone** come from the shell's own edge surfaces (the status bar and the navigation), as Phosh
   does, so no compositor change is needed. Whether phoc gives a layer surface the touch that starts on it, while an
   app is full screen, is checked with layer-shell in milestone 1.
