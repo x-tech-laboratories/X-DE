@@ -48,8 +48,14 @@ const fake = vi.hoisted(() => {
     }
   }
   const handlers = new Map<string, (...args: unknown[]) => unknown>();
-  return { FakeWindow, handlers };
+  // The port to the system process, as a worker has it: what the shell posts, and what it hears.
+  const posted: unknown[] = [];
+  const port_listeners: ((message: unknown) => void)[] = [];
+  const parent_port = { postMessage: (message: unknown) => posted.push(message), on: (_event: string, listener: (message: unknown) => void) => port_listeners.push(listener) };
+  return { FakeWindow, handlers, posted, port_listeners, parent_port };
 });
+
+vi.mock("node:worker_threads", async (original) => ({ ...(await original<object>()), parentPort: fake.parent_port }));
 
 vi.mock("wpe-node/electron", () => ({
   app: { on: () => undefined, whenReady: () => Promise.resolve() },
@@ -133,6 +139,24 @@ describe("run_shell", () => {
     fake.FakeWindow.all.find((window) => window.options.title === "X-DE bar" && !window.destroyed)?.close();
     call?.({}, "open_panel", ["none"]);
     await until(() => open_names().includes("X-DE bar"));
+    server.close();
+  });
+
+  it("shows the notifications and tray items the system process passes on, and sends the user's answers back", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "x-de-shell-")), "wm.sock");
+    const server = createServer(() => undefined);
+    server.listen(path);
+    await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path });
+    const tell = (news: unknown) => fake.port_listeners.forEach((listener) => listener(news));
+    tell({ app_request: { app_id: "x-tasks", request: { notification: "show", spec: { id: 3, title: "Due", body: "Now", silent: false, urgency: "normal", actions: [] } } } });
+    const state = () => fake.handlers.get("x-de:state")?.() as { notices: { id: string }[]; popups: string[] };
+    expect(state().notices.map((notice) => notice.id)).toContain("x-tasks/3");
+    expect(fake.posted).toContainEqual({ app_event: { app_id: "x-tasks", event: { notification: 3, event: "shown" } } });
+    // The popup opens a surface of its own while it shows.
+    await until(() => open_names().includes("X-DE popups"));
+    tell({ app_ended: "x-tasks" });
+    fake.handlers.get("x-de:call")?.({}, "activate_notice", ["x-tasks/3"]);
+    expect(fake.posted).not.toContainEqual({ app_event: { app_id: "x-tasks", event: { notification: 3, event: "clicked" } } });
     server.close();
   });
 

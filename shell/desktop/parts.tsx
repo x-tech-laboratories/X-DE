@@ -7,7 +7,7 @@ import { Icon, SearchIcon, SettingsIcon, CloseIcon, LockIcon, ChevronDownIcon, C
 import { open_context_menu, Popover } from "@x-tech-laboratories/x-app/web/react/menus";
 import { LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRight, Power, Wifi, WifiOff, Volume2, Battery, BatteryCharging } from "lucide-react";
 
-import type { AppInfo, Notice, Panel, SearchResult, ShellBridge, Status, SystemState, WindowInfo } from "../bridge.ts";
+import { popup_ms, type AppInfo, type Notice, type Panel, type SearchResult, type ShellBridge, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo } from "../bridge.ts";
 import { ago, clock_time, short_date } from "../format.ts";
 
 export type { Panel };
@@ -37,7 +37,7 @@ export function toggle_widgets(bridge: ShellBridge) {
   bridge.update_settings((settings) => ({ ...settings, desktop: { ...settings.desktop, widgets: { ...settings.desktop.widgets, shown: !settings.desktop.widgets.shown } } }));
 }
 
-export function TopBar({ system, clock, open, toggle_widgets }: { system: SystemState; clock: number; open: (panel: Panel) => void; toggle_widgets?: () => void }) {
+export function TopBar({ system, clock, open, toggle_widgets, bridge }: { system: SystemState; clock: number; open: (panel: Panel) => void; toggle_widgets?: () => void; bridge?: ShellBridge }) {
   const focused = system.windows.find((window) => window.focused);
   const app = focused ? app_named(system, focused.app_id) : undefined;
   return (
@@ -65,10 +65,73 @@ export function TopBar({ system, clock, open, toggle_widgets }: { system: System
           <Icon icon={PanelRight} />
         </button>
       )}
+      {bridge && system.tray.map((item) => <TrayButton key={item.id} item={item} system={system} bridge={bridge} />)}
       <button type="button" className="desk_bar_button desk_bar_status" aria-label="Status and quick settings" onClick={() => open("sheet")}>
         <StatusIcons status={system.status} />
       </button>
     </header>
+  );
+}
+
+/** An app's tray item: a click goes to the app, the menu opens from the right button, or a click when the app gave a
+ *  menu and nothing else to click. */
+function TrayButton({ item, system, bridge }: { item: TrayItem; system: SystemState; bridge: ShellBridge }) {
+  const name = item.tooltip || item.title || app_named(system, item.app_id)?.name || item.app_id;
+  return (
+    <button
+      type="button"
+      className="desk_bar_button desk_tray"
+      aria-label={name}
+      title={name}
+      aria-expanded={system.tray_open === item.id}
+      onClick={() => (item.menu.length > 0 ? bridge.open_tray(item.id) : bridge.tray_click(item.id))}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        bridge.open_tray(item.id);
+      }}
+    >
+      {item.icon ? <img src={item.icon} alt="" width={18} height={18} /> : <AppMark app={app_named(system, item.app_id)} size={18} />}
+      {item.title && <span>{item.title}</span>}
+    </button>
+  );
+}
+
+/** The menu of the tray item that is open, as its app built it. */
+export function TrayMenu({ system, bridge }: { system: SystemState; bridge: ShellBridge }) {
+  const item = system.tray.find((tray) => tray.id === system.tray_open);
+  if (!item) return null;
+  const entries = (menu: TrayMenuItem[]): ReactNode =>
+    menu.map((entry) =>
+      entry.type === "separator" ? (
+        <li key={entry.id} role="separator" className="desk_tray_separator" />
+      ) : entry.type === "submenu" ? (
+        <li key={entry.id} role="none">
+          <span className="desk_tray_heading">{entry.label}</span>
+          <ul role="group" className="desk_tray_sub">
+            {entries(entry.submenu)}
+          </ul>
+        </li>
+      ) : (
+        <li key={entry.id} role="none">
+          <button
+            type="button"
+            role={entry.type === "checkbox" ? "menuitemcheckbox" : entry.type === "radio" ? "menuitemradio" : "menuitem"}
+            aria-checked={entry.type === "normal" ? undefined : entry.checked}
+            disabled={!entry.enabled}
+            onClick={() => bridge.tray_menu(item.id, entry.id)}
+          >
+            <span className="desk_tray_check" aria-hidden="true">
+              {entry.type !== "normal" && entry.checked ? "✓" : ""}
+            </span>
+            {entry.label}
+          </button>
+        </li>
+      ),
+    );
+  return (
+    <ul className="desk_tray_menu desk_floating" role="menu" aria-label={item.tooltip || app_named(system, item.app_id)?.name || item.app_id}>
+      {entries(item.menu)}
+    </ul>
   );
 }
 
@@ -498,7 +561,7 @@ function NoticeList({ notices, system, bridge, clock }: { notices: Notice[]; sys
     <ul className="desk_notices">
       {notices.map((notice) => (
         <li key={notice.id} className="desk_notice">
-          <NoticeBody notice={notice} system={system} clock={clock} />
+          <NoticeBody notice={notice} system={system} clock={clock} bridge={bridge} />
           <button type="button" className="desk_row_close" aria-label={`Dismiss ${notice.title}`} onClick={() => bridge.dismiss(notice.id)}>
             <Icon icon={CloseIcon} />
           </button>
@@ -508,14 +571,32 @@ function NoticeList({ notices, system, bridge, clock }: { notices: Notice[]; sys
   );
 }
 
-export function NoticeBody({ notice, system, clock }: { notice: Notice; system: SystemState; clock: number }) {
-  return (
-    <div className="desk_notice_body">
+/** A notification's text; with a bridge, a click on it goes to its app, as do its buttons. */
+export function NoticeBody({ notice, system, clock, bridge }: { notice: Notice; system: SystemState; clock: number; bridge?: ShellBridge }) {
+  const text = (
+    <>
       <span className="desk_detail">
         {app_named(system, notice.app_id)?.name ?? notice.app_id} · {ago(notice.at, clock)}
       </span>
       <b>{notice.title}</b>
       <span>{notice.body}</span>
+    </>
+  );
+  if (!bridge) return <div className="desk_notice_body">{text}</div>;
+  return (
+    <div className="desk_notice_body">
+      <button type="button" className="desk_notice_open" onClick={() => bridge.activate_notice(notice.id)}>
+        {text}
+      </button>
+      {notice.actions && notice.actions.length > 0 && (
+        <span className="desk_notice_actions">
+          {notice.actions.map((label, index) => (
+            <button key={label} type="button" className="desk_plain" onClick={() => bridge.activate_notice(notice.id, index)}>
+              {label}
+            </button>
+          ))}
+        </span>
+      )}
     </div>
   );
 }
@@ -523,16 +604,21 @@ export function NoticeBody({ notice, system, clock }: { notice: Notice; system: 
 // ---------------------------------------------------------------------------------------------------------------------
 // Notification popups: each new one at the top right for a few seconds
 
-export const popup_ms = 5000;
+export { popup_ms };
+
+/** The notifications showing as popups: those the system says, while they are new. */
+export function popup_notices(system: SystemState, clock: number): Notice[] {
+  return system.notices.filter((notice) => system.popups.includes(notice.id) && !notice.read && clock - notice.at < popup_ms);
+}
 
 export function Popups({ system, bridge, clock }: { system: SystemState; bridge: ShellBridge; clock: number }) {
-  const fresh = system.status.do_not_disturb ? [] : system.notices.filter((notice) => !notice.read && clock - notice.at < popup_ms);
+  const fresh = popup_notices(system, clock);
   if (fresh.length === 0) return null;
   return (
     <ul className="desk_popups" aria-label="New notifications">
       {fresh.slice(0, 3).map((notice) => (
         <li key={notice.id} className="desk_notice desk_floating" role="status">
-          <NoticeBody notice={notice} system={system} clock={clock} />
+          <NoticeBody notice={notice} system={system} clock={clock} bridge={bridge} />
           <button type="button" className="desk_row_close" aria-label={`Dismiss ${notice.title}`} onClick={() => bridge.dismiss(notice.id)}>
             <Icon icon={CloseIcon} />
           </button>

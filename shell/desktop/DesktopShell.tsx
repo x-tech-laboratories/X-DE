@@ -11,7 +11,7 @@ import { corners, type Corner, type CornerAction } from "../settings.ts";
 import { use_system } from "../use_system.ts";
 import { CornerWatch } from "./hot_corners.ts";
 import { WidgetSidebar } from "./widget_sidebar.tsx";
-import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widgets, TopBar, type Panel } from "./parts.tsx";
+import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widgets, TopBar, TrayMenu, type Panel } from "./parts.tsx";
 import "./desktop.css";
 
 interface DesktopShellProps {
@@ -86,7 +86,7 @@ export function DesktopShell({ bridge, now = Date.now, children, thumbnail = () 
 
   return (
     <div className={`desk desk_layout_${layout}`} data-panel={panel}>
-      <TopBar system={system} clock={clock} open={open} toggle_widgets={() => toggle_widgets(bridge)} />
+      <TopBar system={system} clock={clock} open={open} toggle_widgets={() => toggle_widgets(bridge)} bridge={bridge} />
       <div className="desk_body">
         {layout === "sidebar" && (
           <Sidebar
@@ -108,6 +108,7 @@ export function DesktopShell({ bridge, now = Date.now, children, thumbnail = () 
       {panel === "sheet" && <Sheet system={system} bridge={bridge} clock={clock} />}
       {panel === "overview" && <Overview system={system} bridge={bridge} close={close} thumbnail={thumbnail} />}
       {system.panel === "switcher" && <Switcher key={system.switcher_step} system={system} bridge={bridge} step={system.switcher_step} close={() => bridge.open_panel("none")} />}
+      {system.panel === "tray" && <TrayMenu system={system} bridge={bridge} />}
       <Popups system={system} bridge={bridge} clock={clock} />
       {corners.map((corner: Corner) => (
         <div key={corner} className={`desk_corner desk_corner_${corner}`} data-corner={corner} aria-hidden="true" onPointerEnter={() => watch.enter(corner)} onPointerLeave={() => watch.leave()} />

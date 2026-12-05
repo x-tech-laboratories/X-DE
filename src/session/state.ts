@@ -2,7 +2,10 @@
 // the apps X-DE can start, the shell's settings and the open panel. Every surface gets the same state after each change,
 // and its calls come back here, by name, to become window manager commands or changes to the state.
 
-import type { AppInfo, DeviceInfo, Notice, Panel, SearchResult, Status, SystemState, WindowInfo, Workspace } from "../shell/bridge.ts";
+import { readFileSync } from "node:fs";
+
+import type { DriverEvent, DriverRequest, MenuItemSpec, TraySpec } from "../driver/protocol.ts";
+import { popup_ms, type AppInfo, type DeviceInfo, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
 import { default_settings, type ShellSettings } from "../shell/settings.ts";
 import type { WmView } from "../wm/control.ts";
 
@@ -29,6 +32,10 @@ export const session_calls = [
   "lock",
   "dismiss",
   "dismiss_all",
+  "activate_notice",
+  "tray_click",
+  "open_tray",
+  "tray_menu",
   "mark_read",
   "set_status",
   "set_settings",
@@ -60,6 +67,11 @@ export class SessionState {
   #settings: ShellSettings;
   #status: Status = initial_status;
   #notices: Notice[] = [];
+  /** How to tell an app what became of each of its notifications that still shows, by notice id. */
+  #notice_replies = new Map<string, { id: number; reply: (event: DriverEvent) => void }>();
+  #popups: string[] = [];
+  #trays = new Map<string, { item: TrayItem; id: number; reply: (event: DriverEvent) => void }>();
+  #tray_open: string | null = null;
   #pinned: string | null = null;
   #panel: Panel = "none";
   #switcher_step = 0;
@@ -107,6 +119,37 @@ export class SessionState {
     } else if (name === "launcher" || name === "overview" || name === "sheet") this.#open_panel(this.#panel === name ? "none" : name);
   }
 
+  /** A request from an app's platform driver: a notification to show or close, or a tray item to make, change or
+   *  remove. */
+  app_request(app_id: string, request: DriverRequest, reply: (event: DriverEvent) => void): void {
+    if ("notification" in request) {
+      if (request.notification === "show") {
+        const { spec } = request;
+        const id = `${app_id}/${spec.id}`;
+        const notice: Notice = { id, app_id, title: spec.title, body: spec.body, at: Date.now(), read: false, ...(spec.actions.length > 0 ? { actions: spec.actions } : {}) };
+        this.#notices = [notice, ...this.#notices.filter((shown) => shown.id !== id)];
+        this.#notice_replies.set(id, { id: spec.id, reply });
+        reply({ notification: spec.id, event: "shown" });
+        if (!this.#status.do_not_disturb) this.#pop(id);
+      } else this.#close_notice(`${app_id}/${request.id}`);
+    } else {
+      const id = `${app_id}/${request.tray === "destroy" ? request.id : request.spec.id}`;
+      if (request.tray === "destroy") {
+        this.#trays.delete(id);
+        if (this.#tray_open === id) this.#close_tray();
+      } else this.#trays.set(id, { item: tray_item(id, app_id, request.spec), id: request.spec.id, reply });
+    }
+    this.#changed();
+  }
+
+  /** An app ended: its tray items go, and its notifications stay in the list with nobody left to hear them. */
+  app_ended(app_id: string): void {
+    for (const [id, tray] of this.#trays) if (tray.item.app_id === app_id) this.#trays.delete(id);
+    for (const id of this.#notice_replies.keys()) if (id.startsWith(`${app_id}/`)) this.#notice_replies.delete(id);
+    if (this.#tray_open && !this.#trays.has(this.#tray_open)) this.#close_tray();
+    this.#changed();
+  }
+
   /** Runs a page's call; throws on a name the bridge does not have. */
   call(name: string, args: unknown[]): unknown {
     if (!(session_calls as readonly string[]).includes(name)) throw new Error(`No such shell call: ${name}`);
@@ -145,13 +188,45 @@ export class SessionState {
         // The lock screen and an app's Back wait on WPE-Node: a session-lock surface, and the driver's call into a page.
         return undefined;
       case "dismiss":
-        this.#notices = this.#notices.filter((notice) => notice.id !== first);
+        this.#close_notice(text(first));
         this.#changed();
         return undefined;
       case "dismiss_all":
-        this.#notices = [];
+        for (const notice of this.#notices) this.#close_notice(notice.id);
         this.#changed();
         return undefined;
+      case "activate_notice": {
+        const owner = this.#notice_replies.get(text(first));
+        if (owner) owner.reply(typeof second === "number" ? { notification: owner.id, event: "action", index: second } : { notification: owner.id, event: "clicked" });
+        this.#close_notice(text(first));
+        this.#changed();
+        return undefined;
+      }
+      case "tray_click": {
+        const tray = this.#trays.get(text(first));
+        tray?.reply({ tray: tray.id, event: "click" });
+        return undefined;
+      }
+      case "open_tray": {
+        const tray = this.#trays.get(text(first));
+        if (!tray || this.#tray_open === tray.item.id) {
+          this.#close_tray();
+        } else {
+          tray.reply({ tray: tray.id, event: "right_click" });
+          this.#tray_open = tray.item.id;
+          this.#panel = "tray";
+          this.#switcher_step = 0;
+        }
+        this.#changed();
+        return undefined;
+      }
+      case "tray_menu": {
+        const tray = this.#trays.get(text(first));
+        tray?.reply({ tray: tray.id, event: "menu_click", item_id: Number(second) });
+        this.#close_tray();
+        this.#changed();
+        return undefined;
+      }
       case "mark_read":
         this.#notices = this.#notices.map((notice) => ({ ...notice, read: true }));
         this.#changed();
@@ -197,9 +272,34 @@ export class SessionState {
 
   #open_panel(panel: Panel): void {
     if (panel === this.#panel) return;
+    if (panel !== "tray") this.#tray_open = null;
     this.#panel = panel;
     this.#switcher_step = panel === "switcher" ? 1 : 0;
     this.#changed();
+  }
+
+  /** Takes a notification away, telling its app, which hears nothing more of it. */
+  #close_notice(id: string): void {
+    this.#notices = this.#notices.filter((notice) => notice.id !== id);
+    this.#popups = this.#popups.filter((popup) => popup !== id);
+    const owner = this.#notice_replies.get(id);
+    this.#notice_replies.delete(id);
+    owner?.reply({ notification: owner.id, event: "closed" });
+  }
+
+  /** Shows a notification as a popup for a while. */
+  #pop(id: string): void {
+    this.#popups = [id, ...this.#popups.filter((popup) => popup !== id)];
+    setTimeout(() => {
+      if (!this.#popups.includes(id)) return;
+      this.#popups = this.#popups.filter((popup) => popup !== id);
+      this.#changed();
+    }, popup_ms).unref();
+  }
+
+  #close_tray(): void {
+    this.#tray_open = null;
+    if (this.#panel === "tray") this.#panel = "none";
   }
 
   #changed(): void {
@@ -224,6 +324,9 @@ export class SessionState {
       windows,
       workspaces,
       notices: this.#notices,
+      popups: this.#popups,
+      tray: [...this.#trays.values()].map((tray) => tray.item),
+      tray_open: this.#tray_open,
       status: this.#status,
       settings: this.#settings,
       pinned: this.#pinned,
@@ -234,4 +337,19 @@ export class SessionState {
       recent: [...(view.stack ?? [])].reverse().concat(view.windows.map((window) => window.id).filter((id) => !(view.stack ?? []).includes(id))).map(String),
     };
   }
+}
+
+/** A tray item as the shell draws it: the icon read into a data URL, since a page cannot open the app's file. */
+function tray_item(id: string, app_id: string, spec: TraySpec): TrayItem {
+  let icon: string | null = null;
+  try {
+    if (spec.icon) icon = `data:image/png;base64,${readFileSync(spec.icon).toString("base64")}`;
+  } catch {
+    icon = null;
+  }
+  return { id, app_id, icon, tooltip: spec.tooltip, title: spec.title, menu: spec.menu.map(menu_item) };
+}
+
+function menu_item(spec: MenuItemSpec): TrayMenuItem {
+  return { id: spec.id, type: spec.type, label: spec.label, enabled: spec.enabled, checked: spec.checked, submenu: spec.submenu.map(menu_item) };
 }

@@ -9,14 +9,14 @@ import type { Panel, ShellBridge } from "../bridge.ts";
 import { corners, type Corner, type CornerAction } from "../settings.ts";
 import { use_system } from "../use_system.ts";
 import { CornerWatch } from "../desktop/hot_corners.ts";
-import { Dock, Launcher, Overview, Sheet, Sidebar, Switcher, toggle_widgets, TopBar } from "../desktop/parts.tsx";
+import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widgets, TopBar, TrayMenu } from "../desktop/parts.tsx";
 import { WidgetSidebar } from "../desktop/widget_sidebar.tsx";
 import "../desktop/desktop.css";
 import "./surface.css";
 
-export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
+export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
 
-const names = new Set<string>(["bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", ...corners.map((corner) => `corner_${corner}`)]);
+const names = new Set<string>(["bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", "tray", "popups", ...corners.map((corner) => `corner_${corner}`)]);
 
 export function surface_named(name: string | null): SurfaceName | null {
   return name && names.has(name) ? (name as SurfaceName) : null;
@@ -29,7 +29,7 @@ export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; b
   settings.current = system.settings;
 
   useEffect(() => {
-    if (name !== "bar" && name !== "sheet") return;
+    if (name !== "bar" && name !== "sheet" && name !== "popups") return;
     const timer = setInterval(() => set_clock(now()), 1000);
     return () => clearInterval(timer);
   }, [name, now]);
@@ -53,7 +53,9 @@ export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; b
   const watch = useMemo(() => new CornerWatch(() => settings.current, (action) => run.current(action)), []);
 
   let part;
-  if (name === "bar") part = <TopBar system={system} clock={clock} open={open} toggle_widgets={() => toggle_widgets(bridge)} />;
+  if (name === "bar") part = <TopBar system={system} clock={clock} open={open} toggle_widgets={() => toggle_widgets(bridge)} bridge={bridge} />;
+  else if (name === "tray") part = <TrayMenu system={system} bridge={bridge} />;
+  else if (name === "popups") part = <Popups system={system} bridge={bridge} clock={clock} />;
   else if (name === "widgets") part = <WidgetSidebar system={system} bridge={bridge} />;
   else if (name === "dock") part = <Dock system={system} bridge={bridge} open={open} />;
   else if (name === "sidebar") part = <Sidebar system={system} bridge={bridge} search={(query) => query.trim() && bridge.open_panel("launcher")} />;

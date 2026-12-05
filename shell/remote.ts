@@ -54,6 +54,10 @@ export class RemoteBridge implements ShellBridge {
   lock() { this.#call("lock"); }
   dismiss(notice_id: string) { this.#call("dismiss", notice_id); }
   dismiss_all() { this.#call("dismiss_all"); }
+  activate_notice(notice_id: string, action?: number) { this.#call("activate_notice", notice_id, action); }
+  tray_click(tray_id: string) { this.#call("tray_click", tray_id); }
+  open_tray(tray_id: string) { this.#call("open_tray", tray_id); }
+  tray_menu(tray_id: string, item_id: number) { this.#call("tray_menu", tray_id, item_id); }
   mark_read() { this.#call("mark_read"); }
   set_status(change: Partial<Pick<Status, "bluetooth" | "volume" | "brightness" | "do_not_disturb" | "dark">>) { this.#call("set_status", change); }
   // A function cannot cross to the system process, so the change is worked out here and the result sent.

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { run_session, session_apps } from "../../src/session/session.ts";
 
 const report_app = fileURLToPath(new URL("../fixtures/report_app", import.meta.url));
+const notify_app = fileURLToPath(new URL("../fixtures/notify_app", import.meta.url));
 const fake_host = fileURLToPath(new URL("../support/fake_host.mjs", import.meta.url));
 
 const until = async (test: () => boolean) => {
@@ -109,6 +110,33 @@ describe("run_session", () => {
       console.error = error;
       process.env.XDG_RUNTIME_DIR = saved;
       for (const other of others) other.close();
+    }
+  });
+
+  it("passes an app's notifications to the shell, and the shell's answers back to the app", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const runtime = join(folder, "runtime");
+    mkdirSync(join(runtime, "x-de"), { recursive: true });
+    const report = join(folder, "notify.json");
+    const server = createServer((socket) => socket.write(`${JSON.stringify({ shell: "launch notify-app" })}\n`));
+    server.listen(join(runtime, "x-de", "wm.sock"));
+    const saved = { runtime: process.env.XDG_RUNTIME_DIR, report: process.env.REPORT_FILE, icon: process.env.TRAY_ICON };
+    process.env.XDG_RUNTIME_DIR = runtime;
+    process.env.REPORT_FILE = report;
+    process.env.TRAY_ICON = join(notify_app, "package.json");
+    try {
+      const ended = run_session([notify_app], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: join(folder, "host.log") } });
+      // The shell showed the notification and said so, through this process, to the app.
+      await until(() => existsSync(report) && readFileSync(report, "utf8").includes("shown"));
+      process.emit("SIGTERM");
+      await ended;
+    } finally {
+      process.env.XDG_RUNTIME_DIR = saved.runtime;
+      for (const [key, value] of [["REPORT_FILE", saved.report], ["TRAY_ICON", saved.icon]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      server.close();
     }
   });
 });

@@ -7,10 +7,11 @@ import { parentPort } from "node:worker_threads";
 
 import { app, BrowserWindow, ipcMain, screen } from "wpe-node/electron";
 
+import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
 import type { AppInfo } from "../shell/bridge.ts";
 import { SessionState } from "./state.ts";
-import { desktop_surfaces, type Surface, type SurfaceName } from "./surfaces.ts";
+import { desktop_surfaces, tray_menu_rows, type Surface, type SurfaceName } from "./surfaces.ts";
 import { link_window_manager } from "./wm_link.ts";
 
 export interface ShellOptions {
@@ -21,10 +22,14 @@ export interface ShellOptions {
   wm_socket?: string;
 }
 
-/** What the shell asks of the system process, over the worker's port to it. */
-export type ShellRequest = { launch: string };
+/** What the shell asks of the system process, over the worker's port to it: an app to start, or an event for an app's
+ *  platform driver, such as a click on its notification. */
+export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } };
 
-const panels = new Set<SurfaceName>(["launcher", "sheet"]);
+/** What the system process tells the shell: a request from an app's platform driver, or an app that ended. */
+export type ShellNews = { app_request: { app_id: string; request: DriverRequest } } | { app_ended: string };
+
+const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
 const shown_key = (surface: Surface) => JSON.stringify([surface.width, surface.height, surface.layer]);
 /** How long a part waits for the one opened before it to load. */
 const load_wait_ms = 3000;
@@ -44,6 +49,13 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   });
   const state = new SessionState({ device, apps: options.apps, send: (command) => wm.send(command), launch: (app_id) => ask({ launch: app_id }) });
 
+  // The apps' notifications and tray items come from the system process, which runs the apps.
+  parentPort?.on("message", (news: ShellNews) => {
+    if ("app_ended" in news) return state.app_ended(news.app_ended);
+    const { app_id, request } = news.app_request;
+    state.app_request(app_id, request, (event) => ask({ app_event: { app_id, event } }));
+  });
+
   ipcMain.handle("x-de:state", () => state.state());
   ipcMain.handle("x-de:call", (_event, name: unknown, args: unknown) => state.call(String(name), Array.isArray(args) ? args : []));
 
@@ -51,7 +63,8 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   const page = `${options.pages}/surface.html`;
   const wanted_surfaces = () => {
     const current = state.state();
-    return desktop_surfaces(current.settings, current.panel, device, current.widgets_peek);
+    const tray = current.tray.find((item) => item.id === current.tray_open);
+    return desktop_surfaces(current.settings, current.panel, device, current.widgets_peek, { popups: current.popups.length, tray_rows: tray ? tray_menu_rows(tray.menu) : 0 });
   };
 
   // River keeps the space of the parts on one layer in the order they first drew, so the parts open one after another,

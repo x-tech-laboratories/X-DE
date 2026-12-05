@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+import type { DriverEvent } from "../../src/driver/protocol.ts";
 
 import { SessionState } from "../../src/session/state.ts";
 import { default_settings } from "../../src/shell/settings.ts";
@@ -139,5 +144,97 @@ describe("SessionState", () => {
     const { stack: _stack, ...older } = view;
     state.set_view(older as WmView);
     expect(state.state().recent).toEqual(["7", "8", "9"]);
+  });
+
+  it("shows an app's notifications, pops them up for a while, and tells the app what became of each", () => {
+    vi.useFakeTimers();
+    try {
+      const { state } = make();
+      const heard: DriverEvent[] = [];
+      const reply = (event: DriverEvent) => heard.push(event);
+      const spec = (id: number, actions: string[] = []) => ({ id, title: `Task ${id}`, body: "Due today", silent: false, urgency: "normal" as const, actions });
+      state.app_request("x-tasks", { notification: "show", spec: spec(1, ["Snooze"]) }, reply);
+      expect(state.state().notices[0]).toMatchObject({ id: "x-tasks/1", app_id: "x-tasks", title: "Task 1", actions: ["Snooze"], read: false });
+      expect(state.state().popups).toEqual(["x-tasks/1"]);
+      expect(heard).toEqual([{ notification: 1, event: "shown" }]);
+      vi.advanceTimersByTime(5000);
+      expect(state.state().popups).toEqual([]);
+
+      // A button, a click and a dismissal each reach the app, and the notification goes.
+      state.call("activate_notice", ["x-tasks/1", 0]);
+      expect(heard.slice(1)).toEqual([{ notification: 1, event: "action", index: 0 }, { notification: 1, event: "closed" }]);
+      state.app_request("x-tasks", { notification: "show", spec: spec(2) }, reply);
+      state.call("activate_notice", ["x-tasks/2"]);
+      expect(heard.slice(4)).toEqual([{ notification: 2, event: "clicked" }, { notification: 2, event: "closed" }]);
+      state.app_request("x-tasks", { notification: "show", spec: spec(3) }, reply);
+      state.app_request("x-tasks", { notification: "show", spec: spec(4) }, reply);
+      state.call("dismiss", ["x-tasks/3"]);
+      state.call("dismiss_all", []);
+      expect(heard.filter((event) => event.event === "closed").map((event) => ("notification" in event ? event.notification : 0))).toEqual([1, 2, 3, 4]);
+      expect(state.state().notices).toEqual([]);
+
+      // The app closing its own, or showing one again with the same id, replaces it.
+      state.app_request("x-tasks", { notification: "show", spec: spec(5) }, reply);
+      state.app_request("x-tasks", { notification: "show", spec: { ...spec(5), title: "Again" } }, reply);
+      expect(state.state().notices.map((notice) => notice.title)).toEqual(["Again"]);
+      state.app_request("x-tasks", { notification: "close", id: 5 }, reply);
+      expect(state.state().notices).toEqual([]);
+
+      // Do not disturb keeps them in the list without popping up; an ended app's stay, with nobody to tell.
+      state.call("set_status", [{ do_not_disturb: true }]);
+      state.app_request("x-tasks", { notification: "show", spec: spec(6) }, reply);
+      expect(state.state().popups).toEqual([]);
+      state.app_ended("x-tasks");
+      const before = heard.length;
+      state.call("activate_notice", ["x-tasks/6"]);
+      expect(heard.length).toBe(before);
+      // A popup dismissed before its time is gone already when the time comes.
+      state.call("set_status", [{ do_not_disturb: false }]);
+      state.app_request("x-tasks", { notification: "show", spec: spec(7) }, reply);
+      state.call("dismiss", ["x-tasks/7"]);
+      vi.advanceTimersByTime(5000);
+      expect(state.state().popups).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows an app's tray items, opens their menus as a panel, and passes clicks and choices to the app", () => {
+    const { state } = make();
+    const heard: DriverEvent[] = [];
+    const reply = (event: DriverEvent) => heard.push(event);
+    const icon = join(mkdtempSync(join(tmpdir(), "x-de-tray-")), "icon.png");
+    writeFileSync(icon, "png");
+    const menu = [
+      { id: 1, type: "normal" as const, label: "Open", enabled: true, checked: false, submenu: [] },
+      { id: 2, type: "submenu" as const, label: "More", enabled: true, checked: false, submenu: [{ id: 3, type: "checkbox" as const, label: "Running", enabled: true, checked: true, submenu: [] }] },
+    ];
+    state.app_request("x-tasks", { tray: "create", spec: { id: 1, icon, tooltip: "X-Tasks", title: "", menu } }, reply);
+    expect(state.state().tray).toEqual([{ id: "x-tasks/1", app_id: "x-tasks", icon: `data:image/png;base64,${Buffer.from("png").toString("base64")}`, tooltip: "X-Tasks", title: "", menu }]);
+    state.app_request("x-tasks", { tray: "update", spec: { id: 1, icon: "/no/such/icon.png", tooltip: "X-Tasks", title: "3", menu } }, reply);
+    expect(state.state().tray[0]).toMatchObject({ icon: null, title: "3" });
+
+    state.call("tray_click", ["x-tasks/1"]);
+    state.call("tray_click", ["x-tasks/9"]);
+    state.call("open_tray", ["x-tasks/1"]);
+    expect(state.state()).toMatchObject({ panel: "tray", tray_open: "x-tasks/1" });
+    state.call("tray_menu", ["x-tasks/1", 3]);
+    expect(state.state()).toMatchObject({ panel: "none", tray_open: null });
+    expect(heard).toEqual([{ tray: 1, event: "click" }, { tray: 1, event: "right_click" }, { tray: 1, event: "menu_click", item_id: 3 }]);
+
+    // Opening it again closes it, as does another panel, or the item going away.
+    state.call("open_tray", ["x-tasks/1"]);
+    state.call("open_tray", ["x-tasks/1"]);
+    expect(state.state().panel).toBe("none");
+    state.call("open_tray", ["x-tasks/1"]);
+    state.call("open_panel", ["launcher"]);
+    expect(state.state()).toMatchObject({ panel: "launcher", tray_open: null });
+    state.call("open_tray", ["x-tasks/1"]);
+    state.app_request("x-tasks", { tray: "destroy", id: 1 }, reply);
+    expect(state.state()).toMatchObject({ panel: "none", tray_open: null, tray: [] });
+    state.app_request("x-tasks", { tray: "create", spec: { id: 2, tooltip: "X-Tasks", title: "", menu } }, reply);
+    state.call("open_tray", ["x-tasks/2"]);
+    state.app_ended("x-tasks");
+    expect(state.state()).toMatchObject({ panel: "none", tray: [] });
   });
 });

@@ -111,6 +111,23 @@ export class StandInBridge implements ShellBridge {
         { id: "n1", app_id: "x-tasks", title: "Review X-DE docs", body: "Due today at 22:00", at: at - 5 * 60_000, read: false, link: "x-tasks://task/12" },
         { id: "n2", app_id: "x-backups", title: "Backup finished", body: "All repositories checked", at: at - 20 * 60_000, read: true },
       ],
+      popups: [],
+      tray: [
+        {
+          id: "x-tasks/1",
+          app_id: "x-tasks",
+          icon: null,
+          tooltip: "X-Tasks",
+          title: "",
+          menu: [
+            { id: 1, type: "normal", label: "Open X-Tasks", enabled: true, checked: false, submenu: [] },
+            { id: 2, type: "checkbox", label: "Pomodoro running", enabled: true, checked: false, submenu: [] },
+            { id: 3, type: "separator", label: "", enabled: true, checked: false, submenu: [] },
+            { id: 4, type: "normal", label: "Quit", enabled: true, checked: false, submenu: [] },
+          ],
+        },
+      ],
+      tray_open: null,
       status: {
         battery: device === "desktop" ? null : 87,
         charging: false,
@@ -148,7 +165,7 @@ export class StandInBridge implements ShellBridge {
   /** Not part of the bridge: a notification arriving, as an app would send one. */
   notify(app_id: string, title: string, body: string, link?: string): Notice {
     const notice: Notice = { id: `n${this.next_id++}`, app_id, title, body, at: this.now(), read: false, link };
-    this.change({ notices: [notice, ...this.current.notices] });
+    this.change({ notices: [notice, ...this.current.notices], popups: this.current.status.do_not_disturb ? this.current.popups : [notice.id, ...this.current.popups] });
     return notice;
   }
 
@@ -215,11 +232,37 @@ export class StandInBridge implements ShellBridge {
   }
 
   dismiss(notice_id: string): void {
-    this.change({ notices: this.current.notices.filter((notice) => notice.id !== notice_id) });
+    this.change({ notices: this.current.notices.filter((notice) => notice.id !== notice_id), popups: this.current.popups.filter((id) => id !== notice_id) });
+  }
+
+  activate_notice(notice_id: string, _action?: number): void {
+    const notice = this.current.notices.find((shown) => shown.id === notice_id);
+    this.dismiss(notice_id);
+    if (notice) {
+      if (notice.link) this.open_link(notice.link);
+      else this.launch(notice.app_id);
+    }
+  }
+
+  /** What the stand-in's tray items were asked, for the preview and tests: clicks and chosen menu entries. */
+  tray_asked: string[] = [];
+
+  tray_click(tray_id: string): void {
+    this.tray_asked.push(`click ${tray_id}`);
+  }
+
+  open_tray(tray_id: string): void {
+    const open = this.current.tray_open === tray_id;
+    this.change({ tray_open: open ? null : tray_id, panel: open ? "none" : "tray", switcher_step: 0 });
+  }
+
+  tray_menu(tray_id: string, item_id: number): void {
+    this.tray_asked.push(`menu ${tray_id} ${item_id}`);
+    this.change({ tray_open: null, panel: "none" });
   }
 
   dismiss_all(): void {
-    this.change({ notices: [] });
+    this.change({ notices: [], popups: [] });
   }
 
   mark_read(): void {
@@ -275,7 +318,7 @@ export class StandInBridge implements ShellBridge {
   }
 
   open_panel(panel: Panel): void {
-    this.change({ panel, switcher_step: panel === "switcher" ? 1 : 0 });
+    this.change({ panel, switcher_step: panel === "switcher" ? 1 : 0, tray_open: panel === "tray" ? this.current.tray_open : null });
   }
 
   peek_widgets(on: boolean): void {

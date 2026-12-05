@@ -60,6 +60,10 @@ describe("RemoteBridge", () => {
     bridge.open_panel("overview");
     bridge.back();
     bridge.peek_widgets(true);
+    bridge.activate_notice("n", 1);
+    bridge.tray_click("t");
+    bridge.open_tray("t");
+    bridge.tray_menu("t", 2);
     expect(await bridge.search("a")).toEqual([{ kind: "app", id: "a", app_id: "a", title: "A" }]);
     expect(bridge.home_snapshot()).toBeNull();
     const errors: unknown[] = [];
@@ -69,7 +73,7 @@ describe("RemoteBridge", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     console.error = original;
     expect(errors).toHaveLength(1);
-    expect(calls.map(([name]) => name)).toEqual(["launch", "open_link", "focus", "minimize", "close", "move_to_workspace", "switch_workspace", "show_desktop", "dismiss", "dismiss_all", "mark_read", "set_status", "set_settings", "show_home", "pin", "open_panel", "back", "peek_widgets", "search", "lock"]);
+    expect(calls.map(([name]) => name)).toEqual(["launch", "open_link", "focus", "minimize", "close", "move_to_workspace", "switch_workspace", "show_desktop", "dismiss", "dismiss_all", "mark_read", "set_status", "set_settings", "show_home", "pin", "open_panel", "back", "peek_widgets", "activate_notice", "tray_click", "open_tray", "tray_menu", "search", "lock"]);
     const sent = calls.find(([name]) => name === "set_settings");
     expect((sent?.[1][0] as SystemState["settings"] | undefined)?.desktop.layout).toBe("sidebar");
   });

@@ -41,6 +41,9 @@ export interface Workspace {
   active: boolean;
 }
 
+/** How long a new notification shows as a popup, in milliseconds. */
+export const popup_ms = 5000;
+
 /** A notification an app sent. `at` is milliseconds since the epoch. */
 export interface Notice {
   id: string;
@@ -51,6 +54,29 @@ export interface Notice {
   read: boolean;
   /** An item link the notification opens, such as `x-tasks://task/12`. */
   link?: string;
+  /** Buttons the app gave it, by their text. */
+  actions?: string[];
+}
+
+/** An entry of a tray item's menu, as the app built it. */
+export interface TrayMenuItem {
+  id: number;
+  type: "normal" | "separator" | "checkbox" | "radio" | "submenu";
+  label: string;
+  enabled: boolean;
+  checked: boolean;
+  submenu: TrayMenuItem[];
+}
+
+/** An app's item in the top bar's status area, as Electron's Tray makes one. */
+export interface TrayItem {
+  id: string;
+  app_id: string;
+  /** The icon as a data URL, or null for none. */
+  icon: string | null;
+  tooltip: string;
+  title: string;
+  menu: TrayMenuItem[];
 }
 
 export interface Status {
@@ -86,7 +112,7 @@ export interface SearchResult {
 
 /** The desktop panel open over the windows, if any. Each is its own layer surface on X-DE, so which one is open is
  *  the system's to know, not a page's. */
-export type Panel = "none" | "launcher" | "sheet" | "overview" | "switcher";
+export type Panel = "none" | "launcher" | "sheet" | "overview" | "switcher" | "tray";
 
 /** Everything the shell draws from, read at once so a page never sees half a change. */
 export interface SystemState {
@@ -95,6 +121,12 @@ export interface SystemState {
   windows: WindowInfo[];
   workspaces: Workspace[];
   notices: Notice[];
+  /** The notifications showing as popups now; each goes after a few seconds. */
+  popups: string[];
+  /** The apps' tray items, in the order they came. */
+  tray: TrayItem[];
+  /** The tray item whose menu is open, with the "tray" panel. */
+  tray_open: string | null;
   status: Status;
   settings: ShellSettings;
   /** The Glass app pinned on its home screen, if any. */
@@ -126,6 +158,8 @@ export interface ShellBridge {
   lock(): void;
 
   dismiss(notice_id: string): void;
+  /** The user clicked the notification, or one of its buttons: the app hears it, and the notification goes. */
+  activate_notice(notice_id: string, action?: number): void;
   dismiss_all(): void;
   mark_read(): void;
 
@@ -143,6 +177,13 @@ export interface ShellBridge {
 
   /** Phone: asks the focused app to go back a page; X-App's pages answer with their own history. */
   back(): void;
+
+  /** A click on a tray item: its app decides what it does. */
+  tray_click(tray_id: string): void;
+  /** Opens a tray item's menu, or closes it when it is the one open. */
+  open_tray(tray_id: string): void;
+  /** The user chose an entry of a tray item's menu; the menu closes. */
+  tray_menu(tray_id: string, item_id: number): void;
 
   /** Opens a desktop panel, closing the one open; "none" closes it. */
   open_panel(panel: Panel): void;

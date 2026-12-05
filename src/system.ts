@@ -6,6 +6,7 @@ import type { SharedHost } from "wpe-node/host";
 import { serve_port } from "wpe-node/worker";
 
 import { worker_environment, type AppLaunch } from "./apps.ts";
+import type { DriverEvent, DriverRequest } from "./driver/protocol.ts";
 
 // Run from source in tests the worker's entry is .ts, and built it is .js.
 const app_thread = new URL(import.meta.url.endsWith(".ts") ? "./app_thread.ts" : "./app_thread.js", import.meta.url);
@@ -17,14 +18,24 @@ export interface RunningApp {
   stop(): Promise<void>;
 }
 
+/** What answers the apps' platform driver: their notifications and tray items. */
+export interface DesktopServices {
+  /** One request from an app; `reply` sends an event back to it while it runs. */
+  request(app_id: string, request: DriverRequest, reply: (event: DriverEvent) => void): void;
+  /** The app ended: whatever it showed that cannot outlive it goes. */
+  ended(app_id: string): void;
+}
+
 export class System {
   #shared: SharedHost;
   #apps = new Map<string, RunningApp>();
   #environment: NodeJS.ProcessEnv;
+  #services: DesktopServices | null;
 
-  constructor(shared: SharedHost, environment: NodeJS.ProcessEnv = process.env) {
+  constructor(shared: SharedHost, environment: NodeJS.ProcessEnv = process.env, services: DesktopServices | null = null) {
     this.#shared = shared;
     this.#environment = environment;
+    this.#services = services;
   }
 
   get running(): string[] {
@@ -37,10 +48,17 @@ export class System {
     const connection = this.#shared.connect(launch.id, launch.name);
     const { port1, port2 } = new MessageChannel();
     serve_port(connection, port1);
+    // The app's platform driver reaches the desktop's services over a port of its own.
+    const services = this.#services;
+    const driver = services ? new MessageChannel() : null;
+    if (services && driver) {
+      const reply = (event: DriverEvent) => driver.port1.postMessage(event);
+      driver.port1.on("message", (request: DriverRequest) => services.request(launch.id, request, reply));
+    }
 
     const worker = new Worker(app_thread, {
-      workerData: { port: port2, args: launch.args },
-      transferList: [port2],
+      workerData: { port: port2, driver_port: driver?.port2, args: launch.args },
+      transferList: driver ? [port2, driver.port2] : [port2],
       env: worker_environment(this.#environment, launch),
       name: launch.id,
     });
@@ -51,7 +69,9 @@ export class System {
         // An app that ended without quitting, or crashed, still leaves the host, so its windows close.
         connection.end();
         port1.close();
+        driver?.port1.close();
         this.#apps.delete(launch.id);
+        services?.ended(launch.id);
         resolve(code);
       });
     });

@@ -2,7 +2,7 @@
 // screen, and what space it keeps clear of windows. Each surface is a WPE-Node window loading the shell's surface page.
 // The layouts follow docs/shell.md: a top bar always, then the dock or the sidebar, and one panel at a time.
 
-import type { DeviceInfo, Panel } from "../shell/bridge.ts";
+import type { DeviceInfo, Panel, TrayMenuItem } from "../shell/bridge.ts";
 import { corners, type Corner, type ShellSettings } from "../shell/settings.ts";
 
 /** WPE-Node's layer settings for a shell window, as its BrowserWindow takes them under `wpeNode.layer`. */
@@ -16,7 +16,7 @@ export interface LayerSettings {
   margin?: [number, number, number, number];
 }
 
-export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
+export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
 
 export interface Surface {
   name: SurfaceName;
@@ -40,9 +40,24 @@ const corner_anchors: Record<Corner, LayerSettings["anchor"]> = {
   bottom_right: ["bottom", "right"],
 };
 
+/** What else the desktop shows besides its parts and the panel: how many notifications pop up, and how many rows the
+ *  open tray menu takes. */
+export interface Showing {
+  popups: number;
+  tray_rows: number;
+}
+
+/** The rows a tray item's menu takes, a separator as a third of one, for the size of its surface. */
+export function tray_menu_rows(menu: TrayMenuItem[]): number {
+  return menu.reduce((rows, entry) => rows + (entry.type === "separator" ? 1 / 3 : entry.type === "submenu" ? 1 + tray_menu_rows(entry.submenu) : 1), 0);
+}
+
+const popup_height = 124;
+const tray_row_height = 32;
+
 /** The surfaces the desktop shows now, the panel's last so it opens over the others. `peek` is the pointer over the
  *  collapsed widget sidebar, which widens it over the windows without moving them. */
-export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: DeviceInfo, peek = false): Surface[] {
+export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: DeviceInfo, peek = false, showing: Showing = { popups: 0, tray_rows: 0 }): Surface[] {
   const desktop = settings.desktop;
   const surfaces: Surface[] = [
     { name: "bar", width: device.width, height: bar_height, layer: { layer: "top", anchor: ["top", "left", "right"], exclusive_zone: bar_height, keyboard: "none" } },
@@ -78,11 +93,20 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
     surfaces.push({ name: `corner_${corner}`, width: corner_size, height: corner_size, layer: { layer: "overlay", anchor: corner_anchors[corner], exclusive_zone: -1, keyboard: "none" } });
   }
 
+  // New notifications pop up at the top right, under the top bar, over everything and taking no keyboard.
+  const popups = Math.min(showing.popups, 3);
+  if (popups > 0) {
+    surfaces.push({ name: "popups", width: 340, height: popups * popup_height + (popups - 1) * panel_gap, layer: { layer: "overlay", anchor: ["top", "right"], keyboard: "none", margin: [panel_gap, panel_gap, 0, 0] } });
+  }
+
   const left = desktop.layout === "sidebar" && desktop.sidebar.edge === "left" ? side_width : 0;
   if (panel === "launcher") {
     surfaces.push({ name: "launcher", width: 640, height: 480, layer: { layer: "overlay", anchor: ["top", "left"], keyboard: "exclusive", margin: [panel_gap, 0, 0, left + panel_gap] } });
   } else if (panel === "sheet") {
     surfaces.push({ name: "sheet", width: 760, height: 560, layer: { layer: "overlay", anchor: ["top"], keyboard: "on_demand", margin: [panel_gap, 0, 0, 0] } });
+  } else if (panel === "tray") {
+    // A tray item's menu drops from the top bar's status area, sized to its entries.
+    surfaces.push({ name: "tray", width: 260, height: Math.ceil(showing.tray_rows * tray_row_height) + 2 * panel_gap, layer: { layer: "overlay", anchor: ["top", "right"], keyboard: "on_demand", margin: [panel_gap, panel_gap, 0, 0] } });
   } else if (panel === "switcher") {
     // Centred, as no edge is anchored, and holding the keyboard so letting go of Alt is heard.
     surfaces.push({ name: "switcher", width: Math.min(device.width - 64, 760), height: 200, layer: { layer: "overlay", keyboard: "exclusive" } });

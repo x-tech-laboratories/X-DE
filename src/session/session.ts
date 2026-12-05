@@ -9,11 +9,12 @@ import { SharedHost, type SpawnHostOptions } from "wpe-node/host";
 
 import { resolve_app, type AppLaunch } from "../apps.ts";
 import type { AppInfo } from "../shell/bridge.ts";
-import { System } from "../system.ts";
+import { System, type DesktopServices } from "../system.ts";
+import type { DriverEvent } from "../driver/protocol.ts";
 import { launch_socket_path, serve_launches } from "./launches.ts";
 import { serve_lines, type LineServer } from "./line_server.ts";
 import { answer_daemon_request, DAEMON_RUNNER_VARIABLE, daemon_runner_path, DaemonRunner } from "../daemons.ts";
-import { shell_files, type ShellOptions, type ShellRequest } from "./shell_main.ts";
+import { shell_files, type ShellNews, type ShellOptions, type ShellRequest } from "./shell_main.ts";
 
 const shell_thread = new URL(import.meta.url.endsWith(".ts") ? "./shell_thread.ts" : "./shell_thread.js", import.meta.url);
 const shell_package = fileURLToPath(new URL("../../shell/surface", import.meta.url));
@@ -51,7 +52,21 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
   const daemon_socket = daemon_runner_path(process.env);
   const daemon_server = daemon_socket ? await serve_lines(daemon_socket, (socket, line) => answer_daemon_request(socket, line, daemons)) : null;
   if (daemon_socket && !daemon_server) console.error(`[x-de] another daemon runner answers at ${daemon_socket}; apps start their own daemons`);
-  const system = new System(shared, daemon_server && daemon_socket ? { ...process.env, [DAEMON_RUNNER_VARIABLE]: daemon_socket } : process.env);
+  // The apps' platform drivers reach the shell, which shows their notifications and tray items, through this process.
+  const replies = new Map<string, (event: DriverEvent) => void>();
+  // Apps start only once the shell runs, so the shell is there for their first request.
+  const tell_shell = (item: ShellNews) => shell.postMessage(item);
+  const services: DesktopServices = {
+    request(app_id, request, reply) {
+      replies.set(app_id, reply);
+      tell_shell({ app_request: { app_id, request } });
+    },
+    ended(app_id) {
+      replies.delete(app_id);
+      tell_shell({ app_ended: app_id });
+    },
+  };
+  const system = new System(shared, daemon_server && daemon_socket ? { ...process.env, [DAEMON_RUNNER_VARIABLE]: daemon_socket } : process.env, services);
 
   const connection = shared.connect("x-de-shell", "X-DE shell");
   const { port1, port2 } = new MessageChannel();
@@ -65,6 +80,10 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
   });
   shell.on("error", (error) => console.error("[x-de] the shell failed:", error));
   shell.on("message", (request: ShellRequest) => {
+    if ("app_event" in request) {
+      replies.get(request.app_event.app_id)?.(request.app_event.event);
+      return;
+    }
     const launch = launches.get(request.launch);
     if (!launch) return console.error(`[x-de] no app named ${request.launch} to start`);
     if (system.running.includes(launch.id)) return;

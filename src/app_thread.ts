@@ -1,13 +1,17 @@
-// A worker's entry: links the app to the shared window host through its port, then starts the app as the wpe-node command would.
+// A worker's entry: links the app to the shared window host through its port, installs X-DE's platform driver when the
+// system process gave a port for it, then starts the app as the wpe-node command would.
 
 import type { MessagePort } from "node:worker_threads";
 import { workerData } from "node:worker_threads";
 
 import { run_app } from "wpe-node/cli";
-import { use_backend } from "wpe-node/runtime";
+import { use_backend, use_driver } from "wpe-node/runtime";
 import { worker_backend } from "wpe-node/worker";
 
-const { port, args } = workerData as { port: MessagePort; args: string[] };
+import { port_driver } from "./driver/app_driver.ts";
+
+const { port, driver_port, args } = workerData as { port: MessagePort; driver_port?: MessagePort; args: string[] };
 
 use_backend(worker_backend(port));
+if (driver_port) use_driver(port_driver(driver_port));
 await run_app(args);

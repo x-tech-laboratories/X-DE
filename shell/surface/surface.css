@@ -9,7 +9,9 @@ html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; backg
 .desk_surface .desk_dock,
 .desk_surface .desk_launcher,
 .desk_surface .desk_sheet,
-.desk_surface .desk_overview { position: static; transform: none; left: auto; top: auto; width: 100%; height: 100%; max-height: none; box-sizing: border-box; }
+.desk_surface .desk_overview,
+.desk_surface .desk_tray_menu,
+.desk_surface .desk_popups { position: static; transform: none; left: auto; top: auto; width: 100%; height: 100%; max-height: none; box-sizing: border-box; }
 
 .desk_surface_dock { justify-content: center; }
 .desk_surface .desk_dock { display: flex; align-items: center; justify-content: center; }

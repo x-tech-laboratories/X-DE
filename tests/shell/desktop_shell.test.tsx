@@ -182,6 +182,65 @@ describe("the sheet and popups", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("opens a notification's app when it is clicked, and passes on its buttons", () => {
+    const bridge = setup();
+    const asked: string[] = [];
+    const activate = bridge.activate_notice.bind(bridge);
+    bridge.activate_notice = (id, action) => {
+      asked.push(`${id} ${action ?? "click"}`);
+      activate(id, action);
+    };
+    act(() => {
+      const notice = bridge.notify("x-budget", "Groceries over plan", "12% over");
+      bridge.dismiss(notice.id);
+    });
+    let id = "";
+    act(() => {
+      id = bridge.notify("x-fitness", "Push day", "Time to train").id;
+    });
+    // A notification with buttons, as an app gives them.
+    act(() => bridge["change"]({ notices: bridge.state().notices.map((notice) => (notice.id === id ? { ...notice, actions: ["Snooze", "Done"] } : notice)) }));
+    fireEvent.click(within(screen.getByRole("status")).getByText("Done"));
+    expect(asked).toEqual([`${id} 1`]);
+    expect(bridge.state().notices.some((notice) => notice.id === id)).toBe(false);
+    fireEvent.click(screen.getByText(/21:40/));
+    const sheet = screen.getByLabelText("Notifications and quick settings");
+    fireEvent.click(within(sheet).getByText("Review X-DE docs"));
+    expect(asked).toEqual([`${id} 1`, "n1 click"]);
+    // The task's link opened X-Tasks, which was open already, so its window came forward.
+    expect(bridge.state().windows.find((window) => window.focused)?.app_id).toBe("x-tasks");
+    act(() => void bridge.notify("x-media-tracker", "New episode", "S2 E5"));
+    act(() => bridge.activate_notice(bridge.state().notices[0]?.id ?? ""));
+    expect(bridge.state().windows.find((window) => window.focused)?.app_id).toBe("x-media-tracker");
+  });
+
+  it("shows apps' tray items in the top bar, and opens their menus", () => {
+    const bridge = setup();
+    const item = within(screen.getByLabelText("Top bar")).getByLabelText("X-Tasks", { selector: "button.desk_tray" });
+    fireEvent.click(item);
+    const menu = screen.getByRole("menu", { name: "X-Tasks" });
+    expect(within(menu).getByRole("menuitemcheckbox", { name: "Pomodoro running" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Quit" }));
+    expect(bridge.tray_asked).toEqual(["menu x-tasks/1 4"]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.contextMenu(item);
+    expect(screen.getByRole("menu")).toBeTruthy();
+    act(() => bridge.open_panel("sheet"));
+    expect(bridge.state().tray_open).toBeNull();
+    // An item with no menu hears the click itself.
+    act(() => bridge["change"]({ tray: [{ ...bridge.state().tray[0]!, menu: [], title: "3", icon: "data:image/png;base64,AA==" }] }));
+    fireEvent.click(within(screen.getByLabelText("Top bar")).getByText("3"));
+    expect(bridge.tray_asked).toEqual(["menu x-tasks/1 4", "click x-tasks/1"]);
+    // Submenus show under their heading, and entries the app turned off cannot be chosen.
+    const entry = (id: number, type: "normal" | "radio" | "submenu", label: string, more: object = {}) => ({ id, type, label, enabled: true, checked: false, submenu: [], ...more });
+    act(() => bridge["change"]({ tray: [{ ...bridge.state().tray[0]!, title: "", icon: null, menu: [entry(1, "submenu", "Lists", { submenu: [entry(2, "radio", "Today", { checked: true }), entry(3, "normal", "Later", { enabled: false })] })] }] }));
+    fireEvent.click(within(screen.getByLabelText("Top bar")).getByLabelText("X-Tasks", { selector: "button.desk_tray" }));
+    const lists = screen.getByRole("menu");
+    expect(within(lists).getByText("Lists")).toBeTruthy();
+    expect(within(lists).getByRole("menuitemradio", { name: "Today" }).getAttribute("aria-checked")).toBe("true");
+    expect((within(lists).getByRole("menuitem", { name: "Later" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("lays out a month from Monday", () => {
     const days = month_days(new Date(2026, 11, 4));
     expect(days.slice(0, 2)).toEqual([null, 1]);

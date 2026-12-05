@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { desktop_surfaces, dock_size } from "../../src/session/surfaces.ts";
+import { desktop_surfaces, dock_size, tray_menu_rows } from "../../src/session/surfaces.ts";
 import { default_settings } from "../../src/shell/settings.ts";
 
 const screen = { class: "desktop" as const, width: 1920, height: 1080 };
@@ -55,5 +55,16 @@ describe("desktop_surfaces", () => {
     expect(desktop_surfaces(settings, "none", screen, true).find((surface) => surface.name === "widgets")?.width).toBe(48);
     settings.desktop.widgets.shown = false;
     expect(desktop_surfaces(settings, "none", screen).some((surface) => surface.name === "widgets")).toBe(false);
+  });
+
+  it("pops new notifications up at the top right, three at most, and drops a tray item's menu sized to its entries", () => {
+    const settings = default_settings();
+    const named = (name: string, showing: { popups: number; tray_rows: number }, panel: "none" | "tray" = "none") => desktop_surfaces(settings, panel, screen, false, showing).find((surface) => surface.name === name);
+    expect(named("popups", { popups: 0, tray_rows: 0 })).toBeUndefined();
+    expect(named("popups", { popups: 2, tray_rows: 0 })).toMatchObject({ width: 340, height: 256, layer: { layer: "overlay", anchor: ["top", "right"], keyboard: "none" } });
+    expect(named("popups", { popups: 5, tray_rows: 0 })?.height).toBe(388);
+    expect(named("tray", { popups: 0, tray_rows: 3 }, "tray")).toMatchObject({ width: 260, height: 112, layer: { layer: "overlay", anchor: ["top", "right"], keyboard: "on_demand" } });
+    const entry = (id: number, type: "normal" | "separator" | "submenu", submenu: never[] | ReturnType<typeof Object>[] = []) => ({ id, type, label: "", enabled: true, checked: false, submenu });
+    expect(tray_menu_rows([entry(1, "normal"), entry(2, "separator"), entry(3, "separator"), entry(4, "separator"), entry(5, "submenu", [entry(6, "normal")])])).toBe(4);
   });
 });

@@ -8,10 +8,12 @@ import { describe, expect, it } from "vitest";
 
 import { resolve_app } from "../src/apps.ts";
 import { host_options, main, run, usage } from "../src/cli.ts";
-import { System } from "../src/system.ts";
+import type { DriverEvent, DriverRequest } from "../src/driver/protocol.ts";
+import { System, type DesktopServices } from "../src/system.ts";
 
 const fake_host = fileURLToPath(new URL("./support/fake_host.mjs", import.meta.url));
 const report_app = fileURLToPath(new URL("./fixtures/report_app", import.meta.url));
+const notify_app = fileURLToPath(new URL("./fixtures/notify_app", import.meta.url));
 
 // A copy of the report app under another name, so two can run side by side.
 function app_named(name: string): string {
@@ -139,5 +141,42 @@ describe("x-de run's start", () => {
     } finally {
       delete process.env.REPORT_FILE;
     }
+  });
+
+  it("gives an app's notifications and tray items to the desktop's services, and the user's answers back to the app", async () => {
+    const files = scratch();
+    const shared = new SharedHost({ host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
+    await shared.ready;
+    const requests: DriverRequest[] = [];
+    const ended: string[] = [];
+    // The desktop answers as a user would: it shows the notification, presses its button, then opens the tray menu
+    // and chooses Quit once the menu has come.
+    const services: DesktopServices = {
+      request(app_id, request, reply: (event: DriverEvent) => void) {
+        expect(app_id).toBe("notify-app");
+        requests.push(request);
+        if ("notification" in request && request.notification === "show") {
+          reply({ notification: request.spec.id, event: "shown" });
+          reply({ notification: request.spec.id, event: "action", index: 0 });
+          reply({ notification: request.spec.id, event: "closed" });
+        }
+        if ("tray" in request && request.tray !== "destroy" && request.spec.menu.length > 0) {
+          reply({ tray: request.spec.id, event: "click" });
+          reply({ tray: request.spec.id, event: "menu_click", item_id: request.spec.menu[0]?.id ?? 0 });
+        }
+      },
+      ended: (app_id) => ended.push(app_id),
+    };
+    const system = new System(shared, process.env, services);
+    const launch = resolve_app(notify_app);
+    launch.environment.REPORT_FILE = files.report("notify-app");
+    launch.environment.TRAY_ICON = join(notify_app, "package.json");
+
+    expect(await system.open(launch).ended).toBe(0);
+    shared.stop();
+    expect(JSON.parse(readFileSync(files.report("notify-app"), "utf8"))).toEqual(["shown", "action 0", "closed", "tray click", "quit"]);
+    expect(requests[0]).toMatchObject({ notification: "show", spec: { title: "Review X-DE docs", body: "Due at 22:00", actions: ["Snooze"] } });
+    expect(requests).toContainEqual(expect.objectContaining({ tray: "update", spec: expect.objectContaining({ tooltip: "Notify app", menu: [expect.objectContaining({ label: "Quit" })] }) }));
+    expect(ended).toEqual(["notify-app"]);
   });
 });

@@ -432,7 +432,18 @@ collapsing, is made in place and keeps its page. The windows are transparent, so
 collapsed widget sidebar widens over the windows under the pointer, its surface growing while its zone stays the
 strip's. River keeps the bottom layer's space before the top layer's, and on one layer in the order the surfaces
 first drew, so the widget sidebar shares the top layer with the bar, and the parts open one after another, each once
-the one before it has loaded: the bar spans the screen, and the parts at the sides start under it. The notification popups, the phone's layout and Glass on X-DE are still to come.
+the one before it has loaded: the bar spans the screen, and the parts at the sides start under it.
+
+Apps' notifications and tray items reach the shell through X-DE's platform driver. Each app's worker installs a driver
+whose notifications and tray parts post to the system process over a port of the app's own, and the system process
+passes them to the shell, with the user's answers going back the same way. A notification joins the sheet's list and
+pops up at the top right, under the top bar, for five seconds unless do not disturb is on, in a surface of its own that
+takes no keyboard. A click on it tells its app it was clicked, a button tells it which, and either takes the
+notification away, as dismissing it does, which the app hears as closed. A tray item shows in the top bar's status
+area, its icon read into the page by the system process; a click goes to the app, or opens the item's menu when it has
+one, as the right button always does. The menu is a panel of its own dropping from the top bar, sized to its entries,
+and choosing an entry tells the app which. When an app ends its tray items go, and its notifications stay in the list
+with no app to hear them. The phone's layout and Glass on X-DE are still to come.
 
 ## Mods
 
