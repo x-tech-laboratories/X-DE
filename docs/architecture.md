@@ -54,6 +54,9 @@ arguments and its folder, which WPE-Node gives a worker as its own `process.cwd(
 where it was launched; a relative path handed straight to `fs` still reads from X-DE's folder. When the launcher sends
 its variables (the request's optional `env`), the app starts from them, but where the session's display, bus and
 runtime folder are, X-DE's daemon runner and the `WPE_NODE_*` settings stay X-DE's; otherwise the app gets X-DE's.
+WPE-Node's launcher sends them from ea3aca5 on. Since they travel over the socket, and Node cannot ask a connection's
+peer who it is, X-DE opens its launch and daemon sockets only in a folder that is the user's and closed to everyone
+else (closing one of the user's that is not), and makes each socket the user's alone.
 
 ### The platform driver
 

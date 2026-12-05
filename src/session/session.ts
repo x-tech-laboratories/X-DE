@@ -46,6 +46,12 @@ export function trusted_launch(launches: Map<string, AppLaunch>, target: string)
   return trusted && trusted.app_path === launch.app_path ? trusted : null;
 }
 
+/** A socket X-DE would not open, in a folder another user could reach: said, and left closed. */
+function refused(error: unknown): undefined {
+  console.error(`[x-de] ${error instanceof Error ? error.message : String(error)}`);
+  return undefined;
+}
+
 /** Runs the shell and the apps it or a launcher starts until the shell ends. */
 export async function run_session(targets: string[], host: SpawnHostOptions, store = new TrustStore(trust_path(process.env))): Promise<number> {
   // The trusted apps are read again each time they matter, so an app trusted with `x-de trust` counts at once.
@@ -55,8 +61,8 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
   // The trusted apps' daemons run as workers too, when their windows ask through X-App's start_daemon.
   const daemons = new DaemonRunner(() => [...current().launches.values()].map((launch) => launch.app_path));
   const daemon_socket = daemon_runner_path(process.env);
-  const daemon_server = daemon_socket ? await serve_lines(daemon_socket, (socket, line) => answer_daemon_request(socket, line, daemons)) : null;
-  if (daemon_socket && !daemon_server) console.error(`[x-de] another daemon runner answers at ${daemon_socket}; apps start their own daemons`);
+  const daemon_server = daemon_socket ? await serve_lines(daemon_socket, (socket, line) => answer_daemon_request(socket, line, daemons)).catch(refused) : null;
+  if (daemon_socket && daemon_server === null) console.error(`[x-de] another daemon runner answers at ${daemon_socket}; apps start their own daemons`);
   // The apps' platform drivers reach the shell, which shows their notifications and tray items, through this process.
   const replies = new Map<string, (event: DriverEvent) => void>();
   // Apps start only once the shell runs, so the shell is there for their first request.
@@ -113,15 +119,15 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
   const offers = new TrustOffers(store, tell_shell, () => current().apps);
   replies.set(trust_client, offers.event);
   const socket = launch_socket_path(process.env);
-  const launch_server: LineServer | null = socket
+  const launch_server: LineServer | null | undefined = socket
     ? await serve_launches(socket, {
         find: (target) => trusted_launch(current().launches, target),
         running: (id) => system.running.includes(id),
         open: (launch) => system.open(launch),
         untrusted: (target) => offers.offer(target),
-      })
+      }).catch(refused)
     : null;
-  if (socket && !launch_server) console.error(`[x-de] another app runner answers at ${socket}; launchers will not reach this session`);
+  if (socket && launch_server === null) console.error(`[x-de] another app runner answers at ${socket}; launchers will not reach this session`);
 
   const ended = new Promise<number>((resolve) => shell.once("exit", resolve));
   const stop = () => void shell.terminate();

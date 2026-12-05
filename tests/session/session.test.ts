@@ -123,6 +123,27 @@ describe("run_session", () => {
     }
   });
 
+  it("opens no socket where another user could reach it", async () => {
+    if (process.getuid?.() === 0) return;
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const saved = process.env.XDG_RUNTIME_DIR;
+    // A runtime folder the user cannot make: neither the launch socket nor the daemon runner opens.
+    process.env.XDG_RUNTIME_DIR = "/x-de-no-runtime";
+    const errors: string[] = [];
+    const error = console.error;
+    console.error = (...parts: unknown[]) => void errors.push(parts.join(" "));
+    try {
+      const ended = run_session([report_app], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: join(folder, "host.log") } }, new TrustStore(join(folder, "trusted.json")));
+      await until(() => errors.filter((line) => line.includes("/x-de-no-runtime")).length >= 2);
+      expect(errors.join("\n")).not.toContain("another app runner answers");
+      process.emit("SIGTERM");
+      await ended;
+    } finally {
+      console.error = error;
+      process.env.XDG_RUNTIME_DIR = saved;
+    }
+  });
+
   it("runs an app the user trusts in the launcher's environment, and leaves any other to run itself", async () => {
     const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
     const runtime = join(folder, "runtime");
