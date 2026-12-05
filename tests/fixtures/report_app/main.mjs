@@ -15,6 +15,7 @@ app.whenReady().then(() => {
       app_path: process.env.WPE_NODE_APP_PATH,
       daemon_runner: process.env.X_APP_DAEMON_RUNNER ?? null,
       cwd: process.cwd(),
+      launcher_note: process.env.LAUNCHER_NOTE ?? null,
       title: await run("document.title"),
       // Each app has a WebKit context of its own, so none sees what another stored.
       stored_before: await run(`const before = localStorage.getItem("owner"); localStorage.setItem("owner", ${JSON.stringify(app.getName())}); before`),

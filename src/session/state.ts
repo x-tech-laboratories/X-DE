@@ -85,12 +85,14 @@ export class SessionState {
   #switcher_step = 0;
   #widgets_peek = false;
   #lock: LockState = "unlocked";
+  #apps: AppInfo[];
   #current: SystemState;
   #listeners = new Set<() => void>();
 
   constructor(options: SessionStateOptions) {
     this.#options = options;
     this.#settings = options.settings ?? default_settings();
+    this.#apps = options.apps;
     this.#current = this.#build();
   }
 
@@ -106,6 +108,12 @@ export class SessionState {
   /** The window manager's latest view, as its control socket sends it. */
   set_view(view: WmView): void {
     this.#view = view;
+    this.#changed();
+  }
+
+  /** The apps the shell offers, when they change. */
+  set_apps(apps: AppInfo[]): void {
+    this.#apps = apps;
     this.#changed();
   }
 
@@ -346,7 +354,7 @@ export class SessionState {
     const workspaces: Workspace[] = view.workspaces.map((number) => ({ id: String(number), name: String(number), active: number === view.workspace }));
     return {
       device: this.#options.device,
-      apps: this.#options.apps,
+      apps: this.#apps,
       windows,
       workspaces,
       notices: this.#notices,

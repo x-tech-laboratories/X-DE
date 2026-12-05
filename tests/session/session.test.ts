@@ -8,9 +8,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { run_session, session_apps } from "../../src/session/session.ts";
+import { TrustStore } from "../../src/session/trust.ts";
 
 // The session's notification service never reaches the desktop the tests run on: its bus is one that is not there.
 process.env.DBUS_SESSION_BUS_ADDRESS = `unix:path=${join(tmpdir(), "x-de-no-bus", "bus")}`;
+// Nor do the apps the user trusts: the sessions here read a configuration folder of their own.
+process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), "x-de-config-"));
 
 const report_app = fileURLToPath(new URL("../fixtures/report_app", import.meta.url));
 const notify_app = fileURLToPath(new URL("../fixtures/notify_app", import.meta.url));
@@ -20,14 +23,14 @@ const until = async (test: () => boolean) => {
   while (!test()) await new Promise((resolve) => setTimeout(resolve, 10));
 };
 /** Hands an app to the session's launch socket as the wpe-node command would, and collects the replies. */
-const hand_over = (path: string, target: string) =>
+const hand_over = (path: string, target: string, env?: Record<string, string>) =>
   new Promise<unknown[]>((done) => {
     const socket = connect(path);
     const replies: unknown[] = [];
     socket.setEncoding("utf8");
     socket.on("data", (chunk: string) => replies.push(...chunk.trim().split("\n").map((line) => JSON.parse(line) as unknown)));
     socket.on("close", () => done(replies));
-    socket.write(`${JSON.stringify({ v: 1, target, args: [], cwd: "/" })}\n`);
+    socket.write(`${JSON.stringify({ v: 1, target, args: [], cwd: "/", ...(env ? { env } : {}) })}\n`);
   });
 const host_lines = (log: string) => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>) : []);
 
@@ -117,6 +120,39 @@ describe("run_session", () => {
       console.error = error;
       process.env.XDG_RUNTIME_DIR = saved;
       for (const other of others) other.close();
+    }
+  });
+
+  it("runs an app the user trusts in the launcher's environment, and leaves any other to run itself", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const runtime = join(folder, "runtime");
+    mkdirSync(join(runtime, "x-de"), { recursive: true });
+    const server = createServer(() => undefined);
+    server.listen(join(runtime, "x-de", "wm.sock"));
+    const store = new TrustStore(join(folder, "config", "trusted.json"));
+    store.add(report_app);
+    const saved = process.env.XDG_RUNTIME_DIR;
+    process.env.XDG_RUNTIME_DIR = runtime;
+    try {
+      // The session offers no apps; the trusted one is offered all the same.
+      const ended = run_session([], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: join(folder, "host.log") } }, store);
+      const socket = join(runtime, "wpe-node", "launch.sock");
+      await until(() => existsSync(socket));
+      // The launcher's own variables reach the app; where the session's display, bus and runners are stays X-DE's.
+      const env = { REPORT_FILE: join(folder, "%name.json"), LAUNCHER_NOTE: "from the launcher", X_APP_DAEMON_RUNNER: "/not/x-de" };
+      let replies: unknown[] = [];
+      while (!replies.some((reply) => typeof reply === "object" && reply !== null && "started" in reply)) replies = await hand_over(socket, report_app, env);
+      expect(replies).toEqual([{ started: "report-app" }, { ended: 0 }]);
+      const report = JSON.parse(readFileSync(join(folder, "report-app.json"), "utf8")) as { launcher_note: string; daemon_runner: string };
+      expect(report.launcher_note).toBe("from the launcher");
+      expect(report.daemon_runner).toBe(join(runtime, "x-de", "daemons.sock"));
+      // An app it does not trust runs itself; the shell is asked whether to trust it.
+      expect(await hand_over(socket, notify_app)).toEqual([{ standalone: true }]);
+      process.emit("SIGTERM");
+      await ended;
+    } finally {
+      process.env.XDG_RUNTIME_DIR = saved;
+      server.close();
     }
   });
 

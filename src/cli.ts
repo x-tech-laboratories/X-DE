@@ -10,12 +10,16 @@ import { host_environment, rendering_mode, SharedHost, type SpawnHostOptions } f
 
 import { resolve_app } from "./apps.ts";
 import { run_session } from "./session/session.ts";
+import { trust_path, TrustStore } from "./session/trust.ts";
 import { System } from "./system.ts";
 import { parse_wm_arguments, start_window_manager, wm_usage } from "./wm/command.ts";
 
 export const usage = [
   "usage: x-de run <app folder or packaged app launcher>...",
   "       x-de session [<app folder or packaged app launcher>...]",
+  "       x-de trust <app folder or packaged app launcher>",
+  "       x-de untrust <app id>",
+  "       x-de trusted",
   `       ${wm_usage.replace("usage: ", "")}`,
 ].join("\n");
 
@@ -61,6 +65,27 @@ export async function run(targets: string[], options: SpawnHostOptions = host_op
   }
 }
 
+// The apps X-DE trusts to run inside its own process, beside the ones a session offers.
+export function trust_command(command: "trust" | "untrust" | "trusted", rest: string[], store: TrustStore, print: (line: string) => void = console.log): number {
+  if (command === "trusted") {
+    for (const app of store.list()) print(`${app.id}\t${app.target}`);
+    return 0;
+  }
+  const [name] = rest;
+  if (!name || rest.length !== 1) throw new Error(usage);
+  if (command === "trust") {
+    const launch = store.add(name);
+    print(`${launch.name} now runs inside X-DE when launched.`);
+    return 0;
+  }
+  if (store.remove(name)) {
+    print(`${name} now runs on its own.`);
+    return 0;
+  }
+  print(`${name} was not trusted.`);
+  return 1;
+}
+
 export async function main(arguments_given: string[]): Promise<number> {
   const [command, ...rest] = arguments_given;
   if (command === "wm") {
@@ -69,6 +94,7 @@ export async function main(arguments_given: string[]): Promise<number> {
     return new Promise<number>(() => {});
   }
   if (command === "session") return run_session(rest, host_options(process.env));
+  if (command === "trust" || command === "untrust" || command === "trusted") return trust_command(command, rest, new TrustStore(trust_path(process.env)));
   if (command !== "run") throw new Error(usage);
   return run(rest);
 }

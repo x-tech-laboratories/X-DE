@@ -44,12 +44,16 @@ an app already running is left to run too, and reaches the running app through t
 on any desktop. `WPE_NODE_STANDALONE` skips the hand-off. The same package, command and desktop file therefore work in
 both places, and nobody packages an app twice.
 
-Built: `x-de session` listens at the launch socket, unless another runner already answers there. Until apps can be
-marked trusted, the apps the session offers are the trusted ones, matched by where they are installed as well as by
-name, so an app of the same name elsewhere runs itself. An app handed over gets the launcher's arguments and its
-folder, which WPE-Node gives a worker as its own `process.cwd()`, so relative arguments resolve from where it was
-launched; a relative path handed straight to `fs` still reads from X-DE's folder, and the environment is X-DE's. An
-app X-DE does not trust is answered `standalone`, and the launcher runs it itself.
+Built: `x-de session` listens at the launch socket, unless another runner already answers there. The trusted apps are
+the ones the session offers and the ones the user marked, kept in `$XDG_CONFIG_HOME/x-de/trusted.json`; each is matched
+by where it is installed as well as by name, so an app of the same name elsewhere runs itself. An app X-DE does not
+trust is answered `standalone`, the launcher runs it itself, and the shell asks once a session, in a notification with
+a Trust button, whether to run it inside X-DE from then on; `x-de trust <app>`, `x-de untrust <id>` and `x-de trusted`
+do the same from a terminal, and a trusted app joins the apps the shell offers. An app handed over gets the launcher's
+arguments and its folder, which WPE-Node gives a worker as its own `process.cwd()`, so relative arguments resolve from
+where it was launched; a relative path handed straight to `fs` still reads from X-DE's folder. When the launcher sends
+its variables (the request's optional `env`), the app starts from them, but where the session's display, bus and
+runtime folder are, X-DE's daemon runner and the `WPE_NODE_*` settings stay X-DE's; otherwise the app gets X-DE's.
 
 ### The platform driver
 

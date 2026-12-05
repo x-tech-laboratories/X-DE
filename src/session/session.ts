@@ -16,23 +16,25 @@ import { launch_socket_path, serve_launches } from "./launches.ts";
 import { serve_lines, type LineServer } from "./line_server.ts";
 import { answer_daemon_request, DAEMON_RUNNER_VARIABLE, daemon_runner_path, DaemonRunner } from "../daemons.ts";
 import { shell_files, type ShellNews, type ShellOptions, type ShellRequest } from "./shell_main.ts";
+import { trust_client, trust_path, TrustOffers, TrustStore } from "./trust.ts";
 
 const shell_thread = new URL(import.meta.url.endsWith(".ts") ? "./shell_thread.ts" : "./shell_thread.js", import.meta.url);
 const shell_package = fileURLToPath(new URL("../../shell/surface", import.meta.url));
 
-/** The apps a session offers, from their folders or launchers, as the shell lists them. */
-export function session_apps(targets: string[]): { launches: Map<string, AppLaunch>; apps: AppInfo[] } {
+/** The apps a session offers, from their folders or launchers, and the apps the user trusts, as the shell lists them. */
+export function session_apps(targets: string[], trusted: AppLaunch[] = []): { launches: Map<string, AppLaunch>; apps: AppInfo[] } {
   const launches = new Map<string, AppLaunch>();
   for (const target of targets) {
     const launch = resolve_app(target);
     launches.set(launch.id, launch);
   }
+  for (const launch of trusted) if (!launches.has(launch.id)) launches.set(launch.id, launch);
   const apps = [...launches.values()].map((launch) => ({ id: launch.id, name: launch.name, home: null, input: ["pointer", "keyboard"], system: false }));
   return { launches, apps };
 }
 
-/** The trusted app a launcher's target names: one the session offers, at the same place, so an app of the same name
- *  elsewhere runs itself. */
+/** The trusted app a launcher's target names: one the session offers or the user trusts, at the same place, so an app
+ *  of the same name elsewhere runs itself. */
 export function trusted_launch(launches: Map<string, AppLaunch>, target: string): AppLaunch | null {
   let launch: AppLaunch;
   try {
@@ -45,11 +47,13 @@ export function trusted_launch(launches: Map<string, AppLaunch>, target: string)
 }
 
 /** Runs the shell and the apps it or a launcher starts until the shell ends. */
-export async function run_session(targets: string[], host: SpawnHostOptions): Promise<number> {
-  const { launches, apps } = session_apps(targets);
+export async function run_session(targets: string[], host: SpawnHostOptions, store = new TrustStore(trust_path(process.env))): Promise<number> {
+  // The trusted apps are read again each time they matter, so an app trusted with `x-de trust` counts at once.
+  const current = () => session_apps(targets, store.launches());
+  const { apps } = current();
   const shared = new SharedHost(host);
   // The trusted apps' daemons run as workers too, when their windows ask through X-App's start_daemon.
-  const daemons = new DaemonRunner(() => [...launches.values()].map((launch) => launch.app_path));
+  const daemons = new DaemonRunner(() => [...current().launches.values()].map((launch) => launch.app_path));
   const daemon_socket = daemon_runner_path(process.env);
   const daemon_server = daemon_socket ? await serve_lines(daemon_socket, (socket, line) => answer_daemon_request(socket, line, daemons)) : null;
   if (daemon_socket && !daemon_server) console.error(`[x-de] another daemon runner answers at ${daemon_socket}; apps start their own daemons`);
@@ -85,7 +89,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
       replies.get(request.app_event.app_id)?.(request.app_event.event);
       return;
     }
-    const launch = launches.get(request.launch);
+    const launch = current().launches.get(request.launch);
     if (!launch) return console.error(`[x-de] no app named ${request.launch} to start`);
     if (system.running.includes(launch.id)) return;
     system.open(launch);
@@ -93,7 +97,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
 
   // Programs that notify through the session bus, X-App's daemons among them, reach the shell the same way, each kept
   // apart from its app's window by a client name of its own.
-  const app_named = (name: string) => apps.find((app) => app.id === name || app.name.toLowerCase() === name.toLowerCase())?.id ?? name;
+  const app_named = (name: string) => current().apps.find((app) => app.id === name || app.name.toLowerCase() === name.toLowerCase())?.id ?? name;
   const notify_bus = await serve_notify_bus({
     request(app_name, request, reply) {
       const client = `bus:${app_name}`;
@@ -105,10 +109,17 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
     return undefined;
   });
   if (notify_bus === null) console.error("[x-de] another notification service runs on the session bus; programs' notifications go there");
-  // The apps the session offers are the ones the user trusts to run as workers, until apps can be marked trusted.
+  // An app a launcher ran on its own, X-DE offers to trust; once trusted, the shell lists it and it runs inside X-DE.
+  const offers = new TrustOffers(store, tell_shell, () => current().apps);
+  replies.set(trust_client, offers.event);
   const socket = launch_socket_path(process.env);
   const launch_server: LineServer | null = socket
-    ? await serve_launches(socket, { find: (target) => trusted_launch(launches, target), running: (id) => system.running.includes(id), open: (launch) => system.open(launch) })
+    ? await serve_launches(socket, {
+        find: (target) => trusted_launch(current().launches, target),
+        running: (id) => system.running.includes(id),
+        open: (launch) => system.open(launch),
+        untrusted: (target) => offers.offer(target),
+      })
     : null;
   if (socket && !launch_server) console.error(`[x-de] another app runner answers at ${socket}; launchers will not reach this session`);
 

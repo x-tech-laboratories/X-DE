@@ -1,0 +1,142 @@
+// The apps the user trusts to run inside X-DE's own process, as workers, kept in $XDG_CONFIG_HOME/x-de/trusted.json.
+// Each is kept by the target it was launched by, an app folder or a packaged app's launcher, and matched again by where
+// it is installed, so another app of the same name elsewhere is not trusted with it. Apps the session offers are
+// trusted too; this list adds the ones the user marks, from the shell's question when an app first runs on its own, or
+// with `x-de trust`.
+
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+import { resolve_app, type AppLaunch } from "../apps.ts";
+import type { DriverEvent, NotificationSpec } from "../driver/protocol.ts";
+import type { AppInfo } from "../shell/bridge.ts";
+import type { ShellNews } from "./shell_main.ts";
+
+export interface TrustedApp {
+  id: string;
+  /** The app folder or packaged app launcher it was trusted by. */
+  target: string;
+}
+
+export function trust_path(environment: NodeJS.ProcessEnv): string {
+  return join(environment.XDG_CONFIG_HOME || join(homedir(), ".config"), "x-de", "trusted.json");
+}
+
+export class TrustStore {
+  readonly path: string;
+
+  constructor(path: string) {
+    this.path = path;
+  }
+
+  /** The trusted apps, read afresh each time, so a change from `x-de trust` counts at once. */
+  list(): TrustedApp[] {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(this.path, "utf8"));
+    } catch {
+      return [];
+    }
+    const apps = (parsed as { apps?: unknown } | null)?.apps;
+    if (!Array.isArray(apps)) return [];
+    return apps.filter((app): app is TrustedApp => typeof app === "object" && app !== null && typeof (app as TrustedApp).id === "string" && typeof (app as TrustedApp).target === "string");
+  }
+
+  /** The trusted apps that are still installed, resolved for running. */
+  launches(): AppLaunch[] {
+    const found: AppLaunch[] = [];
+    for (const app of this.list()) {
+      try {
+        found.push(resolve_app(app.target));
+      } catch {
+        // Gone or broken since it was trusted; it is kept, in case it comes back.
+      }
+    }
+    return found;
+  }
+
+  /** Trusts the app a target names, in place of any app of the same id; answers it. Throws when it names no app. */
+  add(target: string): AppLaunch {
+    const launch = resolve_app(target);
+    const absolute = resolve(target);
+    this.#write([...this.list().filter((app) => app.id !== launch.id), { id: launch.id, target: absolute }]);
+    return launch;
+  }
+
+  /** Stops trusting an app, by its id; answers whether it was trusted. */
+  remove(id: string): boolean {
+    const apps = this.list();
+    const kept = apps.filter((app) => app.id !== id);
+    if (kept.length === apps.length) return false;
+    this.#write(kept);
+    return true;
+  }
+
+  #write(apps: TrustedApp[]): void {
+    mkdirSync(dirname(this.path), { recursive: true });
+    const partial = `${this.path}.${process.pid}.tmp`;
+    writeFileSync(partial, `${JSON.stringify({ apps }, null, 2)}\n`);
+    renameSync(partial, this.path);
+  }
+}
+
+/** The client name the shell keeps X-DE's own questions about trust under. */
+export const trust_client = "x-de:trust";
+
+/** Asks the user, once a session, whether to trust an app a launcher ran on its own, as a notification the shell shows
+ *  with a Trust button; trusting it keeps it in the store and tells the shell the apps it offers now, so the next launch
+ *  runs it inside X-DE. */
+export class TrustOffers {
+  #store: TrustStore;
+  #tell: (news: ShellNews) => void;
+  #apps: () => AppInfo[];
+  #asked = new Set<string>();
+  #pending = new Map<number, string>();
+  #next = 1;
+
+  constructor(store: TrustStore, tell: (news: ShellNews) => void, apps: () => AppInfo[]) {
+    this.#store = store;
+    this.#tell = tell;
+    this.#apps = apps;
+  }
+
+  /** A launcher ran the target's app on its own; a target that names no app is left alone. */
+  offer(target: string): void {
+    let launch: AppLaunch;
+    try {
+      launch = resolve_app(target);
+    } catch {
+      return;
+    }
+    if (this.#asked.has(launch.id)) return;
+    this.#asked.add(launch.id);
+    const id = this.#next++;
+    this.#pending.set(id, target);
+    const spec: NotificationSpec = {
+      id,
+      title: `Run ${launch.name} inside X-DE?`,
+      body: `It ran on its own this time. A trusted app starts faster and uses less memory, but can reach all that X-DE can, so trust only apps you know.`,
+      silent: false,
+      urgency: "normal",
+      actions: ["Trust"],
+    };
+    this.#tell({ app_request: { app_id: "X-DE", request: { notification: "show", spec }, client: trust_client } });
+  }
+
+  /** What became of an offer's notification: its Trust button trusts the app; closed, it is forgotten. */
+  readonly event = (event: DriverEvent): void => {
+    if (!("notification" in event)) return;
+    const target = this.#pending.get(event.notification);
+    if (target === undefined) return;
+    if (event.event === "action" && event.index === 0) {
+      this.#pending.delete(event.notification);
+      try {
+        this.#store.add(target);
+        this.#tell({ apps: this.#apps() });
+      } catch (error) {
+        console.error(`[x-de] could not trust ${target}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    } else if (event.event === "closed") this.#pending.delete(event.notification);
+  };
+}

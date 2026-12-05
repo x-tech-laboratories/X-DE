@@ -17,6 +17,8 @@ export interface LaunchRequest {
   target: string;
   args: string[];
   cwd: string;
+  /** The launcher's environment, which a handed-over app starts from; X-DE's own when the launcher sends none. */
+  env?: Record<string, string>;
 }
 
 export type LaunchReply = { started: string } | { ended: number } | { running: true } | { standalone: true } | { error: string };
@@ -26,6 +28,8 @@ export interface LaunchRunner {
   find(target: string): AppLaunch | null;
   running(id: string): boolean;
   open(launch: AppLaunch): RunningApp;
+  /** A launcher ran an app X-DE does not trust on its own; the runner may offer to trust it. */
+  untrusted?(target: string): void;
 }
 
 export function launch_socket_path(environment: NodeJS.ProcessEnv): string | null {
@@ -41,7 +45,8 @@ function is_request(value: unknown): value is LaunchRequest {
     typeof request.target === "string" &&
     typeof request.cwd === "string" &&
     Array.isArray(request.args) &&
-    request.args.every((arg) => typeof arg === "string")
+    request.args.every((arg) => typeof arg === "string") &&
+    (request.env === undefined || (typeof request.env === "object" && request.env !== null && Object.values(request.env).every((value) => typeof value === "string")))
   );
 }
 
@@ -59,11 +64,13 @@ export function answer(socket: Socket, line: string, runner: LaunchRunner): void
     socket.end();
     return;
   }
-  const launch = runner.find(resolve(request.cwd, request.target));
+  const target = resolve(request.cwd, request.target);
+  const launch = runner.find(target);
   // An app it does not trust the launcher runs itself, in a process of its own.
   if (!launch) {
     reply({ standalone: true });
     socket.end();
+    runner.untrusted?.(target);
     return;
   }
   // A second launch reaches the running app through the app's own single-instance lock, as on any desktop.
@@ -74,7 +81,7 @@ export function answer(socket: Socket, line: string, runner: LaunchRunner): void
   }
   let app: RunningApp;
   try {
-    app = runner.open({ ...launch, args: [...launch.args, ...request.args], cwd: request.cwd });
+    app = runner.open({ ...launch, args: [...launch.args, ...request.args], cwd: request.cwd, ...(request.env ? { launcher_environment: request.env } : {}) });
   } catch (error) {
     reply({ error: error instanceof Error ? error.message : String(error) });
     socket.end();

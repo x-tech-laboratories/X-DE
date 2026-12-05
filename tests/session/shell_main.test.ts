@@ -165,6 +165,10 @@ describe("run_shell", () => {
     await until(() => open_names().includes("X-DE tray"));
     tell({ app_ended: "x-tasks" });
     await until(() => !open_names().includes("X-DE tray"));
+    // An app the user just trusted joins the apps the shell offers.
+    tell({ apps: [{ id: "x-budget", name: "X-Budget", home: null, input: [], system: false }] });
+    const offered = fake.handlers.get("x-de:state")?.() as { apps: { id: string }[] } | undefined;
+    expect(offered?.apps.map((app) => app.id)).toEqual(["x-budget"]);
     fake.handlers.get("x-de:call")?.({}, "activate_notice", ["x-tasks/3"]);
     expect(fake.posted).not.toContainEqual({ app_event: { app_id: "x-tasks", event: { notification: 3, event: "clicked" } } });
     server.close();

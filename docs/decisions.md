@@ -366,3 +366,21 @@ binding of X-DE's own.
 
 **Ruled out.** A PAM binding for Node, which is native code; reading `/etc/shadow`, which needs root; and a PIN of
 X-DE's own as the only way in, which would need setting up before the first lock.
+
+## The user trusts apps from a notification, and X-DE keeps the list
+
+Which apps run inside X-DE's own process is a list in `$XDG_CONFIG_HOME/x-de/trusted.json`, beside the apps a session
+offers. When a launcher hands over an app X-DE does not trust, X-DE answers `standalone`, so it runs on its own at
+once, and the shell asks, once a session, in a notification with a Trust button, whether to run it inside X-DE from
+then on. `x-de trust`, `x-de untrust` and `x-de trusted` keep the list from a terminal. Each app is kept by the target
+it was launched by and matched by where it is installed, so a different app of the same name is not trusted with it.
+A handed-over app starts from the launcher's variables when the launcher sends them, keeping X-DE's for the session's
+display, bus, runtime folder, daemon runner and window host.
+
+**Why.** Trust is the user's choice, asked the first time it matters, with no settings page needed before X-DE has a
+Settings app. Asking after the app started on its own costs nothing: it runs either way, and the next launch is the
+faster one. An app started from a terminal should see that terminal's variables, as it would without X-DE.
+
+**Costs accepted.** An app installed at a path that changes with each version, such as a Nix store path in a desktop
+file, is asked about again after an update; a profile's stable path keeps it. The list moves into the Settings app when
+there is one. The launcher's variables need WPE-Node's launcher to send them; until it does, apps get X-DE's.

@@ -29,8 +29,9 @@ export interface ShellOptions {
  *  platform driver, such as a click on its notification. */
 export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } };
 
-/** What the system process tells the shell: a request from an app's platform driver, or an app that ended. */
-export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string };
+/** What the system process tells the shell: a request from an app's platform driver, an app that ended, or the apps
+ *  it offers now, after the user trusted one. */
+export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] };
 
 const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
 const shown_key = (surface: Surface) => JSON.stringify([surface.width, surface.height, surface.layer]);
@@ -64,6 +65,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   // The apps' notifications and tray items come from the system process, which runs the apps.
   parentPort?.on("message", (news: ShellNews) => {
     if ("app_ended" in news) return state.app_ended(news.app_ended);
+    if ("apps" in news) return state.set_apps(news.apps);
     const { app_id, request, client = app_id } = news.app_request;
     state.app_request(app_id, request, (event) => ask({ app_event: { app_id: client, event } }), client);
   });
