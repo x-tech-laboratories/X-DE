@@ -225,3 +225,16 @@ on the screen the user was already looking at.
 
 **Ruled out.** A timeline of cards with the clock as home, as Glass's own launcher had and the first draft followed:
 it shows notifications in time order, not what each app knows now.
+
+## Every desktop layout has an overview and hot corners
+
+Both desktop layouts have an overview, every open window at once scaled to fit with search and the workspaces, and
+hot corners, each corner running an action chosen in Settings. Neither can be turned off. Super, the top-left corner
+and a three-finger swipe up open the overview by default. See
+[Overview and hot corners](shell.md#overview-and-hot-corners).
+
+**Why.** The user's requirement: finding a window among many, and reaching the shell's main views by throwing the
+pointer at a corner, are part of how the desktop is used, not an extra a mod adds.
+
+**Costs accepted.** Live thumbnails of every window need the compositor's window capture, which is checked on labwc
+first; without it, native windows show their icon and title in the overview.

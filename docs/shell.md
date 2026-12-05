@@ -15,6 +15,8 @@ widgets and Halon's styles, and anyone who can build a web page can change it.
 | Notifications   | Popups as they arrive, and the history, grouped by app                       |
 | Quick settings  | Wi-Fi, Bluetooth, brightness, volume, the theme and do-not-disturb            |
 | Window switcher | Every open window, native ones included, from the foreign-toplevel protocol   |
+| Overview        | On a desktop, every open window at once, scaled to fit, with search and workspaces |
+| Hot corners     | On a desktop, actions started by pushing the pointer into a corner of the screen |
 | Lock screen     | Locks the session and shows what the user allows while locked                |
 | OSD             | The brief level shown when volume or brightness changes                      |
 | Dialogs         | Open, save and message boxes that apps ask for through the platform driver    |
@@ -39,6 +41,8 @@ a surface, not starting a page.
 | Sheet              | overlay                   | depends on the layout         | no                       | on demand   |
 | Notification popups | overlay                  | depends on the layout         | no                       | none        |
 | Window switcher    | overlay                   | all edges                     | no                       | exclusive   |
+| Overview           | overlay                   | all edges                     | no                       | exclusive   |
+| Hot corners        | overlay, 1 by 1 px each   | each corner of each screen    | no                       | none        |
 | OSD                | overlay                   | centre, or the bar's edge     | no                       | none        |
 | Dialogs            | overlay                   | centre, over a dimmed screen  | no                       | exclusive   |
 | Lock screen        | ext session lock          | every output                  | the whole screen         | exclusive   |
@@ -75,7 +79,7 @@ The top bar, in both layouts:
 - **At the top**, 32 px, taking its height from windows. Left to right: the launcher button (the X-Tech hexagon), the
   focused window's app and title, the clock in the centre, then the status area: apps' status items, network, sound
   and battery.
-- **Launcher** drops from the hexagon or the Super key: a search field with the apps grid under it. Typing searches app
+- **Launcher** drops from the hexagon or Super+A: a search field with the apps grid under it. Typing searches app
   names and, through every app's item calls, the apps' items, so "groceries" finds a list in X-Tasks; Enter opens the
   first result. It is a panel of about 640 by 480, not the whole screen, so the desktop stays in view.
 - **Sheet** drops from the clock or the status area at the right: notifications and the calendar on the left of it,
@@ -83,6 +87,48 @@ The top bar, in both layouts:
 - **Notification popups** stack at the top right under the bar, for 5 seconds each, longer for ones with actions.
 - **Window switcher** on Alt+Tab: a row of the open windows' titles and icons in the centre of the screen.
 - **Background** holds the wallpaper, and the desktop's widgets as a `CardGrid` a mod fills.
+
+#### Overview and hot corners
+
+Both are part of every desktop layout, and cannot be turned off; what opens them can be changed.
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ ⬡  Overview                     Fri 4 Dec 21:40            ⌂ ▴ ◖)) ▮▮▮ 87% │  top bar stays
+├─────────────────────────────────────────────────────────────────────────────┤
+│                   ┌──────────────────────────────────┐                      │
+│                   │ ⌕ Search apps, items and windows │                      │
+│                   └──────────────────────────────────┘                      │
+│     ┌──────────────┐   ┌──────────────┐   ┌──────────────┐                  │
+│     │   X-Tasks    │   │   X-Budget   │   │   Terminal   │                  │  every window,
+│     │              │   │              │   │              │                  │  scaled to fit
+│     └──────────────┘   └──────────────┘   └──────────────┘                  │
+│     ┌──────────────┐   ┌──────────────┐                                     │
+│     │   Terminal   │   │    Files     │                                     │
+│     └──────────────┘   └──────────────┘                                     │
+│                                                                             │
+│          ┌──────┐  ┌──────┐  ┌──────┐  ┌ ─ ─ ─┐                             │  workspaces
+│          │  1 ● │  │  2   │  │  3   │  │  +   │                             │
+│          └──────┘  └──────┘  └──────┘  └ ─ ─ ─┘                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Overview** shows every open window of the current workspace at once, each a live thumbnail scaled to fit a grid
+  laid out by the shell, over a dimmed background. The top bar, and the dock or sidebar, stay where they are.
+  - A click on a thumbnail focuses that window and leaves the overview; a middle click or its × closes it; dragging
+    one onto a workspace moves it there.
+  - The search field at the top has the focus, so typing at once searches apps, the apps' items and the open windows'
+    titles, as the launcher does; Enter opens the first result.
+  - The workspaces run along the foot: a click switches to one, the last one is always empty, and one emptied is
+    removed.
+  - It opens with the Super key, the top-left hot corner or a three-finger swipe up on a touchpad, and leaves with
+    the same, Escape or a click on the background. Windows move between their places and the grid in an animation
+    that follows the swipe.
+- **Hot corners** are the four corners of each screen. Pushing the pointer into one, and holding it there for a moment
+  (150 ms by default, so a pointer passing through starts nothing), runs that corner's action. Each corner's action is
+  set in Settings, from: the overview, the launcher, the sheet, show the desktop, lock the screen, or nothing. By
+  default the top-left corner opens the overview and the others do nothing. A corner where a dock or sidebar sits
+  still works, since its surface lies above them.
 
 #### Top bar and dock
 
@@ -304,6 +350,14 @@ that would mean full rights over the whole desktop, so:
   are loaded, and the shell's settings say so.
 
 ## Open questions
+
+- **Live window thumbnails** for the overview, of native windows as well as X-DE's, need the compositor to share a
+  window's image: `ext-image-copy-capture` with a foreign toplevel as its source. Whether labwc offers it is checked
+  first; where it does not, X-DE's own windows still get thumbnails from the host daemon, and native windows show
+  their icon and title.
+- **Workspaces** come from the compositor through `ext-workspace`, so the overview's strip is the compositor's
+  workspaces, not a list of the shell's own. Whether labwc's workspaces are reachable this way is checked with the
+  thumbnails.
 
 - **The phone's on-screen keyboard.** A keyboard of web code needs the input-method and virtual-keyboard protocols,
   which the host daemon does not speak. Phosh's squeekboard runs without Phosh and is the stand-in until then.
