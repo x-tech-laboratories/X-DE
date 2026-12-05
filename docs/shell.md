@@ -17,7 +17,7 @@ widgets and Halon's styles, and anyone who can build a web page can change it.
 | Window switcher | Every open window, native ones included, from the foreign-toplevel protocol   |
 | Overview        | On a desktop, every open window at once, scaled to fit, with search and workspaces |
 | Hot corners     | On a desktop, actions started by pushing the pointer into a corner of the screen |
-| Widget sidebar  | On a desktop, a strip on a screen edge of tabs of apps' widgets, as Linux Sidebar has |
+| Widget sidebar  | On a desktop, a strip on a screen edge of tabs of apps' widgets, as Linux Sidebar has; collapses to its tabs' icons |
 | Lock screen     | Locks the session and shows what the user allows while locked                |
 | OSD             | The brief level shown when volume or brightness changes                      |
 | Dialogs         | Open, save and message boxes that apps ask for through the platform driver    |
@@ -356,8 +356,12 @@ its widgets started with it in the background, as its daemon is.
 - **Widget sidebar (desktop).** A full-height strip on a side edge, on the bottom layer so the top bar draws over it,
   keeping its width clear of windows, in both desktop layouts. It holds tabs; each tab is a stack of widgets, each under
   a header that folds it away. A `fill` widget takes the height the others leave. Ctrl+Tab moves between tabs while it
-  has the keyboard. Shown or hidden from the top bar and with Super+S; its edge (the right by default, so it faces the
-  dock or vertical-tabs sidebar), width and tabs are set in Settings, where widgets are added, reordered and set up.
+  has the keyboard. It collapses, as the vertical-tabs sidebar does, to a 48 px strip of its tabs' icons, keeping
+  only that width clear of windows; clicking a tab's icon opens the sidebar on that tab, and a setting widens the
+  collapsed strip while the pointer is over it, without moving the windows. Collapsed or expanded from the button at
+  its foot, and shown or hidden from the top bar and with Super+S; its edge (the right by default, so it faces the dock
+  or vertical-tabs sidebar), width, tabs and whether it starts collapsed are set in Settings, where widgets are added,
+  reordered and set up.
 - **Lock screen (phone).** Under the large clock, the widgets the user chose that their apps mark safe, in a column the
   user scrolls; a tap asks to unlock, then opens the app there.
 - **Glass.** A widget placed on Glass is a card in the slideshow, between the apps' home screens, drawn at Glass's size
