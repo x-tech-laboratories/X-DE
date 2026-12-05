@@ -22,13 +22,13 @@ What OpenGL ES 2.0 rules out:
 - WebGL 2 and WebGPU, which need OpenGL ES 3 or newer. WebGL 1 may work where the driver allows.
 - An app that needs them says so in its manifest's `devices`, and X-DE does not offer it on these devices.
 
-The compositor composites through OpenGL ES 2.0 too: wlroots, which phoc, labwc and sway are built on, has a renderer
-for it.
+The compositor composites through OpenGL ES 2.0 too: river draws through wlroots, which has a renderer for it.
 
 ## PinePhone
 
-X-WebView already runs X-apps on the PinePhone through the standard's Linux phone target, and Phosh already runs phoc
-there. X-DE's first device is the PinePhone for that reason: the runtime and the compositor are both known to work.
+X-WebView already runs X-apps on the PinePhone through the standard's Linux phone target, and wlroots compositors
+already run there. X-DE's first device is the PinePhone for that reason: the runtime is known to work, and river, on the
+same wlroots, is checked there first.
 
 With 2 or 3 GB, a shared runtime is the difference between a few apps and many: every app running on its own today
 brings its own Node, window host and network process.

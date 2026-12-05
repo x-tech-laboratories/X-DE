@@ -21,8 +21,8 @@ Prove that sharing one runtime works and saves what it should.
   the saving is measured.
 - The app registry reads each app's manifest, and the `x-de` command runs apps with `dev` and `run`.
 - One X-App app, such as X-Tasks, runs with its daemon as a worker.
-- Runs under phoc on the PinePhone, without Phosh's shell, with layer-shell surfaces checked from the host daemon's
-  Wayland backend.
+- Runs under river on the PinePhone, with a first window manager in X-DE's system process and layer-shell surfaces
+  checked from the host daemon's Wayland backend.
 - Measured as set out in [Devices](devices.md#what-to-measure-first), against the same two apps launched with
   `x-webview` on their own. First run: [three X-apps in X-DE](measurements/2026-12-04-pinephone-x-de.md) save 114 MB
   against standalone, from the shared window host; workers and network processes are not yet cheaper.
@@ -36,8 +36,9 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
   overview, popups and hot corners (`npm run shell`). The phone's layout, the lock screen and the window switcher are
   next.
 - The shell's parts written as bundled X-App plugins, with mods loaded from the user's folder, and safe mode.
-- Runs on phoc on the PinePhone and labwc on a desktop, through standard protocols only; see
-  [Windows](architecture.md#windows).
+- X-DE's window manager for river: the desktop's tiling and floating, workspaces, the phone's full-screen apps and
+  Glass's slideshow; see [Windows](architecture.md#windows).
+- Runs on river on the PinePhone, Glass and a desktop.
 
 ## 3. Permissions and lifecycle
 
@@ -88,5 +89,6 @@ See [Capacitor apps](apps.md#capacitor-apps).
 | Standard  | The Linux target names WPE-Node, and apps' flakes take `wrap_app` from it     | 5         |
 | X-App     | Daemon start, autostart, idle and the tray go through the platform driver    | 5         |
 | X-App     | `define_app` describes an app's home screen and touchpad layout, and writes `home` to the manifest | 4 |
+| river     | None planned: X-DE uses `river-window-management-v1` as it stands             | 1         |
 | X-App     | A sandbox for plugins from strangers, for shell mods                         | later     |
 | Standard  | The X-DE row in Stack per target                                             | 5         |

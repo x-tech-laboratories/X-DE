@@ -61,7 +61,8 @@ Rules every layout keeps:
 - **Halon only.** Every colour, size and space is a Halon token, so a theme changes the whole shell; the frame (bar,
   sheet, launcher) sits one step back from the content surface, and the selected item in it is a raised card, as Halon
   sets out. Text is Noto Sans.
-- **The compositor places windows.** Layouts draw around windows, never move them; see
+- **X-DE places windows.** X-DE's system process is river's window manager, so each layout places windows as well
+  as drawing around them; see
   [Windows](architecture.md#windows).
 - **Built from X-App's widgets.** The launcher's search is `SearchDialog`, desktop widgets on the background are
   `CardGrid`, popups are X-App's toasts, quick-settings rows are its controls, and each slot is a `PluginSlot`.
@@ -70,7 +71,7 @@ Rules every layout keeps:
 
 ### Desktop
 
-For labwc on a screen of 1280 by 720 and up, with a pointer and keyboard. The desktop has two layouts, picked in
+For river on a screen of 1280 by 720 and up, with a pointer and keyboard. The desktop has two layouts, picked in
 Settings: **top bar and dock**, and **top bar and sidebar**. Both share the top bar, the launcher, the sheet,
 notifications and the window switcher; they differ in where the open windows and the pinned apps live.
 
@@ -199,7 +200,7 @@ a mod can add a third layout as a provider.
 
 ### Phone
 
-For phoc on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, with touch only.
+For river on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, with touch only.
 
 ```
 ┌────────────────────────┐
@@ -227,7 +228,7 @@ For phoc on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, w
     through the `x-de` module's `windows`; X-App's pages answer it with their own history, and a page with nowhere to
     go back to closes. Native apps get no Back.
 - **Launcher** is the home screen: search at the top, the apps grid under it, filling the screen between the bars.
-  Apps open full screen, as phoc places them.
+  Apps open full screen, as the window manager places them on a phone.
 - **Window switcher** shows the open apps as cards, side by side, to swipe through; a swipe up on a card closes it.
 - **Notification popups** drop as a banner under the status bar, and a swipe up puts one away.
 - **Keyboard**: the on-screen keyboard rises from the bottom when a text field is focused, over the navigation.
@@ -235,7 +236,7 @@ For phoc on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, w
 
 ### Glass
 
-For phoc on Google Glass: 640 by 360, driven by the touchpad on the side, with no keyboard and no touchscreen. The
+For river on Google Glass: 640 by 360, driven by the touchpad on the side, with no keyboard and no touchscreen. The
 display is a prism in front of the eye, where black shows as clear, so the Glass layout is always Halon's dark scheme
 with a black background, and only what matters is drawn.
 
@@ -308,10 +309,10 @@ How it is built:
   other pages, and the same page could later serve a phone's widgets. An app with no home screen is shown in the
   slideshow as its icon and name.
 - **Each slide is the app's window.** Every app is a full-screen window on Glass, opened on its home screen. The
-  slideshow brings the next app's window to the front through foreign-toplevel, and a transparent layer-shell surface
-  of the shell's over every window takes the touchpad while the slideshow runs, and draws the dots. Pinning drops that
-  surface's input region, so the app gets the touchpad; unpinning, asked for by the app through the `x-de` module's
-  `windows`, takes it back. Only standard protocols, as on every device.
+  slideshow shows the next app's window and hides the others, as river's window manager, and a transparent layer-shell
+  surface of the shell's over every window takes the touchpad while the slideshow runs, and draws the dots. Pinning
+  drops that surface's input region, so the app gets the touchpad; unpinning, asked for by the app through the `x-de`
+  module's `windows`, takes it back. The shell's surfaces use only standard protocols, as on every device.
 - **Memory.** With 1 GiB usable, only the slide showing and the next one are live pages; the others keep the
   screenshot of their last frame and have their web process ended, as [Memory](architecture.md#memory) sets out,
   and are reloaded a slide before they come up. A pinned app stays live until it is unpinned.
@@ -374,21 +375,18 @@ that would mean full rights over the whole desktop, so:
 
 ## Open questions
 
-- **Live window thumbnails** for the overview, of native windows as well as X-DE's, need the compositor to share a
-  window's image: `ext-image-copy-capture` with a foreign toplevel as its source. Whether labwc offers it is checked
-  first; where it does not, X-DE's own windows still get thumbnails from the host daemon, and native windows show
-  their icon and title.
-- **Workspaces** come from the compositor through `ext-workspace`, so the overview's strip is the compositor's
-  workspaces, not a list of the shell's own. Whether labwc's workspaces are reachable this way is checked with the
-  thumbnails.
-
+- **Live window thumbnails** for the overview, of native windows as well as X-DE's, come from river's window capture
+  (`ext-image-copy-capture` with a toplevel as its source), since the window manager cannot scale windows. Checked
+  first; where it fails, native windows show their icon and title.
+- **Workspaces** are the window manager's own: river has none, so X-DE hides the windows of the workspaces not showing.
 - **The phone's on-screen keyboard.** A keyboard of web code needs the input-method and virtual-keyboard protocols,
-  which the host daemon does not speak. Phosh's squeekboard runs without Phosh and is the stand-in until then.
+  which the host daemon does not speak. Phosh's squeekboard runs on any compositor with them, river included, and is
+  the stand-in until then.
 - **Glass's swipe down in a pinned app.** The swipe reaches the app, not the shell, so each Glass app answers it as
   back and asks the shell to unpin it at its home screen. X-App's touchpad layout can do that for every X-app at once.
-- **Glass's slide changes.** Bringing another app's window to the front is the compositor's, with no slide animation of
-  the shell's; whether phoc's switch is smooth enough, or the shell draws the move over the two screenshots, is checked
-  on Glass.
+- **Glass's slide changes.** The window manager shows the next app's window and hides the last in one frame, with no
+  slide animation of river's; whether that is smooth enough, or the shell draws the move over the two screenshots, is
+  checked on Glass.
 - **Gestures on the phone** come from the shell's own edge surfaces (the status bar and the navigation), as Phosh
-  does, so no compositor change is needed. Whether phoc gives a layer surface the touch that starts on it, while an
+  does, so no compositor change is needed. Whether river gives a layer surface the touch that starts on it, while an
   app is full screen, is checked with layer-shell in milestone 1.

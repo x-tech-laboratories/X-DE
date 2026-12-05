@@ -87,13 +87,14 @@ own, from sharing the window host; a worker costs about 27 MB, near what an app'
 ## Processes
 
 ```
-compositor (phoc on phones and Glass, labwc on desktops; see "Windows")
+river, the compositor on every device (see "Windows")
 ├── wpe-node host daemon (C, WPE WebKit)
 │   ├── shell surfaces: panel, launcher, notifications, lock screen
 │   ├── app A windows ── WebKit web process for A, network process for A
 │   └── app B windows ── WebKit web process for B, network process for B
 └── x-de system process (Node)
     ├── platform driver: answers WPE-Node's calls
+    ├── window manager: river's, placing every window
     ├── system services: app registry, permissions, lifecycle, memory
     ├── app A: main code in a worker, daemon in a worker
     ├── app B: main code in a worker
@@ -167,37 +168,51 @@ in the system process, and their windows are reopened when the daemon restarts.
 
 ## Windows
 
-Apps' windows are ordinary Wayland toplevels drawn by WPE's Wayland backend, so the compositor treats them like any
-other window. X-DE writes no compositor of its own: see [the decision](decisions.md#existing-compositors-manage-windows).
+river composites every device's screen, and X-DE's system process is river's window manager: see
+[the decision](decisions.md#river-composites-and-x-de-manages-the-windows). Apps' windows are ordinary Wayland
+toplevels drawn by WPE's Wayland backend, so river treats them like any other window, and native Linux apps, such as a
+terminal, appear beside X-DE apps with no extra work.
 
-| Device             | Compositor | Why                                                                              |
-| ------------------ | ---------- | -------------------------------------------------------------------------------- |
-| PinePhone, Glass   | phoc       | Phosh's compositor, already running on the PinePhone; phone behaviour built in    |
-| Desktops           | labwc      | Small stacking compositor configured with plain files; sway for tiling           |
+river 0.4 split the compositor from the window manager:
 
-- phoc runs without Phosh's shell; X-DE's shell takes its place. It brings apps full screen by default, scaling,
-  rotation and the on-screen keyboard.
-- Both are built on wlroots and composite through OpenGL ES 2.0, which every target device has.
-- The shell's own parts are WebKit pages in layer-shell surfaces. The shell asks for them with the driver's role hint
-  (panel or overlay), and the host daemon's Wayland backend makes them layer-shell surfaces. If WPE's Wayland backend
-  cannot, X-DE supplies its own WPEPlatform display for the shell's surfaces.
-- The shell talks to the compositor only through standard protocols both implement, so the compositor can be
-  swapped and the shell is the same code on every device:
+- **river** draws the screen through wlroots, on OpenGL ES 2.0 on the PinePhone and Glass; it handles input, outputs,
+  XWayland and the Wayland protocols apps and the shell speak, and it keeps every frame whole while windows change.
+- **The window manager** is one client speaking `river-window-management-v1`. It decides each window's size and
+  position, which windows show and which hide, their stacking, keyboard focus, fullscreen, borders, pointer bindings,
+  and, through `river-xkb-bindings-v1`, keyboard shortcuts. Changes go in batches river applies in one frame, and river
+  never waits on the window manager every frame, so a window manager in JavaScript does not slow drawing down.
 
-  | Protocol                     | What the shell uses it for                       |
-  | ---------------------------- | ------------------------------------------------ |
-  | wlr layer shell              | Its own surfaces: panel, launcher, notifications |
-  | wlr foreign toplevel management | The window list, switching and closing windows |
-  | ext session lock             | The lock screen                                  |
-  | wlr output management        | Screens, resolution and scale                    |
-  | ext idle notify              | Dimming, locking and memory management when idle |
+X-DE's system process is that window manager, so window placement is X-DE's own code, driven by the shell's settings:
 
-- Where windows open, tiling and snapping are the compositor's: mods change everything the shell draws, but window
-  placement only through what the compositor offers.
-- Native Linux apps, such as a terminal, appear beside X-DE apps with no extra work.
+| What                         | How X-DE does it                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| Tiling and floating          | The desktop layout's choice per workspace or per window, set as sizes and positions  |
+| Workspaces                   | The window manager's own: windows of other workspaces hidden, the overview's strip   |
+| Phones                       | Every app window full screen, between the status bar and the navigation              |
+| Glass                        | Every app full screen; the slideshow shows one app's window and hides the rest       |
+| Shortcuts                    | Super, Super+A, Alt+Tab and the rest, bound through `river-xkb-bindings-v1`          |
+| Focus                        | Moved on the clicks and touches river reports, so it never races the pointer          |
 
-Checked first, in milestone 1: phoc running without Phosh with X-DE's surfaces in its place, and layer-shell surfaces
-from the host daemon's Wayland backend.
+The protocol carries no file descriptors, so the system process may speak it from TypeScript over river's socket with
+no native code; if a part of it needs one, a small native bridge shipped with X-DE relays it.
+
+The shell's own parts are still WebKit pages drawn by WPE-Node's host daemon, in layer-shell surfaces: the shell asks
+for them with the driver's role hint (panel or overlay), and the host daemon's Wayland backend makes them layer-shell
+surfaces. Besides the window manager, they and X-DE use only standard protocols river implements:
+
+| Protocol                        | What it is used for                                        |
+| ------------------------------- | ---------------------------------------------------------- |
+| wlr layer shell                 | The shell's surfaces: bar, dock, launcher, notifications   |
+| wlr foreign toplevel management | The window list, for parts that read it                    |
+| ext image copy capture          | Window images for the overview's thumbnails                |
+| ext session lock                | The lock screen                                            |
+| input method v2                 | The on-screen keyboard                                     |
+| wlr output management           | Screens, resolution and scale                              |
+| ext idle notify                 | Dimming, locking and memory management when idle           |
+
+Checked first, in milestone 1: river and a first window manager on the PinePhone and Glass (drawing through their
+GPUs, touch, the on-screen keyboard), layer-shell surfaces from the host daemon's Wayland backend, and how the space the
+bar and dock keep reaches the window manager's layout.
 
 ## Messages
 
@@ -206,6 +221,7 @@ from the host daemon's Wayland backend.
 | An app's page and its main code         | Electron's IPC (`ipcRenderer`, `ipcMain`, `contextBridge`) through WPE-Node    |
 | The host daemon and apps' main code     | WPE-Node's JSON-lines protocol on its socket, every message tagged with its app |
 | WPE-Node's core and X-DE                | The platform driver's calls                                                  |
+| river and X-DE                          | `river-window-management-v1`, X-DE's system process as the window manager     |
 | An X-App app's main code and its daemon | X-App's calls, as on the desktop, without a socket when both are workers     |
 | One app and another                     | Item links (`x-<app>://<kind>/<id>`) and the item calls of the standard       |
 | An app and the platform                 | The `x-de` module, each call checked against the app's permissions            |

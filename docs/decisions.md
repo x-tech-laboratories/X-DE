@@ -161,6 +161,9 @@ permission checks those milestones build.
 
 ## Existing compositors manage windows
 
+Replaced by [river composites, and X-DE manages the windows](#river-composites-and-x-de-manages-the-windows): river
+takes the place of phoc and labwc, and window placement becomes X-DE's own.
+
 phoc runs X-DE's windows on the PinePhone and Glass, without Phosh's shell, and labwc on desktops. The shell is WebKit
 pages in layer-shell surfaces and talks to the compositor only through standard Wayland protocols. See
 [Windows](architecture.md#windows).
@@ -239,8 +242,8 @@ and a three-finger swipe up open the overview by default. See
 **Why.** The user's requirement: finding a window among many, and reaching the shell's main views by throwing the
 pointer at a corner, are part of how the desktop is used, not an extra a mod adds.
 
-**Costs accepted.** Live thumbnails of every window need the compositor's window capture, which is checked on labwc
-first; without it, native windows show their icon and title in the overview.
+**Costs accepted.** Live thumbnails of every window need the compositor's window capture, which river offers and is
+checked first; without it, native windows show their icon and title in the overview.
 
 ## The shell reaches the system through one bridge
 
@@ -251,3 +254,43 @@ preview and in tests; X-DE's system process answers it on a device.
 **Why.** The shell could be built and tested before WPE-Node's host daemon existed, and when it lands only the bridge's
 real side is new. It also keeps each part's code free of how it is hosted, so the same page runs in one browser page in
 the preview and in its own layer surface on X-DE.
+
+## river composites, and X-DE manages the windows
+
+river draws the screen on every device: desktops, the PinePhone and Glass. X-DE's system process is river's window
+manager, through `river-window-management-v1`: it decides where every window goes, its size, whether it shows, its
+stacking and focus, and the keyboard shortcuts. The shell's parts stay WebKit pages in layer-shell surfaces, and
+X-DE uses only standard protocols besides river's window management one. See [Windows](architecture.md#windows).
+
+**Why.** The user's choice, after comparing compositors (see the [notes on compositors](#the-compositors-compared)).
+
+- Tiling and floating, workspaces, the overview, the phone's full-screen apps and Glass's slideshow all need
+  control over window placement, and with river that control is X-DE's own code, as moddable as the rest of the shell.
+- river does the hard parts a compositor of X-DE's own would have to: drawing through the GPU on OpenGL ES 2.0, input,
+  outputs, XWayland and the Wayland protocols. It is small, on wlroots, and its window manager protocol is stable.
+- One compositor everywhere means one configuration and one set of checks, and the same features on every device.
+- Native Linux apps keep working, as ordinary windows.
+
+**Costs accepted.**
+
+- X-DE depends on river and its window manager protocol, which is young (river 0.4, March 2026), though promised
+  stable.
+- The window manager cannot scale windows, so the overview draws window images from window capture.
+- What phoc did for phones (apps full screen, rotation, the on-screen keyboard's plumbing) is X-DE's window manager's
+  and river's to do, and is checked on the PinePhone and Glass first.
+
+**Ruled out.**
+
+- phoc on phones and Glass with labwc on desktops: two compositors, no tiling, and placement out of the shell's reach.
+- Cage: one full-screen client at a time, with no layer shell or input method, so the host daemon would have to
+  composite every app into one surface itself, and native apps would each take the whole screen.
+- A compositor of X-DE's own, on wlroots or smithay: a large C, Zig or Rust codebase, against the aim of making
+  everything as easy as a website.
+- Hyprland: needs OpenGL ES 3.0, which neither the PinePhone nor Glass has.
+
+### The compositors compared
+
+Measured against the protocols the shell needs and OpenGL ES 2.0, in December 2026: Mango had them all with tiling and
+floating but is young and tiling-first; labwc had them all but only snaps windows; COSMIC tiles and floats well but
+lists windows through a protocol of its own; Sway has no workspaces protocol; niri has no window capture; KWin, Mutter,
+Wayfire and phoc each lack several. river was chosen over them because it hands window placement to X-DE.
