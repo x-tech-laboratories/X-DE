@@ -11,6 +11,7 @@ import { corners, type Corner, type CornerAction } from "../settings.ts";
 import { use_system } from "../use_system.ts";
 import { CornerWatch } from "./hot_corners.ts";
 import { WidgetSidebar } from "./widget_sidebar.tsx";
+import { LockScreen } from "../lock/LockScreen.tsx";
 import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widgets, TopBar, TrayMenu, type Panel } from "./parts.tsx";
 import "./desktop.css";
 
@@ -113,6 +114,11 @@ export function DesktopShell({ bridge, now = Date.now, children, thumbnail = () 
       {corners.map((corner: Corner) => (
         <div key={corner} className={`desk_corner desk_corner_${corner}`} data-corner={corner} aria-hidden="true" onPointerEnter={() => watch.enter(corner)} onPointerLeave={() => watch.leave()} />
       ))}
+      {system.lock !== "unlocked" && (
+        <div className="desk_lock">
+          <LockScreen system={system} bridge={bridge} clock={clock} />
+        </div>
+      )}
       <ContextMenus />
     </div>
   );

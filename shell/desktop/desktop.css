@@ -193,3 +193,6 @@
 .desk_widgets_head { display: flex; align-items: center; gap: var(--space-3); min-height: 32px; }
 .desk_widgets_head > :first-child { flex: 1; min-width: 0; }
 .desk_widgets_menu { flex: none; border: 0; background: none; padding: var(--space-2); border-radius: var(--radius-small); color: var(--text-secondary) !important; }
+
+/* The lock screen covers the whole desktop, as the session lock does on X-DE. */
+.desk_lock { position: absolute; inset: 0; z-index: 20; }

@@ -52,6 +52,7 @@ export class RemoteBridge implements ShellBridge {
   switch_workspace(workspace_id: string) { this.#call("switch_workspace", workspace_id); }
   show_desktop() { this.#call("show_desktop"); }
   lock() { this.#call("lock"); }
+  unlock(password: string): Promise<boolean> { return this.#channel.call("unlock", [password]).then(Boolean); }
   dismiss(notice_id: string) { this.#call("dismiss", notice_id); }
   dismiss_all() { this.#call("dismiss_all"); }
   activate_notice(notice_id: string, action?: number) { this.#call("activate_notice", notice_id, action); }

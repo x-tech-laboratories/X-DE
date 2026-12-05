@@ -49,7 +49,21 @@ const fake = vi.hoisted(() => {
   const posted: unknown[] = [];
   const port_listeners: ((message: unknown) => void)[] = [];
   const parent_port = { postMessage: (message: unknown) => posted.push(message), on: (_event: string, listener: (message: unknown) => void) => port_listeners.push(listener) };
-  return { FakeWindow, handlers, posted, port_listeners, parent_port };
+  // X-DE's shell module, as WPE-Node passes requests to it: it answers with the lock's state and the screens.
+  const wpe_node = {
+    requests: [] as unknown[],
+    fail: false,
+    listeners: [] as ((event: unknown) => void)[],
+    shellRequest(request: Record<string, unknown>) {
+      this.requests.push(request);
+      if (this.fail) return Promise.reject(new Error("no shell module"));
+      return Promise.resolve("state" in request ? { state: "locking", screens: [1, 2] } : { state: "locking" });
+    },
+    on(_event: string, listener: (event: unknown) => void) {
+      this.listeners.push(listener);
+    },
+  };
+  return { FakeWindow, handlers, posted, port_listeners, parent_port, wpe_node };
 });
 
 vi.mock("node:worker_threads", async (original) => ({ ...(await original<object>()), parentPort: fake.parent_port }));
@@ -59,6 +73,7 @@ vi.mock("wpe-node/electron", () => ({
   screen: { getPrimaryDisplay: () => ({ size: { width: 1600, height: 900 } }) },
   ipcMain: { handle: (channel: string, handler: (...args: unknown[]) => unknown) => fake.handlers.set(channel, handler) },
   BrowserWindow: fake.FakeWindow,
+  wpeNode: fake.wpe_node,
 }));
 
 const { run_shell, shell_files } = await import("../../src/session/shell_main.ts");
@@ -159,5 +174,68 @@ describe("run_shell", () => {
     const files = shell_files();
     expect(files.pages.endsWith(join("dist", "pages"))).toBe(true);
     expect(files.preload.endsWith(join("shell", "surface", "preload.js"))).toBe(true);
+  });
+
+  it("locks the session with a lock screen on every screen, and unlocks it only for the right password", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "x-de-shell-")), "wm.sock");
+    const server = createServer(() => undefined);
+    server.listen(path);
+    await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path, check_password: (password) => Promise.resolve(password === "right") });
+    const emit = (event: unknown) => fake.wpe_node.listeners.at(-1)?.(event);
+    const call = (name: string, args: unknown[] = []) => fake.handlers.get("x-de:call")?.({}, name, args);
+    const lock = () => fake.handlers.get("x-de:state")?.() as { lock: string };
+    const lock_screens = () => fake.FakeWindow.all.filter((window) => window.options.title === "X-DE lock" && !window.destroyed);
+    const screens_of = () => lock_screens().map((window) => (window.options.wpeNode as { shell: { screen: number } }).shell.screen);
+
+    call("lock");
+    await until(() => lock_screens().length === 2);
+    expect(fake.wpe_node.requests.slice(-2)).toEqual([{ lock: true }, { state: true }]);
+    expect(lock_screens()[0]?.options).toMatchObject({ width: 1600, height: 900, wpeNode: { shell: { role: "lock", screen: 1 } }, webPreferences: { preload: "/preload.js" } });
+    expect(lock_screens()[0]?.loaded).toEqual(["/pages/surface.html", { query: { surface: "lock" } }]);
+    expect(lock().lock).toBe("locking");
+    emit({ lock: "locked" });
+    expect(lock().lock).toBe("locked");
+    // A lock screen follows each screen that comes or goes.
+    emit({ screens: [2, 3] });
+    expect(screens_of()).toEqual([2, 3]);
+    lock_screens()[1]?.close();
+    emit({ screens: [2, 3] });
+    expect(screens_of()).toEqual([2, 3]);
+
+    await expect(call("unlock", ["wrong"])).resolves.toBe(false);
+    expect(fake.wpe_node.requests).not.toContainEqual({ unlock: true });
+    await expect(call("unlock", ["right"])).resolves.toBe(true);
+    expect(fake.wpe_node.requests.at(-1)).toEqual({ unlock: true });
+    expect(lock_screens()).toEqual([]);
+    expect(lock().lock).toBe("unlocked");
+
+    // The compositor may refuse or end the lock; then the lock screens go.
+    call("lock");
+    await until(() => lock_screens().length === 2);
+    emit({ lock: "finished" });
+    expect(lock_screens()).toEqual([]);
+    expect(lock().lock).toBe("unlocked");
+    emit({ screens: [1] });
+    expect(lock_screens()).toEqual([]);
+
+    // With no shell module, the session stays unlocked; a module refusing to unlock keeps the lock screens.
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    fake.wpe_node.fail = true;
+    call("lock");
+    await until(() => errors.mock.calls.length === 1);
+    expect(lock().lock).toBe("unlocked");
+    fake.wpe_node.fail = false;
+    call("lock");
+    await until(() => lock_screens().length === 2);
+    emit({ lock: "locked" });
+    fake.wpe_node.fail = true;
+    await expect(call("unlock", ["right"])).resolves.toBe(false);
+    expect(lock_screens()).toHaveLength(2);
+    expect(String(errors.mock.calls.at(-1)?.[0])).toContain("could not be unlocked");
+    fake.wpe_node.fail = false;
+    emit({ lock: "unlocked" });
+    expect(lock_screens()).toEqual([]);
+    errors.mockRestore();
+    server.close();
   });
 });

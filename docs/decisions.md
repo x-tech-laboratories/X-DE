@@ -342,3 +342,27 @@ Measured against the protocols the shell needs and OpenGL ES 2.0, in December 20
 floating but is young and tiling-first; labwc had them all but only snaps windows; COSMIC tiles and floats well but
 lists windows through a protocol of its own; Sway has no workspaces protocol; niri has no window capture; KWin, Mutter,
 Wayfire and phoc each lack several. river was chosen over them because it hands window placement to X-DE.
+
+## The lock screen unlocks with the account password, checked by PAM's helper
+
+The lock screen asks for the user's account password to start; a PIN, which the phone's lock screen shows a pad for,
+comes later. The shell sends the password to its main code, which hands it on standard input to `unix_chkpwd`, the
+small setuid helper every Linux-PAM system ships for checking the password of the user who runs it. The helper exits 0
+for the right password; anything else, a missing helper included, is wrong, and a wrong answer waits 1.5 seconds. Only
+then does the shell ask the shell module to unlock. While the session is locked, X-DE's window manager ignores its key
+bindings, as river's `session_locked` event lets it.
+
+**Why.** The account password is what the user already has, and the lock needs nothing set up first. The helper is the
+one way an unprivileged program may check its own user's password without reading the shadow file, and it is already
+on every system X-DE runs on (NixOS keeps it in `/run/wrappers/bin`), so the check needs no native code and no PAM
+binding of X-DE's own.
+
+**Costs accepted.**
+
+- The helper checks only `pam_unix`'s password. A system that signs in with something else, such as a fingerprint or
+  a security key, cannot unlock with it yet; a full PAM conversation, through a small helper or a portal, would.
+- The password passes through the shell's page and the shell's worker on its way to the helper. Both are X-DE's own
+  code in one process; neither keeps or logs it.
+
+**Ruled out.** A PAM binding for Node, which is native code; reading `/etc/shadow`, which needs root; and a PIN of
+X-DE's own as the only way in, which would need setting up before the first lock.

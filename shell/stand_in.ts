@@ -143,6 +143,8 @@ export class StandInBridge implements ShellBridge {
       panel: "none",
       switcher_step: 0,
       widgets_peek: false,
+      lock: "unlocked",
+      user: { name: "Sam", host: "x-de-preview" },
       recent: ["w1", "w2", "w3", "w4", "w5"],
     };
   }
@@ -227,8 +229,18 @@ export class StandInBridge implements ShellBridge {
     });
   }
 
+  /** Not part of the bridge: the password the stand-in's lock screen takes, in place of the user's account password. */
+  password = "x-de";
+
   lock(): void {
-    // The stand-in has no lock screen yet; X-DE's system process answers this with the session lock.
+    this.change({ lock: "locked", panel: "none", tray_open: null });
+  }
+
+  unlock(password: string): Promise<boolean> {
+    if (this.current.lock === "unlocked") return Promise.resolve(true);
+    const right = password === this.password;
+    if (right) this.change({ lock: "unlocked" });
+    return Promise.resolve(right);
   }
 
   dismiss(notice_id: string): void {

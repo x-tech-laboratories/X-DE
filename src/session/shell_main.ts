@@ -5,11 +5,12 @@
 import { fileURLToPath } from "node:url";
 import { parentPort } from "node:worker_threads";
 
-import { app, BrowserWindow, ipcMain, screen } from "wpe-node/electron";
+import { app, BrowserWindow, ipcMain, screen, wpeNode } from "wpe-node/electron";
 
 import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
 import type { AppInfo } from "../shell/bridge.ts";
+import { check_password } from "./password.ts";
 import { SessionState } from "./state.ts";
 import { desktop_surfaces, tray_menu_rows, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
 import { link_window_manager } from "./wm_link.ts";
@@ -20,6 +21,8 @@ export interface ShellOptions {
   pages: string;
   preload: string;
   wm_socket?: string;
+  /** Checks the user's password for the lock screen; by default against the account's, through PAM's helper. */
+  check_password?: (password: string) => Promise<boolean>;
 }
 
 /** What the shell asks of the system process, over the worker's port to it: an app to start, or an event for an app's
@@ -48,7 +51,15 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     shell: (command) => state.shell_command(command),
     error: (message) => console.error(`[x-de shell] window manager: ${message}`),
   });
-  const state = new SessionState({ device, apps: options.apps, send: (command) => wm.send(command), launch: (app_id) => ask({ launch: app_id }) });
+  const lock_screens = new Map<number, BrowserWindow>();
+  const state = new SessionState({
+    device,
+    apps: options.apps,
+    send: (command) => wm.send(command),
+    launch: (app_id) => ask({ launch: app_id }),
+    lock: () => void lock(),
+    unlock: (password) => unlock(password),
+  });
 
   // The apps' notifications and tray items come from the system process, which runs the apps.
   parentPort?.on("message", (news: ShellNews) => {
@@ -110,10 +121,67 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     }
   };
 
+  // The session lock, through X-DE's shell module: the compositor hides everything but a lock screen on each screen
+  // until the shell unlocks it, which it does only for the user's password.
+  const show_lock_screens = (screens: number[]) => {
+    for (const [id, window] of lock_screens) {
+      if (screens.includes(id)) continue;
+      lock_screens.delete(id);
+      window.close();
+    }
+    for (const id of screens) {
+      if (lock_screens.has(id)) continue;
+      const window = new BrowserWindow({
+        title: "X-DE lock",
+        width: display.size.width,
+        height: display.size.height,
+        resizable: false,
+        webPreferences: { preload: options.preload },
+        wpeNode: { shell: { role: "lock", screen: id } },
+      });
+      lock_screens.set(id, window);
+      window.on("closed", () => {
+        if (lock_screens.get(id) === window) lock_screens.delete(id);
+      });
+      void window.loadFile(page, { query: { surface: "lock" } });
+    }
+  };
+  const lock = async () => {
+    state.set_lock("locking");
+    try {
+      await wpeNode.shellRequest({ lock: true });
+      const answer = (await wpeNode.shellRequest({ state: true })) as { screens?: number[] };
+      show_lock_screens(answer.screens ?? []);
+    } catch (error) {
+      console.error(`[x-de shell] the session could not be locked: ${error instanceof Error ? error.message : String(error)}`);
+      state.set_lock("unlocked");
+    }
+  };
+  const unlock = async (password: string) => {
+    if (!(await (options.check_password ?? check_password)(password))) return false;
+    try {
+      await wpeNode.shellRequest({ unlock: true });
+    } catch (error) {
+      console.error(`[x-de shell] the session could not be unlocked: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+    show_lock_screens([]);
+    state.set_lock("unlocked");
+    return true;
+  };
+  wpeNode.on("shell-event", (event: { lock?: string; screens?: number[] }) => {
+    if (event.lock === "locked") state.set_lock("locked");
+    else if (event.lock === "finished" || event.lock === "unlocked") {
+      // The compositor refused the lock or ended it: the lock screens have nothing left to cover.
+      show_lock_screens([]);
+      state.set_lock("unlocked");
+    } else if (event.screens && state.state().lock !== "unlocked") show_lock_screens(event.screens);
+  });
+
   state.subscribe(() => {
     arrange();
     const current = state.state();
-    for (const { window } of open.values()) if (!window.isDestroyed()) window.webContents.send("x-de:state", current);
+    for (const window of [...[...open.values()].map((shown) => shown.window), ...lock_screens.values()]) if (!window.isDestroyed()) window.webContents.send("x-de:state", current);
   });
   arrange();
 }

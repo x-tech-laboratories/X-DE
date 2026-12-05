@@ -93,6 +93,10 @@ The top bar, in both layouts:
   arrows move back and forth, and letting go of Alt focuses the window shown. Escape leaves it. The dock and the vertical
   tabs keep their steady order; only the switcher goes by use, from the window manager's stack.
 - **Background** holds the wallpaper, and the desktop's widgets as a `CardGrid` a mod fills.
+- **Lock screen** on Super+Escape, the Lock button in the sheet, or a hot corner set to it: Halon's login screen, the
+  clock large at the top and a card in the middle with the user, the computer's name and a password field. It covers
+  every screen through the session lock, and only the account's password unlocks it; while it shows, the window
+  manager's key bindings do nothing. In the preview its password is `x-de`.
 
 #### Overview and hot corners
 
@@ -413,12 +417,14 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `shell/desktop/hot_corners.ts` | When a corner's action runs                                                      |
 | `shell/desktop/widget_sidebar.tsx` | The widget sidebar: tabs of folding widgets, collapsing to its tabs' icons    |
 | `shell/widgets/widgets.tsx`   | The shell's own widgets: the clock, the timer and the note                       |
+| `shell/lock/LockScreen.tsx`   | The lock screen: the clock, the user and the password field                      |
 | `shell/desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A, Super+S and Escape, for the preview |
 | `shell/surface/`              | The page each layer surface loads on X-DE, drawing one part, and its preload      |
 | `shell/preview/`              | The preview page `npm run shell` serves                                           |
 | `src/session/state.ts`        | The state every surface draws from, and the pages' calls as window manager commands |
 | `src/session/surfaces.ts`     | Which layer surfaces the layout and the open panel call for, and where each sits  |
-| `src/session/shell_main.ts`   | The shell's main code: one WPE-Node window per surface, opened and closed as they change |
+| `src/session/shell_main.ts`   | The shell's main code: one WPE-Node window per surface, opened and closed as they change, and a lock screen on each screen while locked |
+| `src/session/password.ts`     | Checks the account password for the lock screen, through PAM's `unix_chkpwd`     |
 | `src/session/session.ts`      | `x-de session`: the shell and the apps it starts in one window host               |
 
 The shell never reaches the system around the bridge. In the preview the stand-in answers it. On X-DE, `x-de session`

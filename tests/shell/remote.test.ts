@@ -13,6 +13,7 @@ const channel = (first: SystemState) => {
       calls.push([name, args]);
       if (name === "search") return [{ kind: "app", id: "a", app_id: "a", title: "A" }];
       if (name === "lock") throw new Error("no lock screen yet");
+      if (name === "unlock") return args[0] === "right";
       return undefined;
     },
     on_state: (listener) => {
@@ -73,7 +74,10 @@ describe("RemoteBridge", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     console.error = original;
     expect(errors).toHaveLength(1);
-    expect(calls.map(([name]) => name)).toEqual(["launch", "open_link", "focus", "minimize", "close", "move_to_workspace", "switch_workspace", "show_desktop", "dismiss", "dismiss_all", "mark_read", "set_status", "set_settings", "show_home", "pin", "open_panel", "back", "peek_widgets", "activate_notice", "tray_click", "open_tray", "tray_menu", "search", "lock"]);
+    // The password goes to the system, which answers whether it was right.
+    expect(await bridge.unlock("right")).toBe(true);
+    expect(await bridge.unlock("wrong")).toBe(false);
+    expect(calls.map(([name]) => name)).toEqual(["launch", "open_link", "focus", "minimize", "close", "move_to_workspace", "switch_workspace", "show_desktop", "dismiss", "dismiss_all", "mark_read", "set_status", "set_settings", "show_home", "pin", "open_panel", "back", "peek_widgets", "activate_notice", "tray_click", "open_tray", "tray_menu", "search", "lock", "unlock", "unlock"]);
     const sent = calls.find(([name]) => name === "set_settings");
     expect((sent?.[1][0] as SystemState["settings"] | undefined)?.desktop.layout).toBe("sidebar");
   });

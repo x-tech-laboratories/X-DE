@@ -72,6 +72,7 @@ export function default_bindings(modifier: number = modifiers.super): Binding[] 
     { keysym: 0x61, modifiers: modifier, command: "shell launcher" }, // a
     { keysym: 0x73, modifiers: modifier, command: "shell widgets" }, // s
     { keysym: 0xff09, modifiers: modifiers.alt, command: "shell switcher" }, // Alt+Tab
+    { keysym: 0xff1b, modifiers: modifier, command: "shell lock" }, // Escape
     { keysym: 0x45, modifiers: modifier | modifiers.shift, command: "exit" }, // Shift+e gives E
   ];
 }

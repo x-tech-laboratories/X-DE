@@ -237,4 +237,46 @@ describe("SessionState", () => {
     state.app_ended("x-tasks");
     expect(state.state()).toMatchObject({ panel: "none", tray: [] });
   });
+
+  it("locks the session through the system, refuses panels while locked, and unlocks only for the right password", async () => {
+    const asked: string[] = [];
+    const state = new SessionState({
+      device: { class: "desktop", width: 1280, height: 720 },
+      apps: [],
+      user: { name: "sam", host: "desk" },
+      send: () => undefined,
+      launch: () => undefined,
+      lock: () => asked.push("lock"),
+      unlock: (password) => Promise.resolve(password === "right"),
+    });
+    expect(state.state()).toMatchObject({ lock: "unlocked", user: { name: "sam", host: "desk" } });
+    // Unlocking an unlocked session is already done.
+    await expect(state.call("unlock", ["anything"])).resolves.toBe(true);
+
+    state.call("open_panel", ["launcher"]);
+    state.shell_command("lock");
+    expect(asked).toEqual(["lock"]);
+    state.set_lock("locking");
+    state.set_lock("locking");
+    // Locking closes the panel, and nothing opens while locked; a second lock asks nothing more.
+    expect(state.state()).toMatchObject({ lock: "locking", panel: "none" });
+    state.call("lock", []);
+    expect(asked).toEqual(["lock"]);
+    state.set_lock("locked");
+    state.call("open_panel", ["sheet"]);
+    state.shell_command("launcher");
+    expect(state.state().panel).toBe("none");
+    await expect(state.call("unlock", ["wrong"])).resolves.toBe(false);
+    await expect(state.call("unlock", ["right"])).resolves.toBe(true);
+    state.set_lock("unlocked");
+    state.call("open_panel", ["sheet"]);
+    expect(state.state().panel).toBe("sheet");
+  });
+
+  it("names the user running X-DE when none is given, and cannot unlock with no way to check a password", async () => {
+    const { state } = make();
+    expect(state.state().user.name.length).toBeGreaterThan(0);
+    state.set_lock("locked");
+    await expect(state.call("unlock", ["right"])).resolves.toBe(false);
+  });
 });

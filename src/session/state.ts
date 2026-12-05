@@ -3,9 +3,10 @@
 // and its calls come back here, by name, to become window manager commands or changes to the state.
 
 import { readFileSync } from "node:fs";
+import { hostname, userInfo } from "node:os";
 
 import type { DriverEvent, DriverRequest, MenuItemSpec, TraySpec } from "../driver/protocol.ts";
-import { popup_ms, type AppInfo, type DeviceInfo, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
+import { popup_ms, type AppInfo, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
 import { default_settings, type ShellSettings } from "../shell/settings.ts";
 import type { WmView } from "../wm/control.ts";
 
@@ -13,13 +14,19 @@ export interface SessionStateOptions {
   device: DeviceInfo;
   apps: AppInfo[];
   settings?: ShellSettings;
+  /** Who is signed in, and on which computer; by default the user running X-DE. */
+  user?: { name: string; host: string };
   /** Sends a command to the window manager, such as `focus 3`. */
   send: (command: string) => void;
   /** Starts an app the window manager found no window of. */
   launch: (app_id: string) => void;
+  /** Asks the compositor to lock the session; the lock's progress comes back through `set_lock`. */
+  lock?: () => void;
+  /** Unlocks the session when the password is the user's; answers whether it was. */
+  unlock?: (password: string) => Promise<boolean>;
 }
 
-/** The calls a page may make, as the bridge names them; `search` alone answers. */
+/** The calls a page may make, as the bridge names them; `search` and `unlock` alone answer. */
 export const session_calls = [
   "launch",
   "open_link",
@@ -30,6 +37,7 @@ export const session_calls = [
   "switch_workspace",
   "show_desktop",
   "lock",
+  "unlock",
   "dismiss",
   "dismiss_all",
   "activate_notice",
@@ -76,6 +84,7 @@ export class SessionState {
   #panel: Panel = "none";
   #switcher_step = 0;
   #widgets_peek = false;
+  #lock: LockState = "unlocked";
   #current: SystemState;
   #listeners = new Set<() => void>();
 
@@ -100,11 +109,20 @@ export class SessionState {
     this.#changed();
   }
 
+  /** How far the session's lock has got, as the compositor tells it. Locking closes any open panel. */
+  set_lock(lock: LockState): void {
+    if (lock === this.#lock) return;
+    this.#lock = lock;
+    if (lock !== "unlocked") this.#open_panel("none");
+    this.#changed();
+  }
+
   /** A command the window manager meant for the shell: a panel or the widget sidebar from a key binding, or an app to
    *  start. */
   shell_command(command: string): void {
     const [name, argument] = command.split(" ");
     if (name === "launch" && argument) this.#options.launch(argument);
+    else if (name === "lock") this.call("lock", []);
     else if (name === "widgets") {
       const widgets = this.#settings.desktop.widgets;
       this.#settings = { ...this.#settings, desktop: { ...this.#settings.desktop, widgets: { ...widgets, shown: !widgets.shown } } };
@@ -185,8 +203,14 @@ export class SessionState {
         for (const window of this.#view.windows) if (window.workspace === this.#view.workspace && !window.minimized) this.#options.send(`minimize ${window.id}`);
         return undefined;
       case "lock":
+        if (this.#lock === "unlocked") this.#options.lock?.();
+        return undefined;
+      case "unlock":
+        // Only a lock held is unlocked; the password goes no further than the check.
+        if (this.#lock === "unlocked" || !this.#options.unlock) return Promise.resolve(this.#lock === "unlocked");
+        return this.#options.unlock(text(first));
       case "back":
-        // The lock screen and an app's Back wait on WPE-Node: a session-lock surface, and the driver's call into a page.
+        // An app's Back waits on WPE-Node: the driver's call into a page.
         return undefined;
       case "dismiss":
         this.#close_notice(text(first));
@@ -272,7 +296,8 @@ export class SessionState {
   }
 
   #open_panel(panel: Panel): void {
-    if (panel === this.#panel) return;
+    // Nothing opens while the session is locked: only the lock screens show.
+    if (panel === this.#panel || (panel !== "none" && this.#lock !== "unlocked")) return;
     if (panel !== "tray") this.#tray_open = null;
     this.#panel = panel;
     this.#switcher_step = panel === "switcher" ? 1 : 0;
@@ -334,6 +359,8 @@ export class SessionState {
       panel: this.#panel,
       switcher_step: this.#switcher_step,
       widgets_peek: this.#widgets_peek,
+      lock: this.#lock,
+      user: this.#options.user ?? { name: userInfo().username, host: hostname() },
       // The top of the stack is the window used last; one the stack does not hold yet comes after the rest.
       recent: [...(view.stack ?? [])].reverse().concat(view.windows.map((window) => window.id).filter((id) => !(view.stack ?? []).includes(id))).map(String),
     };

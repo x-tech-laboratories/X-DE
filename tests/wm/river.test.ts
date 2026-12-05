@@ -158,6 +158,12 @@ describe("RiverBackend", () => {
     await settle();
     expect(manager.snapshot.workspace).toBe(2);
     manager.run("workspace 1");
+    // While the session is locked, a key binding does nothing.
+    river.event(wm, "session_locked");
+    river.event(workspace_two.args[1] as number, "pressed");
+    await settle();
+    expect(manager.snapshot.workspace).toBe(1);
+    river.event(wm, "session_unlocked");
     manager.run("close");
     await river.until((r) => r.name === "close");
     river.event(window, "closed");

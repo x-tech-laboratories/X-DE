@@ -11,12 +11,13 @@ import { use_system } from "../use_system.ts";
 import { CornerWatch } from "../desktop/hot_corners.ts";
 import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widgets, TopBar, TrayMenu } from "../desktop/parts.tsx";
 import { WidgetSidebar } from "../desktop/widget_sidebar.tsx";
+import { LockScreen } from "../lock/LockScreen.tsx";
 import "../desktop/desktop.css";
 import "./surface.css";
 
-export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
+export type SurfaceName = "lock" | "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
 
-const names = new Set<string>(["bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", "tray", "popups", ...corners.map((corner) => `corner_${corner}`)]);
+const names = new Set<string>(["lock", "bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", "tray", "popups", ...corners.map((corner) => `corner_${corner}`)]);
 
 export function surface_named(name: string | null): SurfaceName | null {
   return name && names.has(name) ? (name as SurfaceName) : null;
@@ -29,7 +30,7 @@ export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; b
   settings.current = system.settings;
 
   useEffect(() => {
-    if (name !== "bar" && name !== "sheet" && name !== "popups") return;
+    if (name !== "bar" && name !== "sheet" && name !== "popups" && name !== "lock") return;
     const timer = setInterval(() => set_clock(now()), 1000);
     return () => clearInterval(timer);
   }, [name, now]);
@@ -51,6 +52,9 @@ export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; b
   const run = useRef(run_corner);
   run.current = run_corner;
   const watch = useMemo(() => new CornerWatch(() => settings.current, (action) => run.current(action)), []);
+
+  // A lock screen fills a session-lock surface, with nothing of the desktop around it.
+  if (name === "lock") return <LockScreen system={system} bridge={bridge} clock={clock} />;
 
   let part;
   if (name === "bar") part = <TopBar system={system} clock={clock} open={open} toggle_widgets={() => toggle_widgets(bridge)} bridge={bridge} />;

@@ -1,0 +1,41 @@
+/* The lock screen, after Halon's login screen (X-Themes halon/lightdm): the clock pushed to the top, and the card the
+   only thing in the middle. Halon's tokens only. */
+
+.lock {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--space-8);
+  background: var(--surface-root);
+  color: var(--text-body);
+  font-family: var(--font-family-interface);
+  font-size: var(--text-control);
+}
+
+.lock_clock { position: absolute; top: 8vh; text-align: center; }
+.lock_time { font-size: 64px; font-weight: 200; letter-spacing: var(--letter-spacing-display); color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.lock_date { margin-top: var(--space-3); font-size: var(--text-h3); color: var(--text-secondary); }
+
+.lock_card { width: 348px; max-width: 100%; box-sizing: border-box; padding: var(--space-7); background: var(--surface-default); border: var(--border-width, 1px) solid var(--border-default); border-radius: var(--radius-default); box-shadow: var(--shadow-modal); }
+
+.lock_identity { display: flex; align-items: center; gap: var(--space-5); margin-bottom: var(--space-6); }
+.lock_avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--text-on-fill); font-size: var(--text-h3); font-weight: 600; }
+.lock_identity_text { min-width: 0; }
+.lock_name { margin: 0; font-size: var(--text-h2); font-weight: 600; color: var(--text-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lock_host { margin: var(--space-1) 0 0; font-size: var(--text-caption); color: var(--text-tertiary); }
+
+.lock_label { display: block; margin-bottom: var(--space-2); font-size: var(--text-caption); font-weight: 500; color: var(--text-secondary); }
+.lock_input_group { position: relative; display: flex; align-items: center; }
+.lock .lock_input { width: 100%; box-sizing: border-box; height: var(--control-height); padding: var(--space-4) var(--space-8) var(--space-4) 11px; font: inherit; background: var(--surface-default); color: var(--text-body); border: var(--border-width, 1px) solid var(--border-default); border-radius: var(--radius-default); }
+.lock .lock_input:hover { border-color: var(--border-focus); }
+.lock .lock_input:focus { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 0; border-color: var(--border-focus); }
+.lock .lock_submit { position: absolute; right: var(--space-3); display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: none; border-radius: var(--radius-small); background: transparent; color: var(--text-secondary); cursor: pointer; }
+.lock .lock_submit:hover, .lock .lock_submit:focus-visible { color: var(--accent); }
+
+.lock_message { min-height: 1.4em; margin: var(--space-5) 0 0; color: var(--text-secondary); }
+.lock_message[data-type="error"] { color: var(--status-danger); }
+
+.lock[data-checking] .lock_input, .lock[data-checking] .lock_submit { opacity: .5; pointer-events: none; }

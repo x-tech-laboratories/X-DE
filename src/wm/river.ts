@@ -45,6 +45,7 @@ export class RiverBackend implements WindowBackend {
   private events: BackendEvents | null = null;
   private get_plan: () => Plan = () => this.plan;
   private bindings: Binding[] = [];
+  private locked = false;
   private in_sequence = false;
   private dirty = false;
 
@@ -111,8 +112,15 @@ export class RiverBackend implements WindowBackend {
     manager.on("finished", (() => connection.close()) as never);
     manager.on("manage_start", (() => this.manage()) as never);
     manager.on("render_start", (() => this.render()) as never);
-    manager.on("session_locked", (() => this.log("session_locked")) as never);
-    manager.on("session_unlocked", (() => this.log("session_unlocked")) as never);
+    // While the session is locked, the key bindings do nothing: the lock screen alone takes the keyboard.
+    manager.on("session_locked", (() => {
+      this.locked = true;
+      this.log("session_locked");
+    }) as never);
+    manager.on("session_unlocked", (() => {
+      this.locked = false;
+      this.log("session_unlocked");
+    }) as never);
     manager.on("window", ((object: WlObject) => this.add_window(object)) as never);
     manager.on("output", ((object: WlObject) => this.add_output(object)) as never);
     manager.on("seat", ((object: WlObject) => this.add_seat(object)) as never);
@@ -191,7 +199,7 @@ export class RiverBackend implements WindowBackend {
     resize?.send("enable");
     for (const binding of this.bindings) {
       const key = this.xkb?.send("get_xkb_binding", object, binding.keysym, binding.modifiers);
-      key?.on("pressed", (() => events?.shortcut(binding.command)) as never);
+      key?.on("pressed", (() => !this.locked && events?.shortcut(binding.command)) as never);
       key?.send("enable");
     }
   }

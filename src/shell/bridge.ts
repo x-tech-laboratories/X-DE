@@ -114,6 +114,10 @@ export interface SearchResult {
  *  the system's to know, not a page's. */
 export type Panel = "none" | "launcher" | "sheet" | "overview" | "switcher" | "tray";
 
+/** Whether the session is locked: "locking" while the compositor has not yet hidden everything behind the lock
+ *  screens. */
+export type LockState = "unlocked" | "locking" | "locked";
+
 /** Everything the shell draws from, read at once so a page never sees half a change. */
 export interface SystemState {
   device: DeviceInfo;
@@ -138,6 +142,9 @@ export interface SystemState {
   recent: string[];
   /** Desktop: the pointer is over the collapsed widget sidebar, which widens over the windows without moving them. */
   widgets_peek: boolean;
+  lock: LockState;
+  /** Who is signed in, and on which computer, as the lock screen names them. */
+  user: { name: string; host: string };
 }
 
 export interface ShellBridge {
@@ -155,7 +162,10 @@ export interface ShellBridge {
   move_to_workspace(window_id: string, workspace_id: string): void;
   switch_workspace(workspace_id: string): void;
   show_desktop(): void;
+  /** Locks the session: only the lock screen shows until the user's password unlocks it. */
   lock(): void;
+  /** Unlocks the session when `password` is the user's account password; answers whether it was. */
+  unlock(password: string): Promise<boolean>;
 
   dismiss(notice_id: string): void;
   /** The user clicked the notification, or one of its buttons: the app hears it, and the notification goes. */
