@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,6 +30,10 @@ const fake = vi.hoisted(() => {
     }
     isDestroyed() {
       return this.destroyed;
+    }
+    focused = 0;
+    focus() {
+      this.focused += 1;
     }
     sizes: [number, number][] = [];
     layers: unknown[] = [];
@@ -75,6 +79,8 @@ vi.mock("wpe-node/electron", () => ({
   BrowserWindow: fake.FakeWindow,
   wpeNode: fake.wpe_node,
 }));
+
+import type { ShellSettings } from "../../src/shell/settings.ts";
 
 const { run_shell, shell_files } = await import("../../src/session/shell_main.ts");
 
@@ -168,9 +174,55 @@ describe("run_shell", () => {
     // An app the user just trusted joins the apps the shell offers.
     tell({ apps: [{ id: "x-budget", name: "X-Budget", home: null, input: [], system: false }] });
     const offered = fake.handlers.get("x-de:state")?.() as { apps: { id: string }[] } | undefined;
-    expect(offered?.apps.map((app) => app.id)).toEqual(["x-budget"]);
+    expect(offered?.apps.map((app) => app.id)).toEqual(["x-budget", "settings"]);
     fake.handlers.get("x-de:call")?.({}, "activate_notice", ["x-tasks/3"]);
     expect(fake.posted).not.toContainEqual({ app_event: { app_id: "x-tasks", event: { notification: 3, event: "clicked" } } });
+    server.close();
+  });
+
+  it("opens Settings in a window of its own, keeps the settings it changes, and passes untrusting on", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-shell-"));
+    const path = join(folder, "wm.sock");
+    const server = createServer(() => undefined);
+    server.listen(path);
+    const settings_file = join(folder, "config", "shell.json");
+    mkdirSync(join(folder, "config"));
+    writeFileSync(settings_file, JSON.stringify({ desktop: { layout: "sidebar" } }));
+    await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path, settings_file });
+    const call = (name: string, args: unknown[] = []) => fake.handlers.get("x-de:call")?.({}, name, args);
+    const state = () => fake.handlers.get("x-de:state")?.() as { settings: ShellSettings; trusted: { id: string }[] };
+    // The kept settings are the ones the shell starts on.
+    expect(state().settings.desktop.layout).toBe("sidebar");
+    const settings_windows = () => fake.FakeWindow.all.filter((window) => window.options.title === "Settings" && !window.destroyed);
+
+    call("launch", ["settings"]);
+    expect(settings_windows()).toHaveLength(1);
+    const window = settings_windows()[0];
+    expect(window?.options).toMatchObject({ width: 960, height: 680, webPreferences: { preload: "/preload.js" } });
+    expect(window?.options.wpeNode).toBeUndefined();
+    expect(window?.loaded).toEqual(["/pages/surface.html", { query: { surface: "settings" } }]);
+    // Asked again before the window manager has seen it, the open window is brought forward, not opened twice.
+    call("launch", ["settings"]);
+    expect(settings_windows()).toHaveLength(1);
+    expect(window?.focused).toBe(1);
+
+    // A change from the Settings window is kept, and every window hears it.
+    const before: ShellSettings = state().settings;
+    call("set_settings", [{ ...before, phone: { navigation: "buttons" } }]);
+    expect(JSON.parse(readFileSync(settings_file, "utf8")).phone.navigation).toBe("buttons");
+    const heard = window?.sent.at(-1) as { settings: ShellSettings } | undefined;
+    expect(heard?.settings.phone.navigation).toBe("buttons");
+
+    call("untrust", ["x-notes"]);
+    expect(fake.posted).toContainEqual({ untrust: "x-notes" });
+    fake.port_listeners.forEach((listener) => listener({ trusted: [{ id: "x-budget", name: "X-Budget", target: "/apps/x-budget", installed: true }] }));
+    expect(state().trusted.map((app) => app.id)).toEqual(["x-budget"]);
+
+    // Closed, it opens afresh.
+    window?.close();
+    call("launch", ["settings"]);
+    expect(settings_windows()).toHaveLength(1);
+    expect(settings_windows()[0]).not.toBe(window);
     server.close();
   });
 

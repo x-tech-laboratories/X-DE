@@ -382,5 +382,29 @@ Settings app. Asking after the app started on its own costs nothing: it runs eit
 faster one. An app started from a terminal should see that terminal's variables, as it would without X-DE.
 
 **Costs accepted.** An app installed at a path that changes with each version, such as a Nix store path in a desktop
-file, is asked about again after an update; a profile's stable path keeps it. The list moves into the Settings app when
-there is one. The launcher's variables need WPE-Node's launcher to send them; until it does, apps get X-DE's.
+file, is asked about again after an update; a profile's stable path keeps it. The Settings app lists the trusted apps
+and stops trusting one; trusting one is still the notification's or `x-de trust`'s. The launcher's variables need WPE-Node's launcher to send them; until it does, apps get X-DE's.
+
+## Settings is the shell's own page, and the shell's settings are a file
+
+X-DE's Settings app is a page of the shell, drawn on X-App's `SettingsPage` from the same state as the shell's parts
+and changing it through the same bridge, in an ordinary window the window manager places like an app's. It holds every
+shell setting (the desktop's layout, dock, sidebar, pinned apps, hot corners and widget sidebar with its tabs; the
+phone's navigation; Glass's slideshow) and the apps the user trusts, with a button to stop trusting each. The shell's
+settings are kept in `$XDG_CONFIG_HOME/x-de/shell.json`, read as the shell starts and written, whole, after each
+change. A value that is missing or damaged, such as one kept by an older X-DE, reads as its default and costs only
+itself.
+
+**Why.** The settings and the trust list live in X-DE's system process, which the shell's bridge already reaches; a
+Settings app of its own, an X-App app with a daemon, would need a way into the system process that apps do not have.
+The shell's settings were lost with each session, and the trust list could be changed only from a terminal.
+
+**Costs accepted.**
+
+- Settings has the shell's rights, more than an app's. It stays the shell's until X-DE has permissions an app could be
+  given for it, when it can become an app like the rest, as the shell's parts list says it should be.
+- The settings are this computer's alone; Glass's slideshow settings syncing from X-DE on another device, through
+  X-App's settings sync, comes with that move.
+- A setting changed from outside, by editing the file while the session runs, is overwritten by the shell's next
+  change; the file is read only at start.
+

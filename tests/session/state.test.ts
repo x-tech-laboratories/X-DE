@@ -280,3 +280,48 @@ describe("SessionState", () => {
     await expect(state.call("unlock", ["right"])).resolves.toBe(false);
   });
 });
+
+describe("SessionState and the Settings app", () => {
+  it("keeps every change to the settings, and asks the system to stop trusting an app", () => {
+    const saved: string[] = [];
+    const untrusted: string[] = [];
+    const state = new SessionState({
+      device: { class: "desktop", width: 1280, height: 720 },
+      apps: [],
+      send: () => undefined,
+      launch: () => undefined,
+      save: (settings) => saved.push(settings.desktop.layout + (settings.desktop.widgets.shown ? "" : " hidden")),
+      untrust: (app_id) => untrusted.push(app_id),
+    });
+    const settings = default_settings();
+    settings.desktop.layout = "sidebar";
+    state.call("set_settings", [settings]);
+    state.shell_command("widgets");
+    expect(saved).toEqual(["sidebar", "sidebar hidden"]);
+    state.call("untrust", ["x-notes"]);
+    expect(untrusted).toEqual(["x-notes"]);
+    state.set_trusted([{ id: "x-notes", name: "X-Notes", target: "/apps/x-notes", installed: true }]);
+    expect(state.state().trusted.map((app) => app.id)).toEqual(["x-notes"]);
+  });
+
+  it("offers Settings among the apps, opens it from the shell, and brings its window forward once open", () => {
+    const { state, sent, launched } = make();
+    expect(state.state().apps.map((app) => app.id)).toEqual(["x-tasks", "settings"]);
+    state.call("open_panel", ["launcher"]);
+    state.call("launch", ["settings"]);
+    expect(launched).toEqual(["settings"]);
+    expect(sent).toEqual([]);
+    expect(state.state().panel).toBe("none");
+    // The window manager sees Settings' window under the shell's own app id.
+    state.set_view({ ...view, windows: [...view.windows, { id: 11, app_id: "x-de-shell", title: "Settings", workspace: 2, floating: false, minimized: false, fullscreen: false, maximized: false }] });
+    expect(state.state().windows.find((window) => window.id === "11")?.app_id).toBe("settings");
+    state.call("show_home", ["settings"]);
+    expect(sent).toEqual(["focus 11"]);
+    expect(launched).toEqual(["settings"]);
+  });
+
+  it("lists an app the session offers as Settings only once", () => {
+    const state = new SessionState({ device: { class: "desktop", width: 1, height: 1 }, apps: [{ id: "settings", name: "Other settings", home: null, input: [], system: false }], send: () => undefined, launch: () => undefined });
+    expect(state.state().apps.map((app) => app.name)).toEqual(["Other settings"]);
+  });
+});

@@ -25,3 +25,5 @@ body { background: var(--surface-root); color: var(--text-body); font-family: va
 .preview_frame_small .preview_frame_title { height: 18px; font-size: 10px; }
 .preview_frame_small .preview_frame_body { padding: var(--space-4); gap: var(--space-3); }
 .preview_frame_small .preview_frame_body span { height: 10px; }
+.preview_window_settings { width: 820px; height: 560px; }
+.preview_frame_page { flex: 1; overflow: auto; }

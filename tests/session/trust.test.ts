@@ -60,7 +60,7 @@ describe("TrustOffers", () => {
         shown.push(news.app_request.request.spec);
       } else if ("apps" in news) trusted.push(...news.apps.map((app) => app.id));
     };
-    const offers = new TrustOffers(store, tell, () => store.list().map((app) => ({ id: app.id, name: app.id, home: null, input: [], system: false })));
+    const offers = new TrustOffers(store, tell, () => tell({ apps: store.list().map((app) => ({ id: app.id, name: app.id, home: null, input: [], system: false })) }));
     return { store, shown, trusted, offers };
   };
 
@@ -115,5 +115,18 @@ describe("x-de trust, untrust and trusted", () => {
     expect(printed).toEqual(["report-app now runs inside X-DE when launched.", `report-app\t${report_app}`, "report-app now runs on its own.", "report-app was not trusted."]);
     expect(() => trust_command("trust", [], store, print)).toThrow("usage");
     expect(() => trust_command("untrust", ["a", "b"], store, print)).toThrow("usage");
+  });
+});
+
+describe("TrustStore.infos", () => {
+  it("names each trusted app as its app does, and marks one no longer installed", () => {
+    const store = store_in();
+    store.add(report_app);
+    const kept = JSON.parse(readFileSync(store.path, "utf8")) as { apps: unknown[] };
+    writeFileSync(store.path, JSON.stringify({ apps: [...kept.apps, { id: "gone", target: "/no/such/app" }] }));
+    expect(store.infos()).toEqual([
+      { id: "report-app", name: "report-app", target: report_app, installed: true },
+      { id: "gone", name: "gone", target: "/no/such/app", installed: false },
+    ]);
   });
 });

@@ -21,7 +21,7 @@ widgets and Halon's styles, and anyone who can build a web page can change it.
 | Lock screen     | Locks the session and shows what the user allows while locked                |
 | OSD             | The brief level shown when volume or brightness changes                      |
 | Dialogs         | Open, save and message boxes that apps ask for through the platform driver    |
-| Settings        | An app like any other, using the same permissions as the rest                 |
+| Settings        | Every shell setting and the trusted apps; the shell's own page for now, an app like any other once X-DE has permissions |
 
 Each part is a page in its own surface, drawn by WPE-Node's host daemon in the shell's privileged session. The shell
 reaches the system process through a bridge with calls no app gets, such as listing every app's windows.
@@ -387,7 +387,7 @@ system apps, made the same way, so they carry Linux Sidebar's plugins over.
 Built so far: the widget sidebar on the desktop, with the clock, the timer and the note, in the preview and as a layer
 surface of its own on X-DE. It is edited in place, as Linux Sidebar's settings are: the tab's menu adds a widget, a new
 tab, renames, moves or removes the tab (the last tab stays), and each widget's menu moves it up or down or removes it.
-Settings will offer the same changes, which are plain functions beside the settings. The note saves into the shell's settings a moment after typing stops. Widening the collapsed
+Settings offers the same changes, through the same plain functions beside the settings. The note saves into the shell's settings a moment after typing stops. Widening the collapsed
 strip under the pointer works in the preview; on X-DE it waits for WPE-Node to resize a layer surface in place, since
 the surface is only the strip's width while collapsed. Apps' widgets, the lock screen and Glass follow.
 
@@ -417,6 +417,8 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `shell/desktop/hot_corners.ts` | When a corner's action runs                                                      |
 | `shell/desktop/widget_sidebar.tsx` | The widget sidebar: tabs of folding widgets, collapsing to its tabs' icons    |
 | `shell/widgets/widgets.tsx`   | The shell's own widgets: the clock, the timer and the note                       |
+| `shell/settings/SettingsApp.tsx` | The Settings app: every shell setting and the trusted apps, on X-App's `SettingsPage` |
+| `src/session/settings_file.ts` | Keeps the shell's settings in `$XDG_CONFIG_HOME/x-de/shell.json`, read at start and written after each change |
 | `shell/lock/LockScreen.tsx`   | The lock screen: the clock, the user and the password field                      |
 | `shell/desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A, Super+S and Escape, for the preview |
 | `shell/surface/`              | The page each layer surface loads on X-DE, drawing one part, and its preload      |
@@ -456,6 +458,25 @@ with no app to hear them. Programs that notify the way Linux desktops expect, th
 serves that service: notify-send, X-App's daemons (X-Tasks' reminders among them) and any other program. Their actions
 become the notification's buttons, a click invokes the `default` action when there is one, and closing it sends
 `NotificationClosed`. A desktop that already has a notification service keeps it, and X-DE says so in its log. The phone's layout and Glass on X-DE are still to come.
+
+## Settings
+
+Settings opens from the top bar's and the sheet's Settings buttons, the launcher, or `show settings` on the window
+manager's socket. It is the shell's own page, `surface.html?surface=settings`, in an ordinary window: the window
+manager tiles or floats it as an app's, and lists it as Settings, though WPE-Node gives it the shell's app id. A second
+ask brings the open window forward. Its sections, on X-App's `SettingsPage` with an outline beside them:
+
+- **Desktop**: the layout (top bar and dock, or top bar and sidebar), the dock's edge, icon size and hiding, the
+  sidebar's edge, width, grouping and starting collapsed; the pinned apps, ordered, unpinned and pinned; what each hot
+  corner does and how long it waits; the widget sidebar, shown, its edge, width, collapsing and widening, and its tabs,
+  renamed, ordered, added and removed, with their widgets ordered, added and removed.
+- **Phone and Glass**: the phone's gestures or buttons; Glass's slide time, moving on by itself, reversed swipes,
+  unpinning an app left alone, and each app's place and order in the slideshow.
+- **Apps**: the trusted apps, each with where it was trusted from, marked when nothing is installed there now, and a
+  button that stops trusting it. It runs on its own from its next launch and leaves the apps the shell offers.
+
+Every change is kept at once in `$XDG_CONFIG_HOME/x-de/shell.json`. In the preview, Settings' window draws the page
+on the stand-in.
 
 ## Mods
 

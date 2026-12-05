@@ -108,6 +108,69 @@ export function default_settings(): ShellSettings {
   };
 }
 
+// ── Reading kept settings ───────────────────────────────────────────────────────────────────────────────────────────
+
+const is_record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** `stored` laid over `defaults`, value by value: a value of the wrong kind, or one the defaults lack, gives way to the
+ *  default, so settings kept by an older X-DE gain the new ones and a damaged value costs only itself. An empty object
+ *  in the defaults, such as Glass's places, is a map that takes the stored keys. */
+function laid_over(defaults: unknown, stored: unknown): unknown {
+  if (stored === undefined) return defaults;
+  if (Array.isArray(defaults)) return Array.isArray(stored) ? stored : defaults;
+  if (defaults === null) return typeof stored === "number" ? stored : null;
+  if (is_record(defaults)) {
+    if (!is_record(stored)) return defaults;
+    if (Object.keys(defaults).length === 0) return stored;
+    return Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, laid_over(value, stored[key])]));
+  }
+  return typeof stored === typeof defaults ? stored : defaults;
+}
+
+const one_of = <Value extends string>(value: string, allowed: readonly Value[], fallback: Value): Value => ((allowed as readonly string[]).includes(value) ? (value as Value) : fallback);
+const strings = (values: unknown[]) => values.filter((value): value is string => typeof value === "string");
+const slide_places: SlidePlace[] = ["slideshow", "swipe_only", "other"];
+
+function widget_tab(value: unknown): WidgetTab | null {
+  if (!is_record(value) || typeof value.id !== "string" || typeof value.name !== "string" || !Array.isArray(value.widgets)) return null;
+  const widgets = value.widgets.filter(
+    (widget): widget is PlacedWidget => is_record(widget) && typeof widget.id === "string" && widget_kinds.includes(widget.kind as WidgetKind) && typeof widget.folded === "boolean" && is_record(widget.data),
+  );
+  return { id: value.id, name: value.name, widgets };
+}
+
+/** The shell's settings from what was kept of them, such as X-DE's settings file: anything missing or damaged is the
+ *  default, and the rest is the user's. */
+export function settings_from(stored: unknown): ShellSettings {
+  const defaults = default_settings();
+  const settings = laid_over(defaults, stored) as ShellSettings;
+  const { desktop, phone, glass } = settings;
+  const tabs = desktop.widgets.tabs.map(widget_tab).filter((tab): tab is WidgetTab => tab !== null);
+  const kept_tabs = tabs.length > 0 ? tabs : defaults.desktop.widgets.tabs;
+  return {
+    desktop: {
+      ...desktop,
+      layout: one_of(desktop.layout, ["dock", "sidebar"], "dock"),
+      pinned: strings(desktop.pinned),
+      dock: { ...desktop.dock, edge: one_of(desktop.dock.edge, ["bottom", "left", "right"], "bottom") },
+      sidebar: { ...desktop.sidebar, edge: one_of(desktop.sidebar.edge, ["left", "right"], "left") },
+      widgets: {
+        ...desktop.widgets,
+        edge: one_of(desktop.widgets.edge, ["left", "right"], "right"),
+        tabs: kept_tabs,
+        active_tab: kept_tabs.some((tab) => tab.id === desktop.widgets.active_tab) ? desktop.widgets.active_tab : (kept_tabs[0]?.id ?? ""),
+      },
+      hot_corners: Object.fromEntries(corners.map((corner) => [corner, one_of(String(desktop.hot_corners[corner]), corner_actions, defaults.desktop.hot_corners[corner])])) as Record<Corner, CornerAction>,
+    },
+    phone: { navigation: one_of(phone.navigation, ["gestures", "buttons"], "gestures") },
+    glass: {
+      ...glass,
+      order: strings(glass.order),
+      places: Object.fromEntries(Object.entries(glass.places).filter(([, place]) => slide_places.includes(place))),
+    },
+  };
+}
+
 /** An app's place on Glass; one with no place set is in the slideshow. */
 export function place_of(settings: ShellSettings, app_id: string): SlidePlace {
   return settings.glass.places[app_id] ?? "slideshow";
@@ -189,6 +252,15 @@ function shifted<Item>(items: Item[], index: number, by: -1 | 1): Item[] {
   if (index < 0 || to < 0 || to >= items.length) return items;
   const next = [...items];
   const [item] = next.splice(index, 1);
+  next.splice(to, 0, item as Item);
+  return next;
+}
+
+/** The list with the item at `from` moved to `to`; out of range, the list as it was. For RowActions' moves. */
+export function moved<Item>(items: Item[], from: number, to: number): Item[] {
+  if (from < 0 || from >= items.length || to < 0 || to >= items.length || from === to) return items;
+  const next = [...items];
+  const [item] = next.splice(from, 1);
   next.splice(to, 0, item as Item);
   return next;
 }

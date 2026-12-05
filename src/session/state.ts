@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
 
 import type { DriverEvent, DriverRequest, MenuItemSpec, TraySpec } from "../driver/protocol.ts";
-import { popup_ms, type AppInfo, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
+import { popup_ms, type AppInfo, type TrustedAppInfo, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
 import { default_settings, type ShellSettings } from "../shell/settings.ts";
 import type { WmView } from "../wm/control.ts";
 
@@ -24,7 +24,18 @@ export interface SessionStateOptions {
   lock?: () => void;
   /** Unlocks the session when the password is the user's; answers whether it was. */
   unlock?: (password: string) => Promise<boolean>;
+  /** Keeps the shell's settings after each change, so they outlast the session. */
+  save?: (settings: ShellSettings) => void;
+  /** Stops trusting an app; the system process answers with the apps and trusted apps as they are now. */
+  untrust?: (app_id: string) => void;
 }
+
+/** The app id WPE-Node's window host gives the shell's windows, named by the shell's package in shell/surface. */
+export const shell_app_id = "x-de-shell";
+
+/** The apps the shell itself draws, in ordinary windows of its own. The only one of the shell's windows the window
+ *  manager sees is Settings', so it lists them under the shell's app id and the state names them Settings. */
+export const shell_apps: AppInfo[] = [{ id: "settings", name: "Settings", home: null, input: ["pointer", "keyboard"], system: true }];
 
 /** The calls a page may make, as the bridge names them; `search` and `unlock` alone answer. */
 export const session_calls = [
@@ -53,6 +64,7 @@ export const session_calls = [
   "open_panel",
   "back",
   "peek_widgets",
+  "untrust",
 ] as const;
 export type SessionCall = (typeof session_calls)[number];
 
@@ -86,6 +98,7 @@ export class SessionState {
   #widgets_peek = false;
   #lock: LockState = "unlocked";
   #apps: AppInfo[];
+  #trusted: TrustedAppInfo[] = [];
   #current: SystemState;
   #listeners = new Set<() => void>();
 
@@ -117,6 +130,12 @@ export class SessionState {
     this.#changed();
   }
 
+  /** The apps the user trusts, when the list changes. */
+  set_trusted(trusted: TrustedAppInfo[]): void {
+    this.#trusted = trusted;
+    this.#changed();
+  }
+
   /** How far the session's lock has got, as the compositor tells it. Locking closes any open panel. */
   set_lock(lock: LockState): void {
     if (lock === this.#lock) return;
@@ -133,8 +152,7 @@ export class SessionState {
     else if (name === "lock") this.call("lock", []);
     else if (name === "widgets") {
       const widgets = this.#settings.desktop.widgets;
-      this.#settings = { ...this.#settings, desktop: { ...this.#settings.desktop, widgets: { ...widgets, shown: !widgets.shown } } };
-      this.#changed();
+      this.#set_settings({ ...this.#settings, desktop: { ...this.#settings.desktop, widgets: { ...widgets, shown: !widgets.shown } } });
     }
     else if (name === "switcher") {
       // Alt+Tab opens the switcher on the window used before this one; each press while it is open goes one further.
@@ -184,11 +202,20 @@ export class SessionState {
     const text = (value: unknown) => String(value);
     switch (name as SessionCall) {
       case "launch":
-      case "show_home":
+      case "show_home": {
+        // The shell's own apps are its to start: one already open comes forward, any other is opened.
+        if (shell_apps.some((app) => app.id === text(first))) {
+          const open = this.#current.windows.find((window) => window.app_id === text(first));
+          if (open) this.#options.send(`focus ${open.id}`);
+          else this.#options.launch(text(first));
+          this.#open_panel("none");
+          return undefined;
+        }
         // The window manager brings the app's window forward, or answers `launch <app>` when it has none.
         this.#options.send(`show ${text(first)}`);
         this.#open_panel("none");
         return undefined;
+      }
       case "open_link":
         return undefined;
       case "focus":
@@ -269,8 +296,10 @@ export class SessionState {
         this.#changed();
         return undefined;
       case "set_settings":
-        this.#settings = first as ShellSettings;
-        this.#changed();
+        this.#set_settings(first as ShellSettings);
+        return undefined;
+      case "untrust":
+        this.#options.untrust?.(text(first));
         return undefined;
       case "search":
         return this.search(text(first));
@@ -301,6 +330,12 @@ export class SessionState {
       .filter((window) => window.title.toLowerCase().includes(wanted))
       .map((window) => ({ kind: "window", id: window.id, app_id: window.app_id, title: window.title }));
     return [...apps, ...windows];
+  }
+
+  #set_settings(settings: ShellSettings): void {
+    this.#settings = settings;
+    this.#options.save?.(settings);
+    this.#changed();
   }
 
   #open_panel(panel: Panel): void {
@@ -345,7 +380,7 @@ export class SessionState {
     const view = this.#view;
     const windows: WindowInfo[] = view.windows.map((window) => ({
       id: String(window.id),
-      app_id: window.app_id,
+      app_id: window.app_id === shell_app_id ? "settings" : window.app_id,
       title: window.title,
       focused: window.id === view.focused,
       minimized: window.minimized,
@@ -354,7 +389,7 @@ export class SessionState {
     const workspaces: Workspace[] = view.workspaces.map((number) => ({ id: String(number), name: String(number), active: number === view.workspace }));
     return {
       device: this.#options.device,
-      apps: this.#apps,
+      apps: [...this.#apps, ...shell_apps.filter((shell_app) => !this.#apps.some((app) => app.id === shell_app.id))],
       windows,
       workspaces,
       notices: this.#notices,
@@ -369,6 +404,7 @@ export class SessionState {
       widgets_peek: this.#widgets_peek,
       lock: this.#lock,
       user: this.#options.user ?? { name: userInfo().username, host: hostname() },
+      trusted: this.#trusted,
       // The top of the stack is the window used last; one the stack does not hold yet comes after the rest.
       recent: [...(view.stack ?? [])].reverse().concat(view.windows.map((window) => window.id).filter((id) => !(view.stack ?? []).includes(id))).map(String),
     };

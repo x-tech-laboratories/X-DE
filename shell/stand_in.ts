@@ -145,6 +145,10 @@ export class StandInBridge implements ShellBridge {
       widgets_peek: false,
       lock: "unlocked",
       user: { name: "Sam", host: "x-de-preview" },
+      trusted: [
+        { id: "x-notes", name: "X-Notes", target: "/home/sam/Apps/x-notes", installed: true },
+        { id: "old-tool", name: "old-tool", target: "/home/sam/Apps/old-tool", installed: false },
+      ],
       recent: ["w1", "w2", "w3", "w4", "w5"],
     };
   }
@@ -287,6 +291,10 @@ export class StandInBridge implements ShellBridge {
 
   update_settings(change: (settings: ShellSettings) => ShellSettings): void {
     this.change({ settings: change(this.current.settings) });
+  }
+
+  untrust(app_id: string): void {
+    this.change({ trusted: this.current.trusted.filter((app) => app.id !== app_id) });
   }
 
   async search(query: string): Promise<SearchResult[]> {

@@ -3,7 +3,8 @@
 
 import { useEffect, useMemo } from "react";
 
-import type { DeviceClass, WindowInfo } from "../bridge.ts";
+import type { DeviceClass, ShellBridge, WindowInfo } from "../bridge.ts";
+import { SettingsApp } from "../settings/SettingsApp.tsx";
 import { DesktopShell } from "../desktop/DesktopShell.tsx";
 import { GlassShell } from "../glass/GlassShell.tsx";
 import { PhoneShell } from "../phone/PhoneShell.tsx";
@@ -189,7 +190,7 @@ export function Preview() {
           <PhoneShell bridge={bridge} window_view={(window) => <Frame window={window} />} />
         ) : (
           <DesktopShell bridge={bridge} thumbnail={(window) => <Frame window={window} small />}>
-            <Windows windows={system.windows} active={system.workspaces.find((space) => space.active)?.id} focus={(id) => bridge.focus(id)} />
+            <Windows bridge={bridge} windows={system.windows} active={system.workspaces.find((space) => space.active)?.id} focus={(id) => bridge.focus(id)} />
           </DesktopShell>
         )}
       </div>
@@ -197,36 +198,44 @@ export function Preview() {
   );
 }
 
-function Windows({ windows, active, focus }: { windows: WindowInfo[]; active: string | undefined; focus: (id: string) => void }) {
+function Windows({ bridge, windows, active, focus }: { bridge: ShellBridge; windows: WindowInfo[]; active: string | undefined; focus: (id: string) => void }) {
   const shown = windows.filter((window) => window.workspace === active && !window.minimized);
   return (
     <>
       {shown.map((window, index) => (
         <div
           key={window.id}
-          className={window.focused ? "preview_window preview_window_focused" : "preview_window"}
+          className={`preview_window${window.focused ? " preview_window_focused" : ""}${window.app_id === "settings" ? " preview_window_settings" : ""}`}
           style={{ left: 80 + index * 60, top: 40 + index * 40, zIndex: window.focused ? 2 : 1 }}
           onMouseDown={(event) => {
             event.stopPropagation();
             focus(window.id);
           }}
         >
-          <Frame window={window} />
+          <Frame window={window} bridge={bridge} />
         </div>
       ))}
     </>
   );
 }
 
-function Frame({ window, small = false }: { window: WindowInfo; small?: boolean }) {
+function Frame({ window, small = false, bridge }: { window: WindowInfo; small?: boolean; bridge?: ShellBridge }) {
+  // Settings is the shell's own page, so the preview draws it for real; other apps are plain frames.
+  const settings = window.app_id === "settings" && bridge && !small;
   return (
     <div className={small ? "preview_frame preview_frame_small" : "preview_frame"}>
       <div className="preview_frame_title">{window.title}</div>
-      <div className="preview_frame_body">
-        <span />
-        <span />
-        <span />
-      </div>
+      {settings ? (
+        <div className="preview_frame_page">
+          <SettingsApp bridge={bridge} />
+        </div>
+      ) : (
+        <div className="preview_frame_body">
+          <span />
+          <span />
+          <span />
+        </div>
+      )}
     </div>
   );
 }

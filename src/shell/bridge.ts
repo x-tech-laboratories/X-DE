@@ -25,6 +25,16 @@ export interface AppInfo {
   system: boolean;
 }
 
+/** An app the user trusts to run inside X-DE's own process, as the Settings app lists them. */
+export interface TrustedAppInfo {
+  id: string;
+  name: string;
+  /** The app folder or packaged app's launcher it was trusted by. */
+  target: string;
+  /** False when nothing is installed there any more; it is kept, in case it comes back. */
+  installed: boolean;
+}
+
 /** An open window, from the compositor's foreign-toplevel list; native windows included. */
 export interface WindowInfo {
   id: string;
@@ -145,6 +155,8 @@ export interface SystemState {
   lock: LockState;
   /** Who is signed in, and on which computer, as the lock screen names them. */
   user: { name: string; host: string };
+  /** The apps the user trusts to run inside X-DE, beside the ones the session offers. */
+  trusted: TrustedAppInfo[];
 }
 
 export interface ShellBridge {
@@ -197,6 +209,9 @@ export interface ShellBridge {
 
   /** Opens a desktop panel, closing the one open; "none" closes it. */
   open_panel(panel: Panel): void;
+  /** Stops trusting an app: it runs on its own from its next launch, and leaves the apps the shell offers. */
+  untrust(app_id: string): void;
+
   /** Desktop: the pointer came onto the collapsed widget sidebar, or left it. */
   peek_widgets(on: boolean): void;
 }

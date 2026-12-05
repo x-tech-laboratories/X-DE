@@ -10,7 +10,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { resolve_app, type AppLaunch } from "../apps.ts";
 import type { DriverEvent, NotificationSpec } from "../driver/protocol.ts";
-import type { AppInfo } from "../shell/bridge.ts";
+import type { TrustedAppInfo } from "../shell/bridge.ts";
 import type { ShellNews } from "./shell_main.ts";
 
 export interface TrustedApp {
@@ -41,6 +41,17 @@ export class TrustStore {
     const apps = (parsed as { apps?: unknown } | null)?.apps;
     if (!Array.isArray(apps)) return [];
     return apps.filter((app): app is TrustedApp => typeof app === "object" && app !== null && typeof (app as TrustedApp).id === "string" && typeof (app as TrustedApp).target === "string");
+  }
+
+  /** The trusted apps as the Settings app lists them, each named as its app is, or by its id when it is gone. */
+  infos(): TrustedAppInfo[] {
+    return this.list().map((app) => {
+      try {
+        return { id: app.id, name: resolve_app(app.target).name, target: app.target, installed: true };
+      } catch {
+        return { id: app.id, name: app.id, target: app.target, installed: false };
+      }
+    });
   }
 
   /** The trusted apps that are still installed, resolved for running. */
@@ -85,20 +96,20 @@ export class TrustStore {
 export const trust_client = "x-de:trust";
 
 /** Asks the user, once a session, whether to trust an app a launcher ran on its own, as a notification the shell shows
- *  with a Trust button; trusting it keeps it in the store and tells the shell the apps it offers now, so the next launch
+ *  with a Trust button; trusting it keeps it in the store and calls `changed`, so the shell lists it and the next launch
  *  runs it inside X-DE. */
 export class TrustOffers {
   #store: TrustStore;
   #tell: (news: ShellNews) => void;
-  #apps: () => AppInfo[];
+  #changed: () => void;
   #asked = new Set<string>();
   #pending = new Map<number, string>();
   #next = 1;
 
-  constructor(store: TrustStore, tell: (news: ShellNews) => void, apps: () => AppInfo[]) {
+  constructor(store: TrustStore, tell: (news: ShellNews) => void, changed: () => void) {
     this.#store = store;
     this.#tell = tell;
-    this.#apps = apps;
+    this.#changed = changed;
   }
 
   /** A launcher ran the target's app on its own; a target that names no app is left alone. */
@@ -133,7 +144,7 @@ export class TrustOffers {
       this.#pending.delete(event.notification);
       try {
         this.#store.add(target);
-        this.#tell({ apps: this.#apps() });
+        this.#changed();
       } catch (error) {
         console.error(`[x-de] could not trust ${target}: ${error instanceof Error ? error.message : String(error)}`);
       }

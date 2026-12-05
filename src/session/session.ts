@@ -95,6 +95,11 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
       replies.get(request.app_event.app_id)?.(request.app_event.event);
       return;
     }
+    if ("untrust" in request) {
+      // A running app keeps running in its worker until it ends; its next launch runs it on its own.
+      if (store.remove(request.untrust)) trust_changed();
+      return;
+    }
     const launch = current().launches.get(request.launch);
     if (!launch) return console.error(`[x-de] no app named ${request.launch} to start`);
     if (system.running.includes(launch.id)) return;
@@ -116,7 +121,13 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
   });
   if (notify_bus === null) console.error("[x-de] another notification service runs on the session bus; programs' notifications go there");
   // An app a launcher ran on its own, X-DE offers to trust; once trusted, the shell lists it and it runs inside X-DE.
-  const offers = new TrustOffers(store, tell_shell, () => current().apps);
+  // Settings lists the trusted apps, and untrusting one there takes it out of the shell's apps.
+  const trust_changed = () => {
+    tell_shell({ apps: current().apps });
+    tell_shell({ trusted: store.infos() });
+  };
+  tell_shell({ trusted: store.infos() });
+  const offers = new TrustOffers(store, tell_shell, trust_changed);
   replies.set(trust_client, offers.event);
   const socket = launch_socket_path(process.env);
   const launch_server: LineServer | null | undefined = socket

@@ -1,0 +1,14 @@
+/* X-DE's Settings app: X-App's SettingsPage fills the window, which scrolls, unlike the shell's fixed parts. */
+html:has(.x_de_settings), html:has(.x_de_settings) body, html:has(.x_de_settings) #app { overflow: auto; background: var(--surface-root); }
+.x_de_settings { padding: var(--space-6, 24px); max-width: 1080px; margin: 0 auto; box-sizing: border-box; }
+.x_de_settings h1 { margin-top: 0; }
+.x_de_settings_list { list-style: none; margin: 0 0 var(--space-3, 12px); padding: 0; }
+.x_de_settings_list li { display: flex; align-items: center; gap: var(--space-3, 12px); padding: var(--space-2, 8px) 0; border-bottom: 1px solid var(--border-default); }
+.x_de_settings_list li > span:first-child { flex: 1; }
+.x_de_settings_app { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.x_de_settings_subheading { margin: var(--space-4, 16px) 0 var(--space-2, 8px); }
+.x_de_settings_tab { border: 1px solid var(--border-default); border-radius: var(--radius-default); padding: var(--space-3, 12px); margin-bottom: var(--space-3, 12px); }
+.x_de_settings_tab_head { display: flex; align-items: center; gap: var(--space-3, 12px); margin-bottom: var(--space-2, 8px); }
+.x_de_settings_tab_head input { flex: 1; }
+.x_de_settings_add { display: flex; gap: var(--space-2, 8px); }
+.x_de_settings_add input { flex: 1; }

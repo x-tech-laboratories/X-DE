@@ -9,8 +9,9 @@ import { app, BrowserWindow, ipcMain, screen, wpeNode } from "wpe-node/electron"
 
 import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
-import type { AppInfo } from "../shell/bridge.ts";
+import type { AppInfo, TrustedAppInfo } from "../shell/bridge.ts";
 import { check_password } from "./password.ts";
+import { SettingsFile, settings_path } from "./settings_file.ts";
 import { SessionState } from "./state.ts";
 import { desktop_surfaces, tray_menu_rows, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
 import { link_window_manager } from "./wm_link.ts";
@@ -23,15 +24,17 @@ export interface ShellOptions {
   wm_socket?: string;
   /** Checks the user's password for the lock screen; by default against the account's, through PAM's helper. */
   check_password?: (password: string) => Promise<boolean>;
+  /** Where the shell's settings are kept; by default $XDG_CONFIG_HOME/x-de/shell.json. */
+  settings_file?: string;
 }
 
 /** What the shell asks of the system process, over the worker's port to it: an app to start, or an event for an app's
  *  platform driver, such as a click on its notification. */
-export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } };
+export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } } | { untrust: string };
 
 /** What the system process tells the shell: a request from an app's platform driver, an app that ended, or the apps
  *  it offers now, after the user trusted one. */
-export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] };
+export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] };
 
 const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
 const shown_key = (surface: Surface) => JSON.stringify([surface.width, surface.height, surface.layer]);
@@ -53,11 +56,17 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     error: (message) => console.error(`[x-de shell] window manager: ${message}`),
   });
   const lock_screens = new Map<number, BrowserWindow>();
+  let settings_window: BrowserWindow | null = null;
+  const settings_file = new SettingsFile(options.settings_file ?? settings_path(process.env));
   const state = new SessionState({
     device,
     apps: options.apps,
+    settings: settings_file.read(),
+    save: (settings) => settings_file.write(settings),
+    untrust: (app_id) => ask({ untrust: app_id }),
     send: (command) => wm.send(command),
-    launch: (app_id) => ask({ launch: app_id }),
+    // Settings is the shell's own page, in an ordinary window; every other app is the system process's to run.
+    launch: (app_id) => (app_id === "settings" ? open_settings() : ask({ launch: app_id })),
     lock: () => void lock(),
     unlock: (password) => unlock(password),
   });
@@ -66,6 +75,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   parentPort?.on("message", (news: ShellNews) => {
     if ("app_ended" in news) return state.app_ended(news.app_ended);
     if ("apps" in news) return state.set_apps(news.apps);
+    if ("trusted" in news) return state.set_trusted(news.trusted);
     const { app_id, request, client = app_id } = news.app_request;
     state.app_request(app_id, request, (event) => ask({ app_event: { app_id: client, event } }), client);
   });
@@ -121,6 +131,17 @@ export async function run_shell(options: ShellOptions): Promise<void> {
         shown.key = shown_key(surface);
       } else show(surface);
     }
+  };
+
+  // Settings is an ordinary window the window manager places like an app's, drawing the same state as the parts.
+  const open_settings = () => {
+    if (settings_window && !settings_window.isDestroyed()) return settings_window.focus();
+    const window = new BrowserWindow({ title: "Settings", width: 960, height: 680, webPreferences: { preload: options.preload } });
+    settings_window = window;
+    window.on("closed", () => {
+      if (settings_window === window) settings_window = null;
+    });
+    void window.loadFile(page, { query: { surface: "settings" } });
   };
 
   // The session lock, through X-DE's shell module: the compositor hides everything but a lock screen on each screen
@@ -183,7 +204,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   state.subscribe(() => {
     arrange();
     const current = state.state();
-    for (const window of [...[...open.values()].map((shown) => shown.window), ...lock_screens.values()]) if (!window.isDestroyed()) window.webContents.send("x-de:state", current);
+    for (const window of [...[...open.values()].map((shown) => shown.window), ...lock_screens.values(), ...(settings_window ? [settings_window] : [])]) if (!window.isDestroyed()) window.webContents.send("x-de:state", current);
   });
   arrange();
 }
