@@ -17,6 +17,7 @@ widgets and Halon's styles, and anyone who can build a web page can change it.
 | Window switcher | Every open window, native ones included, from the foreign-toplevel protocol   |
 | Overview        | On a desktop, every open window at once, scaled to fit, with search and workspaces |
 | Hot corners     | On a desktop, actions started by pushing the pointer into a corner of the screen |
+| Widget sidebar  | On a desktop, a strip on a screen edge of tabs of apps' widgets, as Linux Sidebar has |
 | Lock screen     | Locks the session and shows what the user allows while locked                |
 | OSD             | The brief level shown when volume or brightness changes                      |
 | Dialogs         | Open, save and message boxes that apps ask for through the platform driver    |
@@ -36,6 +37,7 @@ a surface, not starting a page.
 | Background         | background                | all edges                     | no                       | none        |
 | Bar                | top                       | top edge, full width          | yes                      | on demand   |
 | Dock or sidebar    | top                       | bottom or side edge (desktop) | yes, unless hidden       | none        |
+| Widget sidebar     | bottom                    | a side edge, full height (desktop) | yes, unless hidden  | on demand   |
 | Navigation         | top                       | bottom edge, full width (phone) | yes                    | none        |
 | Launcher           | overlay                   | depends on the layout         | no                       | exclusive   |
 | Sheet              | overlay                   | depends on the layout         | no                       | on demand   |
@@ -196,7 +198,8 @@ it as a grid of icons.
 - Settings: the sidebar's edge (left or right), grouping, and collapsed or not at start.
 
 Both layouts are the same parts in different places, so a mod that adds to the top bar's slots works in either, and
-a mod can add a third layout as a provider.
+a mod can add a third layout as a provider. Either layout can also show the [widget sidebar](#widgets) on the other
+edge.
 
 ### Phone
 
@@ -232,7 +235,8 @@ For river on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, 
 - **Window switcher** shows the open apps as cards, side by side, to swipe through; a swipe up on a card closes it.
 - **Notification popups** drop as a banner under the status bar, and a swipe up puts one away.
 - **Keyboard**: the on-screen keyboard rises from the bottom when a text field is focused, over the navigation.
-- **Lock screen**: the clock large, the notifications the user allows while locked, and a PIN pad on a swipe up.
+- **Lock screen**: the clock large, the [widgets](#widgets) the user put there, the notifications the user allows
+  while locked, and a PIN pad on a swipe up.
 
 ### Glass
 
@@ -265,6 +269,7 @@ those home screens.
 ```
 
 - **The slideshow.** The home screens of the shown apps, in the user's order, one at a time, with Other apps last.
+  [Widgets](#widgets) the user placed on Glass are cards among them.
   Each app has one of three places, set in Settings:
   - **In the slideshow**: its slide comes up by itself, staying for the slide duration before the next slides in;
   - **Swipe only**: its slide keeps its place in the order, but the slideshow passes over it, so it shows only when
@@ -322,6 +327,51 @@ How it is built:
 Voice is not part of the first Glass layout: Linux has no hotword engine on Glass. When it comes, the set of commands
 stays fixed while an app is pinned, and commands that do not apply are refused rather than the set rebuilt, since
 rebuilding it made Glass listen without the wake phrase.
+
+## Widgets
+
+A widget is a small, live view an app offers of its own things: X-Tasks' tasks due today, X-Fitness' day so far, a
+note, a timer, a command's output. The app defines it once; the shell places it wherever the user puts it.
+
+### What an app declares
+
+Each widget is a page of the app, named in its definition beside its home screen, with what the shell needs to place
+it:
+
+| Field       | Meaning                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| `id`, `name` | The widget's id within the app, and the name the user picks it by                          |
+| `route`     | The app's page that draws it, which takes the place and size from its query                 |
+| `sizes`     | The heights it can be drawn at: `small` (a line or two), `medium`, `tall`, and `fill`, which takes what the widgets around it leave |
+| `places`    | Where it makes sense: `sidebar`, `lock_screen`, `glass`                                     |
+| `lock_screen` | `safe` when it shows nothing private, so it may appear before unlocking; otherwise it is left off the lock screen |
+| `settings`  | Its own settings, drawn by the shell from X-App's settings shapes, such as the list a task widget shows |
+
+The widget runs in its app's own session, so it reads its data through the app's usual calls, follows the app's change
+events, and opens the app on the right page when clicked, through the app's item links. An app that is not running has
+its widgets started with it in the background, as its daemon is.
+
+### Where the shell places them
+
+- **Widget sidebar (desktop).** A full-height strip on a side edge, on the bottom layer so the top bar draws over it,
+  keeping its width clear of windows, in both desktop layouts. It holds tabs; each tab is a stack of widgets, each under
+  a header that folds it away. A `fill` widget takes the height the others leave. Ctrl+Tab moves between tabs while it
+  has the keyboard. Shown or hidden from the top bar and with Super+S; its edge (the right by default, so it faces the
+  dock or vertical-tabs sidebar), width and tabs are set in Settings, where widgets are added, reordered and set up.
+- **Lock screen (phone).** Under the large clock, the widgets the user chose that their apps mark safe, in a column the
+  user scrolls; a tap asks to unlock, then opens the app there.
+- **Glass.** A widget placed on Glass is a card in the slideshow, between the apps' home screens, drawn at Glass's size
+  for the touchpad's tap and swipes; a tap opens its app pinned on its home screen.
+
+The shell's own widgets, such as the clock, a calendar, a timer, a note and a command's output, are widgets of its
+system apps, made the same way, so they carry Linux Sidebar's plugins over.
+
+### Open
+
+- How a widget draws inside a shell surface: as its app's own view placed in the sidebar's surface, which WPE-Node's
+  driver would offer, or as the shell embedding the app's page. The first keeps each app in its own session.
+- Widgets for native apps and PWAs, which have no X-App definition: a web page widget, as Linux Sidebar's web plugin is,
+  covers them first.
 
 ## The code
 

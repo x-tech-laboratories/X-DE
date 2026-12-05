@@ -245,6 +245,25 @@ pointer at a corner, are part of how the desktop is used, not an extra a mod add
 **Costs accepted.** Live thumbnails of every window need the compositor's window capture, which river offers and is
 checked first; without it, native windows show their icon and title in the overview.
 
+## Apps offer widgets, which the shell places on every device
+
+Any app can offer widgets: small, live views of its own things, such as X-Tasks' tasks due today, X-Fitness' day so
+far or a note. The shell places the same widget wherever the user puts it: in the **widget sidebar** on a desktop, on
+the **phone's lock screen**, or as a **card on Glass**. The widget sidebar is a native part of the desktop shell, in
+both desktop layouts: a full-height strip on a screen edge that keeps its space clear of windows, holding tabs, each a
+stack of widgets that fold away by their headers, as [Linux Sidebar](https://github.com/BeatLink/linux-sidebar) does
+today. The shell's own widgets, such as the clock, a timer and a note, are widgets of its system apps, made the same
+way. See [Widgets](shell.md#widgets).
+
+**Why.** The user's design. An app's most useful glance belongs wherever the user looks: next to their windows on a
+desktop, before unlocking a phone, or in the slideshow on Glass. Defining it once in the app, and placing it in the
+shell, means no app writes a sidebar plugin, a lock screen view and a Glass card separately, and Linux Sidebar's plugins
+become widgets any X-DE device can show.
+
+**Costs accepted.** Widgets need a part of X-App that does not exist yet, `define_app({ widgets })`, listed in X-App's
+TODO; until it does, only the shell's own widgets exist. A widget on the lock screen is seen by anyone holding the
+phone, so it shows there only when its app marks it safe to and the user puts it there.
+
 ## The shell reaches the system through one bridge
 
 The shell's pages see the system only through `ShellBridge` (`shell/bridge.ts`): the apps, windows, workspaces,
