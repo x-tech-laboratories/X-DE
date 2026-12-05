@@ -43,6 +43,8 @@ export interface WmState {
   /** The whole output, for fullscreen windows. */
   output: Rect;
   gap: number;
+  /** The master window's part of the width on a tiling workspace. */
+  master_share: number;
 }
 
 export interface Placement {
@@ -62,7 +64,7 @@ export interface Plan {
 }
 
 export function initial_state(device: DeviceClass, output: Rect): WmState {
-  return { device, windows: [], stack: [], workspace: 1, tiling: [], focused: null, area: output, output, gap: device === "desktop" ? 6 : 0 };
+  return { device, windows: [], stack: [], workspace: 1, tiling: [], focused: null, area: output, output, gap: device === "desktop" ? 6 : 0, master_share: 0.55 };
 }
 
 export const mode_of = (state: WmState, workspace: number): WorkspaceMode => (state.tiling.includes(workspace) ? "tiling" : "floating");
@@ -133,7 +135,7 @@ export function place(state: WmState): Plan {
 
   if (state.device === "desktop") {
     const tiled = visible.filter((window) => !floats(state, window) && !window.fullscreen);
-    master_stack(tiled.length, state.area, state.gap).forEach((rect, index) => {
+    master_stack(tiled.length, state.area, state.gap, state.master_share).forEach((rect, index) => {
       const window = tiled[index];
       if (window) placements.set(window.id, { id: window.id, shown: true, rect, tiled: true, fullscreen: false });
     });

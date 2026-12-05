@@ -235,3 +235,71 @@ describe("WindowManager", () => {
     expect(manager.snapshot.workspace).toBe(5);
   });
 });
+
+describe("more of the window manager", () => {
+  it("resizes from each edge, never below its smallest size", async () => {
+    const { resized } = await import("../../src/wm/manager.ts");
+    const start = { x: 100, y: 100, width: 400, height: 300 };
+    expect(resized(start, 2 | 8, 50, 20)).toEqual({ x: 100, y: 100, width: 450, height: 320 });
+    expect(resized(start, 1 | 4, 50, 20)).toEqual({ x: 150, y: 120, width: 350, height: 280 });
+    expect(resized(start, 4, 1000, 0)).toEqual({ x: 380, y: 100, width: 120, height: 300 });
+    expect(resized(start, 1, 0, 1000).height).toBe(80);
+  });
+
+  it("resizes a window with the pointer", () => {
+    const { backend, manager, events } = setup();
+    events.opened(1);
+    const before = place(manager.snapshot).windows[0]!.rect;
+    events.resize_requested(1, 2 | 8);
+    expect(backend.moves).toEqual([1]);
+    events.move_delta(30, 40);
+    expect(manager.snapshot.windows[0]?.float_rect).toEqual({ ...before, width: before.width + 30, height: before.height + 40 });
+  });
+
+  it("grows and shrinks the master area within bounds", () => {
+    const { manager } = setup();
+    manager.run("master grow");
+    expect(manager.snapshot.master_share).toBeCloseTo(0.6);
+    for (let i = 0; i < 20; i++) manager.run("master shrink");
+    expect(manager.snapshot.master_share).toBe(0.2);
+    for (let i = 0; i < 20; i++) manager.run("master grow");
+    expect(manager.snapshot.master_share).toBe(0.8);
+  });
+
+  it("acts on windows by id, as the shell does", () => {
+    const { backend, manager, events } = setup();
+    events.opened(1);
+    events.opened(2);
+    manager.run("focus 1");
+    expect(manager.snapshot.focused).toBe(1);
+    manager.run("send 2 3");
+    expect(manager.snapshot.windows.find((w) => w.id === 2)?.workspace).toBe(3);
+    manager.run("minimize 1");
+    expect(manager.snapshot.windows[0]?.minimized).toBe(true);
+    manager.run("minimize 99");
+    manager.run("close 2");
+    manager.run("close 99");
+    expect(backend.closed).toEqual([2]);
+  });
+
+  it("shows an app's window, or asks the shell to start it", () => {
+    const { manager, events } = setup();
+    const shell = vi.fn();
+    manager.on_shell_command(shell);
+    events.opened(1);
+    events.app_id(1, "x-tasks");
+    events.opened(2);
+    manager.run("show x-tasks");
+    expect(manager.snapshot.focused).toBe(1);
+    manager.run("show x-fitness");
+    expect(shell).toHaveBeenCalledWith("launch x-fitness");
+  });
+
+  it("logs each command with the workspace it ran on", () => {
+    const backend = new FakeBackend();
+    const log = vi.fn();
+    const manager = new WindowManager(backend, "desktop", { log });
+    manager.run("workspace 2");
+    expect(log).toHaveBeenCalledWith("command", { command: "workspace 2", workspace: 1 });
+  });
+});

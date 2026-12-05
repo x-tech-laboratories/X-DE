@@ -22,9 +22,11 @@ export interface BackendEvents {
   minimize(id: number): void;
   /** The window asked to be moved by the pointer, from its own title bar. */
   move_requested(id: number): void;
+  /** The window asked to be resized from the given edges (river's edge bits), from its own border. */
+  resize_requested(id: number, edges: number): void;
   /** A key binding the window manager asked for was pressed. */
   shortcut(name: string): void;
-  /** The pointer moved during a move started by the window manager, in total since it began. */
+  /** The pointer moved during a move or resize started by the window manager, in total since it began. */
   move_delta(dx: number, dy: number): void;
   move_end(): void;
 }
@@ -65,10 +67,31 @@ export function default_bindings(modifier: number = modifiers.super): Binding[] 
     { keysym: 0x6b, modifiers: modifier, command: "focus previous" }, // k
     { keysym: 0x71, modifiers: modifier, command: "close" }, // q
     { keysym: 0x6d, modifiers: modifier, command: "maximize" }, // m
+    { keysym: 0x68, modifiers: modifier, command: "master shrink" }, // h
+    { keysym: 0x6c, modifiers: modifier, command: "master grow" }, // l
     { keysym: 0x61, modifiers: modifier, command: "shell launcher" }, // a
     { keysym: 0xff09, modifiers: modifiers.alt, command: "shell switcher" }, // Alt+Tab
     { keysym: 0x45, modifiers: modifier | modifiers.shift, command: "exit" }, // Shift+e gives E
   ];
+}
+
+/** A window's rectangle after dragging the given edges (top 1, bottom 2, left 4, right 8) by dx and dy, no smaller
+ *  than 120 by 80. */
+export function resized(start: Rect, edges: number, dx: number, dy: number): Rect {
+  const min_width = 120;
+  const min_height = 80;
+  let { x, y, width, height } = start;
+  if (edges & 8) width = Math.max(min_width, start.width + dx);
+  if (edges & 2) height = Math.max(min_height, start.height + dy);
+  if (edges & 4) {
+    width = Math.max(min_width, start.width - dx);
+    x = start.x + start.width - width;
+  }
+  if (edges & 1) {
+    height = Math.max(min_height, start.height - dy);
+    y = start.y + start.height - height;
+  }
+  return { x, y, width, height };
 }
 
 export type ManagerListener = (state: WmState) => void;
@@ -78,10 +101,12 @@ export class WindowManager {
   private readonly backend: WindowBackend;
   private readonly listeners = new Set<ManagerListener>();
   private readonly shell_commands = new Set<(command: string) => void>();
-  private moving: { id: number; start: Rect } | null = null;
+  private moving: { id: number; start: Rect; edges: number } | null = null;
+  private readonly log: (event: string, data?: object) => void;
 
-  constructor(backend: WindowBackend, device: DeviceClass, options: { tiling?: number[]; bindings?: Binding[] } = {}) {
+  constructor(backend: WindowBackend, device: DeviceClass, options: { tiling?: number[]; bindings?: Binding[]; log?: (event: string, data?: object) => void } = {}) {
     this.backend = backend;
+    this.log = options.log ?? (() => {});
     this.state = { ...initial_state(device, { x: 0, y: 0, width: 1280, height: 720 }), tiling: options.tiling ?? [] };
     backend.start(this.events(), () => place(this.state), options.bindings ?? (device === "desktop" ? default_bindings() : []));
   }
@@ -105,9 +130,12 @@ export class WindowManager {
   // -------------------------------------------------------------------------------------------------------------------
   // Commands, from key bindings, the shell or a test
 
+  /** Runs a command. Without an id the focused window is meant; `focus 3`, `close 3`, `minimize 3` and `send 3 2`
+   *  name a window, as the shell does. */
   run(command: string): void {
-    const [verb, argument] = command.trim().split(/\s+/);
+    const [verb, argument, third] = command.trim().split(/\s+/);
     const number = Number(argument);
+    this.log("command", { command, workspace: this.state.workspace });
     switch (verb) {
       case "workspace":
         return this.switch_workspace(number);
@@ -120,10 +148,21 @@ export class WindowManager {
       case "tiling":
         return this.toggle_tiling(this.state.workspace);
       case "focus":
-        return this.focus_step(argument === "previous" ? -1 : 1);
-      case "close":
-        if (this.state.focused !== null) this.backend.close(this.state.focused);
+        if (argument === "next" || argument === "previous") return this.focus_step(argument === "previous" ? -1 : 1);
+        return this.focus(number);
+      case "close": {
+        const id = argument ? number : this.state.focused;
+        if (id !== null && this.window(id)) this.backend.close(id);
         return;
+      }
+      case "minimize":
+        return this.minimize(argument ? number : (this.state.focused ?? -1));
+      case "send":
+        return this.move_to_workspace(number, Number(third));
+      case "show":
+        return this.show_app(argument ?? "");
+      case "master":
+        return this.change({ master_share: Math.min(0.8, Math.max(0.2, this.state.master_share + (argument === "grow" ? 0.05 : -0.05))) });
       case "maximize":
         if (this.state.focused !== null) this.set_maximized(this.state.focused, !this.window(this.state.focused)?.maximized);
         return;
@@ -156,6 +195,13 @@ export class WindowManager {
     this.change({ focused: id, workspace: window.workspace, stack: [...this.state.stack.filter((other) => other !== id), id] });
   }
 
+  /** Brings an app's window raised last to the front; with none, asks the shell to start the app. */
+  show_app(app_id: string): void {
+    const id = [...this.state.stack].reverse().find((candidate) => this.window(candidate)?.app_id === app_id);
+    if (id !== undefined) return this.focus(id);
+    for (const listener of this.shell_commands) listener(`launch ${app_id}`);
+  }
+
   focus_step(step: number): void {
     const shown = on_workspace(this.state);
     if (shown.length === 0) return;
@@ -186,6 +232,7 @@ export class WindowManager {
   }
 
   minimize(id: number): void {
+    if (!this.window(id)) return;
     this.edit(id, { minimized: true });
     if (this.state.focused === id) this.change({ focused: this.top_of(this.state.workspace) });
   }
@@ -229,11 +276,12 @@ export class WindowManager {
       maximize: (id, on) => this.set_maximized(id, on),
       minimize: (id) => this.minimize(id),
       move_requested: (id) => this.start_move(id),
+      resize_requested: (id, edges) => this.start_move(id, edges),
       shortcut: (name) => this.run(name),
       move_delta: (dx, dy) => {
         if (!this.moving) return;
-        const { id, start } = this.moving;
-        this.edit(id, { float_rect: { ...start, x: start.x + dx, y: start.y + dy } });
+        const { id, start, edges } = this.moving;
+        this.edit(id, { float_rect: edges === 0 ? { ...start, x: start.x + dx, y: start.y + dy } : resized(start, edges, dx, dy) });
       },
       move_end: () => {
         this.moving = null;
@@ -241,13 +289,13 @@ export class WindowManager {
     };
   }
 
-  /** Moves a floating window with the pointer; a tiled window on a tiling workspace starts floating where it was. */
-  start_move(id: number): void {
+  /** Moves a window with the pointer, or resizes it from `edges`; a tiled window starts floating where it was. */
+  start_move(id: number, edges = 0): void {
     const window = this.window(id);
     if (!window || this.state.device !== "desktop") return;
     const current = place(this.state).windows.find((placement) => placement.id === id)?.rect ?? first_float_rect(this.state.area, id);
     if (!window.float_rect || !window.floating) this.edit(id, { floating: true, float_rect: window.float_rect ?? current, maximized: false });
-    this.moving = { id, start: this.window(id)?.float_rect ?? current };
+    this.moving = { id, start: this.window(id)?.float_rect ?? current, edges };
     this.backend.start_move(id);
   }
 

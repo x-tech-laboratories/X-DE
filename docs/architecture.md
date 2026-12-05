@@ -203,13 +203,20 @@ The window manager is in `src/wm/`:
 | `policy.ts`   | Where windows go, as plain functions: tiling, floating, dialogs, fullscreen, each device    |
 | `manager.ts`  | `WindowManager`: every window's state and the commands that change it, and the key bindings |
 | `river.ts`    | `RiverBackend`: the manager on river, through river's manage and render sequences            |
+| `control.ts`  | The socket the shell reaches it through: its windows and workspaces out, commands in        |
 | `command.ts`  | `x-de wm`, which river starts; later the system process runs the manager itself              |
+
+The shell reaches the window manager through `$XDG_RUNTIME_DIR/x-de/wm.sock`: each client gets the windows and
+workspaces as a JSON line at once and after every change, and sends commands one per line: `focus 3`, `close 3`,
+`minimize 3`, `send 3 2` (window 3 to workspace 2), `workspace 2`, `show x-tasks` (an app's window to the front, or
+`launch x-tasks` passed to the shell when it has none). The dock, sidebar, overview and Glass's slideshow use these.
 
 The manager reaches the compositor only through a `WindowBackend`, so river is one back end and another can follow,
 such as one that drives labwc or Mango through standard protocols if river ever had to be left.
 
-On the desktop each workspace either tiles (master and stack) or floats, switched with Super+T; any window can float
-on a tiling workspace (Super+F) and be moved with Super held. Dialogs float over their parents and take the focus. On
+On the desktop each workspace either tiles (master and stack) or floats, switched with Super+T; Super+H and Super+L
+narrow and widen the master. Any window can float on a tiling workspace (Super+F), be moved with Super and the left
+button and resized with Super and the right button or from its own border. Dialogs float over their parents and take the focus. On
 a phone and Glass the manager shows one app at a time, filling the area, with its dialogs over it.
 
 The shell's own parts are still WebKit pages drawn by WPE-Node's host daemon, in layer-shell surfaces: the shell asks

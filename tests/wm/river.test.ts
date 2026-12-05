@@ -140,11 +140,15 @@ describe("RiverBackend", () => {
     river.event(seat, "op_release");
     await river.until((r) => r.name === "op_end");
     expect(manager.snapshot.windows.find((w) => w.id === 2)?.floating).toBe(true);
+    river.event(river.id_of("river_pointer_binding_v1", 1), "pressed");
+    await river.until(() => river.named("op_start_pointer").length === 2);
+    river.event(second, "pointer_resize_requested", seat, 2 | 8);
+    await river.until(() => river.named("op_start_pointer").length === 3);
     river.event(seat, "pointer_leave");
     river.event(seat, "pointer_enter", 0);
     river.event(second, "pointer_move_requested", seat);
     await settle();
-    expect(river.named("op_start_pointer")).toHaveLength(2);
+    expect(river.named("op_start_pointer")).toHaveLength(4);
   });
 
   it("runs key bindings, closes windows and leaves the session", async () => {
@@ -228,6 +232,11 @@ describe("x-de wm", () => {
     await river.listen();
     const manager = start_window_manager({ device: "desktop", modifier: modifiers.alt, tiling: true, log: true }, new RiverBackend({ connect: () => river.connect(), on_failure: () => {} }));
     expect(manager.snapshot.tiling).toContain(9);
+    const { vi } = await import("vitest");
+    const logged = vi.spyOn(console, "log").mockImplementation(() => {});
+    manager.run("workspace 2");
+    expect(JSON.parse(logged.mock.calls[0]?.[0] as string)).toEqual({ event: "command", command: "workspace 2", workspace: 1 });
+    logged.mockRestore();
     await river.until((r) => r.name === "get_registry");
     const phone = start_window_manager({ device: "phone", modifier: modifiers.super, tiling: false, log: false }, new RiverBackend({ connect: () => river.connect(), on_failure: () => {} }));
     expect(phone.snapshot.device).toBe("phone");

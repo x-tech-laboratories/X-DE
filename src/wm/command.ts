@@ -1,6 +1,7 @@
 // `x-de wm`: X-DE's window manager on its own, as river's init command (`river -c "x-de wm"`). Later X-DE's system
 // process runs it beside the apps; on its own it lets the window manager be tried and checked first.
 
+import { serve_control } from "./control.ts";
 import { modifiers, WindowManager, default_bindings } from "./manager.ts";
 import type { DeviceClass } from "./policy.ts";
 import { RiverBackend } from "./river.ts";
@@ -42,5 +43,7 @@ export function start_window_manager(options: WmOptions, backend?: RiverBackend)
   };
   const river = backend ?? new RiverBackend({ drag_modifier: options.modifier, borders: options.device === "desktop", on_failure, ...(log ? { log } : {}) });
   const bindings = options.device === "desktop" ? default_bindings(options.modifier) : [];
-  return new WindowManager(river, options.device, { tiling: options.tiling ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [], bindings });
+  const manager = new WindowManager(river, options.device, { tiling: options.tiling ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [], bindings, ...(log ? { log } : {}) });
+  if (!backend) serve_control(manager);
+  return manager;
 }

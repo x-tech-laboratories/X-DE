@@ -11,6 +11,7 @@ const all_edges = 1 | 2 | 4 | 8;
 /** river's window capabilities: maximise and fullscreen are handled; minimise hides the window. */
 const capabilities = 2 | 4 | 8;
 const left_button = 0x110;
+const right_button = 0x111;
 
 /** The focused window's border in Halon's accent, the rest in its slate; RGBA as 32-bit channels. */
 const channel = (value: number) => Math.round((value / 255) * 0xffffffff);
@@ -136,6 +137,7 @@ export class RiverBackend implements WindowBackend {
     object.on("unmaximize_requested", (() => events.maximize(id, false)) as never);
     object.on("minimize_requested", (() => events.minimize(id)) as never);
     object.on("pointer_move_requested", (() => events.move_requested(id)) as never);
+    object.on("pointer_resize_requested", ((_seat: WlObject, edges: number) => events.resize_requested(id, edges)) as never);
     object.on("closed", (() => {
       this.windows.delete(id);
       this.ids.delete(object);
@@ -180,6 +182,13 @@ export class RiverBackend implements WindowBackend {
       if (target !== null) events?.move_requested(target);
     }) as never);
     drag?.send("enable");
+    // mod + right button resizes from the bottom-right corner.
+    const resize = object.send("get_pointer_binding", right_button, this.options.drag_modifier ?? 64);
+    resize?.on("pressed", (() => {
+      const target = this.hovered ?? this.plan.focus;
+      if (target !== null) events?.resize_requested(target, 2 | 8);
+    }) as never);
+    resize?.send("enable");
     for (const binding of this.bindings) {
       const key = this.xkb?.send("get_xkb_binding", object, binding.keysym, binding.modifiers);
       key?.on("pressed", (() => events?.shortcut(binding.command)) as never);
