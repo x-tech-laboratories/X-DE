@@ -8,6 +8,8 @@ import { describe, expect, it, vi } from "vitest";
 const fake = vi.hoisted(() => {
   class FakeWindow {
     static all: FakeWindow[] = [];
+    /** While set, pages do not finish loading. */
+    static hold = false;
     options: Record<string, unknown>;
     listeners = new Map<string, (() => void)[]>();
     destroyed = false;
@@ -41,6 +43,7 @@ const fake = vi.hoisted(() => {
     }
     loadFile(path: string, options: unknown) {
       this.loaded = [path, options];
+      if (!FakeWindow.hold) setTimeout(() => this.emit("ready-to-show"), 1);
       return Promise.resolve();
     }
   }
@@ -74,7 +77,16 @@ describe("run_shell", () => {
     });
     server.listen(path);
 
+    fake.FakeWindow.hold = true;
     await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path });
+    // The parts open one after another, each once the one before has loaded, so the top bar keeps its space first.
+    expect(open_names()).toEqual(["X-DE bar"]);
+    // A panel closed before its turn to open is not opened.
+    fake.handlers.get("x-de:call")?.({}, "open_panel", ["sheet"]);
+    fake.handlers.get("x-de:call")?.({}, "open_panel", ["none"]);
+    fake.FakeWindow.hold = false;
+    fake.FakeWindow.all[0]?.emit("ready-to-show");
+    await until(() => open_names().length === 4);
     expect(open_names()).toEqual(["X-DE bar", "X-DE dock", "X-DE widgets", "X-DE corner_top_left"]);
     const bar = fake.FakeWindow.all[0];
     expect(bar?.options).toMatchObject({ width: 1600, height: 32, transparent: true, wpeNode: { layer: { anchor: ["top", "left", "right"] } }, webPreferences: { preload: "/preload.js" } });
@@ -88,7 +100,7 @@ describe("run_shell", () => {
     // A page's call opens the launcher, which closes when it loses focus.
     const call = fake.handlers.get("x-de:call");
     call?.({}, "open_panel", ["launcher"]);
-    expect(open_names()).toContain("X-DE launcher");
+    await until(() => open_names().includes("X-DE launcher"));
     fake.FakeWindow.all.find((window) => window.options.title === "X-DE launcher" && !window.destroyed)?.emit("blur");
     expect(open_names()).not.toContain("X-DE launcher");
     call?.({}, "focus", "not a list");
@@ -110,17 +122,17 @@ describe("run_shell", () => {
     call?.({}, "peek_widgets", [true]);
     expect(widgets?.destroyed).toBe(false);
     expect(widgets?.sizes).toEqual([[48, 900], [280, 900]]);
-    expect(widgets?.layers.at(-1)).toMatchObject({ layer: "bottom", exclusive_zone: 48 });
+    expect(widgets?.layers.at(-1)).toMatchObject({ layer: "top", exclusive_zone: 48 });
     // A changed layout opens the sidebar in place of the dock; a closed surface opens again on the next change.
     const read_state = fake.handlers.get("x-de:state");
     if (!read_state) throw new Error("no state handler");
     const settings = (read_state() as { settings: { desktop: object } }).settings;
     call?.({}, "set_settings", [{ ...settings, desktop: { ...settings.desktop, layout: "sidebar" } }]);
-    expect(open_names()).toContain("X-DE sidebar");
+    await until(() => open_names().includes("X-DE sidebar"));
     expect(open_names()).not.toContain("X-DE dock");
     fake.FakeWindow.all.find((window) => window.options.title === "X-DE bar" && !window.destroyed)?.close();
     call?.({}, "open_panel", ["none"]);
-    expect(open_names()).toContain("X-DE bar");
+    await until(() => open_names().includes("X-DE bar"));
     server.close();
   });
 

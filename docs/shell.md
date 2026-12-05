@@ -37,7 +37,7 @@ a surface, not starting a page.
 | Background         | background                | all edges                     | no                       | none        |
 | Bar                | top                       | top edge, full width          | yes                      | on demand   |
 | Dock or sidebar    | top                       | bottom or side edge (desktop) | yes, unless hidden       | none        |
-| Widget sidebar     | bottom                    | a side edge, full height (desktop) | yes, unless hidden  | on demand   |
+| Widget sidebar     | top                       | a side edge, under the bar (desktop) | yes, unless hidden | on demand   |
 | Navigation         | top                       | bottom edge, full width (phone) | yes                    | none        |
 | Launcher           | overlay                   | depends on the layout         | no                       | exclusive   |
 | Sheet              | overlay                   | depends on the layout         | no                       | on demand   |
@@ -363,8 +363,8 @@ its widgets started with it in the background, as its daemon is.
 
 ### Where the shell places them
 
-- **Widget sidebar (desktop).** A full-height strip on a side edge, on the bottom layer so the top bar draws over it,
-  keeping its width clear of windows, in both desktop layouts. It holds tabs; each tab is a stack of widgets, each under
+- **Widget sidebar (desktop).** A strip on a side edge from the top bar down, on the top layer so it opens over the
+  windows when widened under the pointer, keeping its width clear of windows, in both desktop layouts. It holds tabs; each tab is a stack of widgets, each under
   a header that folds it away. A `fill` widget takes the height the others leave. Ctrl+Tab moves between tabs while it
   has the keyboard. It collapses, as the vertical-tabs sidebar does, to a 48 px strip of its tabs' icons, keeping
   only that width clear of windows; clicking a tab's icon opens the sidebar on that tab, and a setting widens the
@@ -427,12 +427,12 @@ code follows the window manager over its control socket and opens a WPE-Node win
 `wpeNode.layer` settings, so each part is a layer surface: the top bar and the dock or sidebar keep their space clear of
 windows, a hot corner is a 4-pixel surface over everything, and the open panel is a surface of its own that closes when
 it loses focus. The panel open is part of the system's state, since the top bar, a corner and a key binding all open
-one. A part that changes on its own layer, such as the dock moving to another edge or the widget sidebar collapsing,
-changes in place and keeps its page; one moving to another layer opens again, until WPE-Node changes the layer in
-place too. The windows are transparent, so the dock and the panels float with their rounded corners, and the
+one. A part keeps its layer, so a change to it, such as the dock moving to another edge or the widget sidebar
+collapsing, is made in place and keeps its page. The windows are transparent, so the dock and the panels float with their rounded corners, and the
 collapsed widget sidebar widens over the windows under the pointer, its surface growing while its zone stays the
-strip's. On river 0.5 the widget sidebar's zone is kept before the top bar's, so the bar ends where the sidebar
-starts rather than drawing over it. The notification popups, the phone's layout and Glass on X-DE are still to come.
+strip's. River keeps the bottom layer's space before the top layer's, and on one layer in the order the surfaces
+first drew, so the widget sidebar shares the top layer with the bar, and the parts open one after another, each once
+the one before it has loaded: the bar spans the screen, and the parts at the sides start under it. The notification popups, the phone's layout and Glass on X-DE are still to come.
 
 ## Mods
 

@@ -39,13 +39,13 @@ describe("desktop_surfaces", () => {
     expect(desktop_surfaces(default_settings(), "overview", screen).at(-1)).toMatchObject({ name: "overview", layer: { anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive" } });
   });
 
-  it("puts the widget sidebar on the bottom layer, keeping its width or its collapsed strip clear, and none when hidden", () => {
+  it("puts the widget sidebar on the top layer, keeping its width or its collapsed strip clear, and none when hidden", () => {
     const settings = default_settings();
     expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "widgets")).toEqual({
       name: "widgets",
       width: 280,
       height: 1080,
-      layer: { layer: "bottom", anchor: ["right", "top", "bottom"], exclusive_zone: 280, keyboard: "on_demand" },
+      layer: { layer: "top", anchor: ["right", "top", "bottom"], exclusive_zone: 280, keyboard: "on_demand" },
     });
     settings.desktop.widgets = { ...settings.desktop.widgets, collapsed: true, edge: "left" };
     expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "widgets")).toMatchObject({ width: 48, layer: { anchor: ["left", "top", "bottom"], exclusive_zone: 48 } });

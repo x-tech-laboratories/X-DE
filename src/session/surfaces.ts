@@ -62,14 +62,15 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
     surfaces.push({ name: "sidebar", width: side_width, height: device.height, layer: { layer: "top", anchor: [edge, "top", "bottom"], exclusive_zone: side_width, keyboard: "on_demand" } });
   }
 
-  // The widget sidebar sits on the bottom layer, as Linux Sidebar does, so the top bar draws over it and its zone still
-  // keeps windows out. Collapsed, it keeps only its strip of tab icons clear; under the pointer it widens over the
-  // windows, as a surface changed in place, while its zone stays the strip's.
+  // The widget sidebar sits on the top layer, opened after the bar: river keeps the space of the bottom layer before the
+  // top layer's, and on one layer in the order the surfaces opened, so this way the bar spans the screen and the sidebar
+  // starts under it. Collapsed, it keeps only its strip of tab icons clear; under the pointer it widens over the windows,
+  // as a surface changed in place, while its zone stays the strip's.
   const widgets = desktop.widgets;
   if (widgets.shown) {
     const zone = widgets.collapsed ? collapsed_width : widgets.width;
     const width = widgets.collapsed && !(peek && widgets.widen_on_hover) ? collapsed_width : widgets.width;
-    surfaces.push({ name: "widgets", width, height: device.height, layer: { layer: "bottom", anchor: [widgets.edge, "top", "bottom"], exclusive_zone: zone, keyboard: "on_demand" } });
+    surfaces.push({ name: "widgets", width, height: device.height, layer: { layer: "top", anchor: [widgets.edge, "top", "bottom"], exclusive_zone: zone, keyboard: "on_demand" } });
   }
 
   for (const corner of corners) {
