@@ -58,7 +58,7 @@ falls back. What X-DE answers each part with:
 
 | Driver part       | What it covers                                                   | X-DE answers it with                                     |
 | ----------------- | ---------------------------------------------------------------- | -------------------------------------------------------- |
-| Surfaces          | Each window's toplevel, title, size, state and focus, and a role hint (normal, panel, overlay) | App windows as toplevels; the shell's surfaces as layer-shell surfaces |
+| Surfaces          | Each window's toplevel, title, size, state and focus, and a role hint (normal, panel, overlay) | App windows as toplevels; the shell's surfaces as layer-shell and session-lock surfaces, through X-DE's shell module in the host daemon |
 | Dialogs           | Open, save, message box                                          | The shell's own dialog pages                             |
 | Shell             | Open a URL or path, show an item in its folder, trash            | Item links and the app that opens them                   |
 | Notifications     | An app's notices                                                 | The shell's notification centre, which also serves `org.freedesktop.Notifications` for daemons and other programs (built) |

@@ -8,8 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 const fake = vi.hoisted(() => {
   class FakeWindow {
     static all: FakeWindow[] = [];
-    /** While set, pages do not finish loading. */
-    static hold = false;
     options: Record<string, unknown>;
     listeners = new Map<string, (() => void)[]>();
     destroyed = false;
@@ -38,12 +36,11 @@ const fake = vi.hoisted(() => {
     setSize(width: number, height: number) {
       this.sizes.push([width, height]);
     }
-    setWpeNodeLayer(layer: unknown) {
+    setWpeNodeShell(layer: unknown) {
       this.layers.push(layer);
     }
     loadFile(path: string, options: unknown) {
       this.loaded = [path, options];
-      if (!FakeWindow.hold) setTimeout(() => this.emit("ready-to-show"), 1);
       return Promise.resolve();
     }
   }
@@ -83,19 +80,11 @@ describe("run_shell", () => {
     });
     server.listen(path);
 
-    fake.FakeWindow.hold = true;
     await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path });
-    // The parts open one after another, each once the one before has loaded, so the top bar keeps its space first.
-    expect(open_names()).toEqual(["X-DE bar"]);
-    // A panel closed before its turn to open is not opened.
-    fake.handlers.get("x-de:call")?.({}, "open_panel", ["sheet"]);
-    fake.handlers.get("x-de:call")?.({}, "open_panel", ["none"]);
-    fake.FakeWindow.hold = false;
-    fake.FakeWindow.all[0]?.emit("ready-to-show");
-    await until(() => open_names().length === 4);
+    // The parts open at once, the top bar first, so it keeps its space first.
     expect(open_names()).toEqual(["X-DE bar", "X-DE dock", "X-DE widgets", "X-DE corner_top_left"]);
     const bar = fake.FakeWindow.all[0];
-    expect(bar?.options).toMatchObject({ width: 1600, height: 32, transparent: true, wpeNode: { layer: { anchor: ["top", "left", "right"] } }, webPreferences: { preload: "/preload.js" } });
+    expect(bar?.options).toMatchObject({ width: 1600, height: 32, transparent: true, wpeNode: { shell: { role: "layer", namespace: "x-de-shell", anchor: ["top", "left", "right"] } }, webPreferences: { preload: "/preload.js" } });
     expect(bar?.loaded).toEqual(["/pages/surface.html", { query: { surface: "bar" } }]);
 
     // Every surface hears the window manager's view.
@@ -154,7 +143,13 @@ describe("run_shell", () => {
     expect(fake.posted).toContainEqual({ app_event: { app_id: "x-tasks", event: { notification: 3, event: "shown" } } });
     // The popup opens a surface of its own while it shows.
     await until(() => open_names().includes("X-DE popups"));
+    // A tray item's menu opens as a panel sized to its rows.
+    const menu = [{ id: 1, type: "normal", label: "Open", enabled: true, checked: false, submenu: [] }];
+    tell({ app_request: { app_id: "x-tasks", request: { tray: "create", spec: { id: 1, tooltip: "X-Tasks", title: "", menu } } } });
+    fake.handlers.get("x-de:call")?.({}, "open_tray", ["x-tasks/1"]);
+    await until(() => open_names().includes("X-DE tray"));
     tell({ app_ended: "x-tasks" });
+    await until(() => !open_names().includes("X-DE tray"));
     fake.handlers.get("x-de:call")?.({}, "activate_notice", ["x-tasks/3"]);
     expect(fake.posted).not.toContainEqual({ app_event: { app_id: "x-tasks", event: { notification: 3, event: "clicked" } } });
     server.close();

@@ -11,7 +11,7 @@ import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
 import type { AppInfo } from "../shell/bridge.ts";
 import { SessionState } from "./state.ts";
-import { desktop_surfaces, tray_menu_rows, type Surface, type SurfaceName } from "./surfaces.ts";
+import { desktop_surfaces, tray_menu_rows, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
 import { link_window_manager } from "./wm_link.ts";
 
 export interface ShellOptions {
@@ -31,8 +31,9 @@ export type ShellNews = { app_request: { app_id: string; request: DriverRequest;
 
 const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
 const shown_key = (surface: Surface) => JSON.stringify([surface.width, surface.height, surface.layer]);
-/** How long a part waits for the one opened before it to load. */
-const load_wait_ms = 3000;
+/** A part's settings for X-DE's shell module, which makes its window a layer surface: plain JSON, with no field unset. */
+export const layer_shell = (layer: LayerSettings) => JSON.parse(JSON.stringify({ role: "layer", namespace: "x-de-shell", ...layer })) as { [key: string]: string | number | string[] | number[] };
+
 
 export async function run_shell(options: ShellOptions): Promise<void> {
   // The shell's windows come and go with the layout and the panels; the shell itself stays.
@@ -67,43 +68,26 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     return desktop_surfaces(current.settings, current.panel, device, current.widgets_peek, { popups: current.popups.length, tray_rows: tray ? tray_menu_rows(tray.menu) : 0 });
   };
 
-  // River keeps the space of the parts on one layer in the order they first drew, so the parts open one after another,
-  // each once the one before it has loaded: the top bar first, spanning the screen, then the parts beside and under it.
-  const opening = new Set<SurfaceName>();
-  let queue = Promise.resolve();
-  const show = (name: SurfaceName) => {
-    opening.add(name);
-    queue = queue.then(() => new Promise<void>((done) => {
-      opening.delete(name);
-      // Opened as the state is now, which may have changed while it waited.
-      const surface = wanted_surfaces().find((wanted) => wanted.name === name);
-      if (!surface || open.has(name)) return done();
-      const window = new BrowserWindow({
-        title: `X-DE ${surface.name}`,
-        width: surface.width,
-        height: surface.height,
-        resizable: false,
-        // The parts draw their own backgrounds, so the dock and the panels float with their rounded corners and shadows.
-        transparent: true,
-        webPreferences: { preload: options.preload },
-        wpeNode: { layer: surface.layer },
-      });
-      open.set(surface.name, { window, key: shown_key(surface) });
-      // A page that never loads holds up the next part only for a while.
-      const timer = setTimeout(done, load_wait_ms);
-      const next = () => {
-        clearTimeout(timer);
-        done();
-      };
-      window.on("ready-to-show", next);
-      window.on("closed", () => {
-        next();
-        if (open.get(surface.name)?.window === window) open.delete(surface.name);
-      });
-      // A panel closes when the pointer or keyboard goes elsewhere, as a menu does.
-      if (panels.has(surface.name)) window.on("blur", () => state.call("open_panel", ["none"]));
-      void window.loadFile(page, { query: { surface: surface.name } });
-    }));
+  // X-DE's shell module gives each part its layer surface, with its whole state, as its window is made, so river keeps
+  // the parts' space in the order they open: the top bar first, spanning the screen, then the parts beside and under it.
+  const show = (surface: Surface) => {
+    const window = new BrowserWindow({
+      title: `X-DE ${surface.name}`,
+      width: surface.width,
+      height: surface.height,
+      resizable: false,
+      // The parts draw their own backgrounds, so the dock and the panels float with their rounded corners and shadows.
+      transparent: true,
+      webPreferences: { preload: options.preload },
+      wpeNode: { shell: layer_shell(surface.layer) },
+    });
+    open.set(surface.name, { window, key: shown_key(surface) });
+    window.on("closed", () => {
+      if (open.get(surface.name)?.window === window) open.delete(surface.name);
+    });
+    // A panel closes when the pointer or keyboard goes elsewhere, as a menu does.
+    if (panels.has(surface.name)) window.on("blur", () => state.call("open_panel", ["none"]));
+    void window.loadFile(page, { query: { surface: surface.name } });
   };
 
   const arrange = () => {
@@ -115,15 +99,14 @@ export async function run_shell(options: ShellOptions): Promise<void> {
       shown.window.close();
     }
     for (const surface of wanted) {
-      if (opening.has(surface.name)) continue;
       const shown = open.get(surface.name);
       if (shown && shown.key === shown_key(surface)) continue;
       // A part keeps its layer, so a change to it is made in place, keeping its page.
       if (shown) {
         shown.window.setSize(surface.width, surface.height);
-        shown.window.setWpeNodeLayer(surface.layer);
+        shown.window.setWpeNodeShell(layer_shell(surface.layer));
         shown.key = shown_key(surface);
-      } else show(surface.name);
+      } else show(surface);
     }
   };
 

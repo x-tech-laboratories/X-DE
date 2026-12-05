@@ -114,6 +114,31 @@ runner gives each app its own `node` process.
 - X-DE using WPE-Node's desktop integration module: portals and StatusNotifierItem are what other desktops offer; X-DE
   is the desktop, so it answers those calls itself.
 
+
+## X-DE ships a shell module for WPE-Node's host daemon
+
+The roles of the shell's own surfaces, layer-shell surfaces for the top bar, dock, sidebars and panels and
+session-lock surfaces for the lock screen, live in a host module that X-DE ships (`module/`), not in WPE-Node. The
+module is C, built against the host's module SDK (`wpe-node-host-module`, API version 1), and the daemon loads it with
+`--module`. A shell window asks for its role with `wpeNode.shell` settings, `{ role: "layer", ... }` or
+`{ role: "lock", screen }`, and changes them in place with `setWpeNodeShell`; locking goes through
+`wpeNode.shellRequest` and `shell-event`. The module talks `zwlr_layer_shell_v1` and `ext_session_lock_v1` straight
+to the compositor on WPE's own Wayland connection, gives a surface its whole state before its first frame, and never
+unlocks on its own, so a lock screen that dies leaves the session locked.
+
+**Why.** WPE-Node stays a general Electron replacement that knows nothing of any one desktop's shell; what a desktop
+shell needs of the compositor is the desktop's to say. X-DE needs no WPE build of its own: the module rides on the
+host's Wayland connection.
+
+**Costs accepted.**
+
+- Native code in X-DE, an exception to its rule that everything is web code. It is kept to the one module, which
+  only gives surfaces their roles; everything drawn in them is still a web page.
+- The module is built per architecture with Nix (`module/build.nix`, against the WPE-Node checkout beside X-DE), and
+  its SDK version has to match the host's. Glass's armv7 build is not set up yet.
+
+**Ruled out.** Keeping the roles in WPE-Node's core, which tied WPE-Node's releases to X-DE's shell, and patching
+them into WPE WebKit, which made every role change a WPE rebuild.
 ## X-DE apps are X-App apps
 
 An X-DE app is an app built on X-App to the Application Standard. Plain web apps, PWAs and existing Electron apps run

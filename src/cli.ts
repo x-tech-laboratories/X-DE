@@ -21,7 +21,13 @@ export const usage = [
 
 // The shared host's own options: X-DE's environment, set up for the rendering mode WPE_NODE_RENDERING asks for.
 export function host_options(environment: NodeJS.ProcessEnv): SpawnHostOptions {
-  return { host: environment.WPE_NODE_HOST ?? "wpe-node-host", environment: host_environment(environment, rendering_mode(environment.WPE_NODE_RENDERING), "x-de") };
+  const module = environment.X_DE_SHELL_MODULE;
+  return {
+    host: environment.WPE_NODE_HOST ?? "wpe-node-host",
+    environment: host_environment(environment, rendering_mode(environment.WPE_NODE_RENDERING), "x-de"),
+    // X-DE's shell module, which gives the shell's windows their layer-shell and session-lock roles.
+    ...(module ? { module } : {}),
+  };
 }
 
 // Runs the apps in one host and settles with the highest exit code among them once all have ended.

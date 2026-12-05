@@ -423,16 +423,18 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 
 The shell never reaches the system around the bridge. In the preview the stand-in answers it. On X-DE, `x-de session`
 runs the shell like an app, in a worker of the system process with its own session in the shared window host. Its main
-code follows the window manager over its control socket and opens a WPE-Node window for each part, with WPE-Node's
-`wpeNode.layer` settings, so each part is a layer surface: the top bar and the dock or sidebar keep their space clear of
+code follows the window manager over its control socket and opens a WPE-Node window for each part, with
+`wpeNode.shell` settings that X-DE's shell module (`module/`, loaded into WPE-Node's host daemon) turns into a layer
+surface: the top bar and the dock or sidebar keep their space clear of
 windows, a hot corner is a 4-pixel surface over everything, and the open panel is a surface of its own that closes when
 it loses focus. The panel open is part of the system's state, since the top bar, a corner and a key binding all open
 one. A part keeps its layer, so a change to it, such as the dock moving to another edge or the widget sidebar
 collapsing, is made in place and keeps its page. The windows are transparent, so the dock and the panels float with their rounded corners, and the
 collapsed widget sidebar widens over the windows under the pointer, its surface growing while its zone stays the
-strip's. River keeps the bottom layer's space before the top layer's, and on one layer in the order the surfaces
-first drew, so the widget sidebar shares the top layer with the bar, and the parts open one after another, each once
-the one before it has loaded: the bar spans the screen, and the parts at the sides start under it.
+strip's. River keeps the bottom layer's space before the top layer's, and on one layer in the order the surfaces were
+made, so the widget sidebar shares the top layer with the bar and opens after it: the bar spans the screen, and the
+parts at the sides start under it. The shell module makes each layer surface with its whole state before its first
+frame, so the order the windows open in is the order river keeps.
 
 Apps' notifications and tray items reach the shell through X-DE's platform driver. Each app's worker installs a driver
 whose notifications and tray parts post to the system process over a port of the app's own, and the system process

@@ -5,7 +5,7 @@
 import type { DeviceInfo, Panel, TrayMenuItem } from "../shell/bridge.ts";
 import { corners, type Corner, type ShellSettings } from "../shell/settings.ts";
 
-/** WPE-Node's layer settings for a shell window, as its BrowserWindow takes them under `wpeNode.layer`. */
+/** A shell window's layer settings, as X-DE's shell module takes them under `wpeNode.shell` with `role: "layer"`. */
 export interface LayerSettings {
   layer: "background" | "bottom" | "top" | "overlay";
   anchor?: ("top" | "bottom" | "left" | "right")[];

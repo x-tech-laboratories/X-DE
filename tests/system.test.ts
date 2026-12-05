@@ -113,6 +113,8 @@ describe("x-de run", () => {
     expect(options.host).toBe("/bin/wpe-node-host");
     expect(options.environment).toMatchObject({ WPE_NODE_RENDERING: "software", LIBGL_ALWAYS_SOFTWARE: "1", WPE_NODE_APP_ID: "x-de" });
     expect(host_options({}).host).toBe("wpe-node-host");
+    expect(host_options({}).module).toBeUndefined();
+    expect(host_options({ X_DE_SHELL_MODULE: "/lib/shell.so" }).module).toBe("/lib/shell.so");
   });
 });
 

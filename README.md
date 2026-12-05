@@ -77,7 +77,10 @@ scripts/river.sh nested --session
 ```
 
 runs river with X-DE's window manager and the shell, each part of it a WPE-Node window of its own fed by the window
-manager. `X_DE_APPS` names app folders or launchers for the shell to offer. See [Shell](docs/shell.md#the-code).
+manager. `X_DE_APPS` names app folders or launchers for the shell to offer. The script builds X-DE's shell module
+(`module/`, C, with Nix against the WPE-Node checkout beside X-DE), which gives the shell's windows their layer-shell
+and lock-screen roles in WPE-Node's host. See [Shell](docs/shell.md#the-code) and
+[the decision](docs/decisions.md#x-de-ships-a-shell-module-for-wpe-nodes-host-daemon).
 
 ## Layer map
 
