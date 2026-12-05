@@ -28,6 +28,11 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
   const tab = widgets.tabs.find((each) => each.id === widgets.active_tab) ?? widgets.tabs[0];
   const change = (part: Partial<typeof widgets>) => bridge.update_settings((settings) => with_widgets(settings, (was) => ({ ...was, ...part })));
   const open = !widgets.collapsed || (widgets.widen_on_hover && hovered);
+  // On X-DE the sidebar is a surface of its own, which the system widens while the pointer is over the strip.
+  const hover = (on: boolean) => {
+    set_hovered(on);
+    if (widgets.collapsed && widgets.widen_on_hover) bridge.peek_widgets(on);
+  };
   const right = widgets.edge === "right";
   const collapse_icon = right ? (widgets.collapsed ? PanelRightOpen : PanelRightClose) : widgets.collapsed ? PanelLeftOpen : PanelLeftClose;
 
@@ -53,8 +58,8 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
       className={classes}
       style={open ? { width: widgets.width } : undefined}
       aria-label="Widgets"
-      onPointerEnter={() => set_hovered(true)}
-      onPointerLeave={() => set_hovered(false)}
+      onPointerEnter={() => hover(true)}
+      onPointerLeave={() => hover(false)}
     >
       {open ? (
         <>

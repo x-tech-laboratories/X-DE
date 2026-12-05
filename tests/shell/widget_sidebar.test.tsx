@@ -99,7 +99,10 @@ describe("WidgetSidebar", () => {
     const aside = screen.getByLabelText("Widgets");
     fireEvent.pointerEnter(aside);
     expect(aside.className).toContain("desk_widgets_peek");
+    // The system hears of it too, since on X-DE the sidebar's own surface must widen.
+    expect(bridge.state().widgets_peek).toBe(true);
     fireEvent.pointerLeave(aside);
+    expect(bridge.state().widgets_peek).toBe(false);
     fireEvent.click(screen.getByLabelText("Today"));
     expect(bridge.state().settings.desktop.widgets).toMatchObject({ collapsed: false, active_tab: "today" });
 

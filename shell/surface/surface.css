@@ -1,14 +1,17 @@
 /* A shell part alone in its layer surface: it fills the surface, which the compositor has already put in its place, so
    the positions DesktopShell gives the parts on one screen do not apply. */
 
-html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--surface-root); }
+/* The window is transparent, so a part's own background is all that shows: the dock and the panels float, with their
+   rounded corners and shadows, and a hot corner is not seen at all. */
+html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+.desk.desk_surface { background: transparent; }
 
 .desk_surface .desk_dock,
 .desk_surface .desk_launcher,
 .desk_surface .desk_sheet,
 .desk_surface .desk_overview { position: static; transform: none; left: auto; top: auto; width: 100%; height: 100%; max-height: none; box-sizing: border-box; }
 
-.desk_surface_dock { justify-content: center; background: var(--surface-root); }
+.desk_surface_dock { justify-content: center; }
 .desk_surface .desk_dock { display: flex; align-items: center; justify-content: center; }
 .desk_surface .desk_dock_left ul, .desk_surface .desk_dock_right ul { flex-direction: column; }
 .desk_surface .desk_sidebar { height: 100%; width: 100%; }

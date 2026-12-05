@@ -104,6 +104,8 @@ export interface SystemState {
   switcher_step: number;
   /** Window ids, the most recently used first, for the window switcher; the window list keeps a steady order. */
   recent: string[];
+  /** Desktop: the pointer is over the collapsed widget sidebar, which widens over the windows without moving them. */
+  widgets_peek: boolean;
 }
 
 export interface ShellBridge {
@@ -144,4 +146,6 @@ export interface ShellBridge {
 
   /** Opens a desktop panel, closing the one open; "none" closes it. */
   open_panel(panel: Panel): void;
+  /** Desktop: the pointer came onto the collapsed widget sidebar, or left it. */
+  peek_widgets(on: boolean): void;
 }

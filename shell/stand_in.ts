@@ -125,6 +125,7 @@ export class StandInBridge implements ShellBridge {
       pinned: null,
       panel: "none",
       switcher_step: 0,
+      widgets_peek: false,
       recent: ["w1", "w2", "w3", "w4", "w5"],
     };
   }
@@ -275,6 +276,10 @@ export class StandInBridge implements ShellBridge {
 
   open_panel(panel: Panel): void {
     this.change({ panel, switcher_step: panel === "switcher" ? 1 : 0 });
+  }
+
+  peek_widgets(on: boolean): void {
+    if (on !== this.current.widgets_peek) this.change({ widgets_peek: on });
   }
 
   private active_workspace(): string {

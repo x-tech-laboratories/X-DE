@@ -94,6 +94,14 @@ describe("SessionState", () => {
     expect(state.call("open_link", ["x-tasks://task/1"])).toBeUndefined();
     expect(state.call("lock", [])).toBeUndefined();
     expect(state.call("back", [])).toBeUndefined();
+    let changes = 0;
+    state.subscribe(() => (changes += 1));
+    state.call("peek_widgets", [true]);
+    state.call("peek_widgets", [true]);
+    expect(state.state().widgets_peek).toBe(true);
+    expect(changes).toBe(1);
+    state.call("peek_widgets", [false]);
+    expect(state.state().widgets_peek).toBe(false);
     state.call("set_status", [{ volume: 20 }]);
     expect(state.state().status.volume).toBe(20);
     const settings = default_settings();

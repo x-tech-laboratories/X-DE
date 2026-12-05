@@ -65,4 +65,5 @@ export class RemoteBridge implements ShellBridge {
   pin(app_id: string | null) { this.#call("pin", app_id); }
   open_panel(panel: Panel) { this.#call("open_panel", panel); }
   back() { this.#call("back"); }
+  peek_widgets(on: boolean) { this.#call("peek_widgets", on); }
 }

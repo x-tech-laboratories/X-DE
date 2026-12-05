@@ -31,6 +31,14 @@ const fake = vi.hoisted(() => {
     isDestroyed() {
       return this.destroyed;
     }
+    sizes: [number, number][] = [];
+    layers: unknown[] = [];
+    setSize(width: number, height: number) {
+      this.sizes.push([width, height]);
+    }
+    setWpeNodeLayer(layer: unknown) {
+      this.layers.push(layer);
+    }
     loadFile(path: string, options: unknown) {
       this.loaded = [path, options];
       return Promise.resolve();
@@ -69,7 +77,7 @@ describe("run_shell", () => {
     await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path });
     expect(open_names()).toEqual(["X-DE bar", "X-DE dock", "X-DE widgets", "X-DE corner_top_left"]);
     const bar = fake.FakeWindow.all[0];
-    expect(bar?.options).toMatchObject({ width: 1600, height: 32, wpeNode: { layer: { anchor: ["top", "left", "right"] } }, webPreferences: { preload: "/preload.js" } });
+    expect(bar?.options).toMatchObject({ width: 1600, height: 32, transparent: true, wpeNode: { layer: { anchor: ["top", "left", "right"] } }, webPreferences: { preload: "/preload.js" } });
     expect(bar?.loaded).toEqual(["/pages/surface.html", { query: { surface: "bar" } }]);
 
     // Every surface hears the window manager's view.
@@ -94,6 +102,15 @@ describe("run_shell", () => {
     const wm_client = client as Socket | null;
     wm_client?.write(`${JSON.stringify({ shell: "overview" })}\n${JSON.stringify({ error: "no window 9" })}\n`);
     await until(() => open_names().includes("X-DE overview"));
+    // The collapsed widget sidebar narrows, and widens under the pointer, in place, keeping its page.
+    const widgets = fake.FakeWindow.all.find((window) => window.options.title === "X-DE widgets" && !window.destroyed);
+    const before = (fake.handlers.get("x-de:state")?.() as { settings: { desktop: { widgets: object } } } | undefined)?.settings;
+    if (!before) throw new Error("no state");
+    call?.({}, "set_settings", [{ ...before, desktop: { ...before.desktop, widgets: { ...before.desktop.widgets, collapsed: true } } }]);
+    call?.({}, "peek_widgets", [true]);
+    expect(widgets?.destroyed).toBe(false);
+    expect(widgets?.sizes).toEqual([[48, 900], [280, 900]]);
+    expect(widgets?.layers.at(-1)).toMatchObject({ layer: "bottom", exclusive_zone: 48 });
     // A changed layout opens the sidebar in place of the dock; a closed surface opens again on the next change.
     const read_state = fake.handlers.get("x-de:state");
     if (!read_state) throw new Error("no state handler");

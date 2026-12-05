@@ -40,8 +40,9 @@ const corner_anchors: Record<Corner, LayerSettings["anchor"]> = {
   bottom_right: ["bottom", "right"],
 };
 
-/** The surfaces the desktop shows now, the panel's last so it opens over the others. */
-export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: DeviceInfo): Surface[] {
+/** The surfaces the desktop shows now, the panel's last so it opens over the others. `peek` is the pointer over the
+ *  collapsed widget sidebar, which widens it over the windows without moving them. */
+export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: DeviceInfo, peek = false): Surface[] {
   const desktop = settings.desktop;
   const surfaces: Surface[] = [
     { name: "bar", width: device.width, height: bar_height, layer: { layer: "top", anchor: ["top", "left", "right"], exclusive_zone: bar_height, keyboard: "none" } },
@@ -62,12 +63,13 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
   }
 
   // The widget sidebar sits on the bottom layer, as Linux Sidebar does, so the top bar draws over it and its zone still
-  // keeps windows out. Collapsed, it keeps only its strip of tab icons; widening it under the pointer waits for WPE-Node
-  // to resize a layer surface in place.
+  // keeps windows out. Collapsed, it keeps only its strip of tab icons clear; under the pointer it widens over the
+  // windows, as a surface changed in place, while its zone stays the strip's.
   const widgets = desktop.widgets;
   if (widgets.shown) {
-    const width = widgets.collapsed ? collapsed_width : widgets.width;
-    surfaces.push({ name: "widgets", width, height: device.height, layer: { layer: "bottom", anchor: [widgets.edge, "top", "bottom"], exclusive_zone: width, keyboard: "on_demand" } });
+    const zone = widgets.collapsed ? collapsed_width : widgets.width;
+    const width = widgets.collapsed && !(peek && widgets.widen_on_hover) ? collapsed_width : widgets.width;
+    surfaces.push({ name: "widgets", width, height: device.height, layer: { layer: "bottom", anchor: [widgets.edge, "top", "bottom"], exclusive_zone: zone, keyboard: "on_demand" } });
   }
 
   for (const corner of corners) {

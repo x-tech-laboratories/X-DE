@@ -49,6 +49,10 @@ describe("desktop_surfaces", () => {
     });
     settings.desktop.widgets = { ...settings.desktop.widgets, collapsed: true, edge: "left" };
     expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "widgets")).toMatchObject({ width: 48, layer: { anchor: ["left", "top", "bottom"], exclusive_zone: 48 } });
+    // Under the pointer the strip widens over the windows, keeping only its own width clear; unless that is turned off.
+    expect(desktop_surfaces(settings, "none", screen, true).find((surface) => surface.name === "widgets")).toMatchObject({ width: 280, layer: { exclusive_zone: 48 } });
+    settings.desktop.widgets.widen_on_hover = false;
+    expect(desktop_surfaces(settings, "none", screen, true).find((surface) => surface.name === "widgets")?.width).toBe(48);
     settings.desktop.widgets.shown = false;
     expect(desktop_surfaces(settings, "none", screen).some((surface) => surface.name === "widgets")).toBe(false);
   });

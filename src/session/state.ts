@@ -37,6 +37,7 @@ export const session_calls = [
   "pin",
   "open_panel",
   "back",
+  "peek_widgets",
 ] as const;
 export type SessionCall = (typeof session_calls)[number];
 
@@ -62,6 +63,7 @@ export class SessionState {
   #pinned: string | null = null;
   #panel: Panel = "none";
   #switcher_step = 0;
+  #widgets_peek = false;
   #current: SystemState;
   #listeners = new Set<() => void>();
 
@@ -171,6 +173,12 @@ export class SessionState {
       case "open_panel":
         this.#open_panel(first as Panel);
         return undefined;
+      case "peek_widgets":
+        if (Boolean(first) !== this.#widgets_peek) {
+          this.#widgets_peek = Boolean(first);
+          this.#changed();
+        }
+        return undefined;
     }
   }
 
@@ -221,6 +229,7 @@ export class SessionState {
       pinned: this.#pinned,
       panel: this.#panel,
       switcher_step: this.#switcher_step,
+      widgets_peek: this.#widgets_peek,
       // The top of the stack is the window used last; one the stack does not hold yet comes after the rest.
       recent: [...(view.stack ?? [])].reverse().concat(view.windows.map((window) => window.id).filter((id) => !(view.stack ?? []).includes(id))).map(String),
     };

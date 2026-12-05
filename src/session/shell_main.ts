@@ -45,7 +45,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   ipcMain.handle("x-de:state", () => state.state());
   ipcMain.handle("x-de:call", (_event, name: unknown, args: unknown) => state.call(String(name), Array.isArray(args) ? args : []));
 
-  const open = new Map<SurfaceName, { window: BrowserWindow; key: string }>();
+  const open = new Map<SurfaceName, { window: BrowserWindow; key: string; layer: Surface["layer"]["layer"] }>();
   const page = `${options.pages}/surface.html`;
 
   const show = (surface: Surface) => {
@@ -54,10 +54,12 @@ export async function run_shell(options: ShellOptions): Promise<void> {
       width: surface.width,
       height: surface.height,
       resizable: false,
+      // The parts draw their own backgrounds, so the dock and the panels float with their rounded corners and shadows.
+      transparent: true,
       webPreferences: { preload: options.preload },
       wpeNode: { layer: surface.layer },
     });
-    open.set(surface.name, { window, key: shown_key(surface) });
+    open.set(surface.name, { window, key: shown_key(surface), layer: surface.layer.layer });
     window.on("closed", () => {
       if (open.get(surface.name)?.window === window) open.delete(surface.name);
     });
@@ -67,13 +69,21 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   };
 
   const arrange = () => {
-    const wanted = desktop_surfaces(state.state().settings, state.state().panel, device);
+    const current = state.state();
+    const wanted = desktop_surfaces(current.settings, current.panel, device, current.widgets_peek);
     const names = new Set(wanted.map((surface) => surface.name));
     for (const [name, shown] of open) if (!names.has(name)) shown.window.close();
     for (const surface of wanted) {
       const shown = open.get(surface.name);
       if (shown && shown.key === shown_key(surface)) continue;
-      // A layer surface cannot move to another edge or layer once shown, so a changed one opens again.
+      // A surface on the same layer changes in place, keeping its page; one moving to another layer opens again,
+      // until WPE-Node changes the layer itself in place.
+      if (shown && shown.layer === surface.layer.layer) {
+        shown.window.setSize(surface.width, surface.height);
+        shown.window.setWpeNodeLayer(surface.layer);
+        shown.key = shown_key(surface);
+        continue;
+      }
       shown?.window.close();
       show(surface);
     }

@@ -427,10 +427,12 @@ code follows the window manager over its control socket and opens a WPE-Node win
 `wpeNode.layer` settings, so each part is a layer surface: the top bar and the dock or sidebar keep their space clear of
 windows, a hot corner is a 4-pixel surface over everything, and the open panel is a surface of its own that closes when
 it loses focus. The panel open is part of the system's state, since the top bar, a corner and a key binding all open
-one. A layout change opens the parts again, since a layer surface cannot move to another edge once shown. On river
-0.5 the widget sidebar's zone is kept before the top bar's, so the bar ends where the sidebar starts rather than
-drawing over it. Until WPE-Node draws transparent windows, the switcher and panels show their whole rectangle. The
-notification popups, the phone's layout and Glass on X-DE are still to come.
+one. A part that changes on its own layer, such as the dock moving to another edge or the widget sidebar collapsing,
+changes in place and keeps its page; one moving to another layer opens again, until WPE-Node changes the layer in
+place too. The windows are transparent, so the dock and the panels float with their rounded corners, and the
+collapsed widget sidebar widens over the windows under the pointer, its surface growing while its zone stays the
+strip's. On river 0.5 the widget sidebar's zone is kept before the top bar's, so the bar ends where the sidebar
+starts rather than drawing over it. The notification popups, the phone's layout and Glass on X-DE are still to come.
 
 ## Mods
 
