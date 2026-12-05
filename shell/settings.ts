@@ -29,8 +29,9 @@ export interface ShellSettings {
     slide_seconds: number;
     auto_advance: boolean;
     reverse_swipes: boolean;
-    /** A pinned app left this long with no touch unpins itself. */
-    unpin_after_seconds: number;
+    /** A pinned app stays until the user swipes down on its home screen. When this is set, one left this long with no
+     *  touch unpins itself; null, the default, never does. */
+    unpin_after_seconds: number | null;
   };
 }
 
@@ -51,7 +52,7 @@ export function default_settings(): ShellSettings {
       slide_seconds: 8,
       auto_advance: true,
       reverse_swipes: false,
-      unpin_after_seconds: 120,
+      unpin_after_seconds: null,
     },
   };
 }

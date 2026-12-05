@@ -105,6 +105,18 @@ export function Preview() {
                 <input type="checkbox" checked={system.settings.glass.auto_advance} onChange={(event) => set((s) => ({ ...s, glass: { ...s.glass, auto_advance: event.target.checked } }))} /> <span>Moves on by itself</span>
               </label>
               <label>
+                Unpin when idle{" "}
+                <select
+                  value={system.settings.glass.unpin_after_seconds ?? "never"}
+                  onChange={(event) => set((s) => ({ ...s, glass: { ...s.glass, unpin_after_seconds: event.target.value === "never" ? null : Number(event.target.value) } }))}
+                >
+                  <option value="never">Never</option>
+                  <option value="60">After 1 min</option>
+                  <option value="300">After 5 min</option>
+                  <option value="900">After 15 min</option>
+                </select>
+              </label>
+              <label>
                 <input type="checkbox" checked={system.settings.glass.reverse_swipes} onChange={(event) => set((s) => ({ ...s, glass: { ...s.glass, reverse_swipes: event.target.checked } }))} /> <span>Reverse swipes</span>
               </label>
             </fieldset>

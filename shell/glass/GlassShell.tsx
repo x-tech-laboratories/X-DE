@@ -39,7 +39,7 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
   const [clock, set_clock] = useState(now());
   const shown = clamp(show, slides);
 
-  // The time passing: moves the slideshow on and unpins an app left alone.
+  // The time passing: moves the slideshow on, and unpins an app left alone when the setting asks for it.
   useEffect(() => {
     const timer = setInterval(() => {
       const at = now();

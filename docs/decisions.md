@@ -217,9 +217,12 @@ On Glass, every app has a home screen showing its most relevant, up-to-date thin
 screens one at a time as a slideshow. A tap opens the app showing, pinned on its home screen, which stops the
 slideshow; the app's pages are reached from there, and a swipe down on the home screen goes back to the slideshow.
 Settings set the order of the slides, the slide duration, and each app's place: in the slideshow, swipe only (shown
-only when swiped to), or in Other apps, the last slide. See [Glass](shell.md#glass).
+only when swiped to), or in Other apps, the last slide. A pinned app stays pinned until the user swipes down on its
+home screen, however long it is left; unpinning one left alone is a setting, off by default. See
+[Glass](shell.md#glass).
 
-**Why.** The user's design. A head-mounted display is glanced at, so the launcher itself should show what each app
+**Why.** The user's design. Pinning lasts because the user may be following an app through a long task, such as a
+to-do list. A head-mounted display is glanced at, so the launcher itself should show what each app
 knows rather than its icon, and a slideshow does that with no input at all. Pinning keeps opening an app to one tap,
 on the screen the user was already looking at.
 

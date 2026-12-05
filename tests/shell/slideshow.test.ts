@@ -108,10 +108,16 @@ describe("touchpad moves", () => {
     expect(gesture(start(0), slides, others, "down", 9).state.shown_at).toBe(9);
   });
 
-  it("unpins an app left alone too long", () => {
+  it("keeps an app pinned until the user unpins it", () => {
     const pinned = gesture(start(0), slides, others, "tap", 0).state;
-    expect(tick(pinned, slides, settings, 119_000).pinned).toBe("clock");
-    expect(tick(pinned, slides, settings, 120_000).pinned).toBeNull();
+    expect(tick(pinned, slides, settings, 24 * 3_600_000).pinned).toBe("clock");
+  });
+
+  it("unpins an app left alone too long when the setting asks for it", () => {
+    const timed = { ...settings, glass: { ...settings.glass, unpin_after_seconds: 120 } };
+    const pinned = gesture(start(0), slides, others, "tap", 0).state;
+    expect(tick(pinned, slides, timed, 119_000).pinned).toBe("clock");
+    expect(tick(pinned, slides, timed, 120_000).pinned).toBeNull();
   });
 
   it("swaps forward and back when swipes are reversed", () => {

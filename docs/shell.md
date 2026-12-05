@@ -276,7 +276,8 @@ those home screens.
   home screen, now taking the touchpad. Its home screen links to its other pages; a tap follows a link, a swipe
   forward or back moves between the things on the page, and a swipe down goes back a page.
 - **Back to the slideshow.** A swipe down on the app's home screen unpins it: the slideshow carries on from that app.
-  An app left pinned with no touch for a while (a setting, 2 minutes by default) unpins itself.
+  Until then the app stays pinned however long it is left, so a to-do list stays in view through a long task. A
+  setting can unpin an app left with no touch for a while instead (after 1, 5 or 15 minutes); it is off by default.
 - **Other apps.** Apps placed in Other apps are listed in the Other apps slide, in the same style. A tap on the slide
   stops the slideshow and gives the list the touchpad: swipes move through it, a tap opens the app picked, pinned like
   any other, on its home screen, and a swipe down goes back to the slideshow.
@@ -285,6 +286,7 @@ those home screens.
   - the order of the slides;
   - each app's place: in the slideshow, swipe only, or Other apps;
   - the slide duration (8 seconds by default), and whether the slideshow moves on by itself at all;
+  - whether a pinned app left alone unpins itself, and after how long (never, by default);
   - which way a swipe goes, since on some units it feels reversed.
 - **The clock** is a home screen like any other, the Clock app's, first by default: the time, the date, the battery,
   the network and how many notifications are new. It can be moved, made swipe only or put in Other apps like the

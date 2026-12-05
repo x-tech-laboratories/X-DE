@@ -72,10 +72,12 @@ export function oriented(gesture: Gesture, reverse: boolean): Gesture {
   return gesture;
 }
 
-/** The time passing: the next slide when its time is up, and unpinning an app left alone too long. */
+/** The time passing: the next slide when its time is up, and, when the setting asks for it, unpinning an app left
+ *  alone too long. */
 export function tick(state: SlideshowState, slides: Slide[], settings: ShellSettings, now: number): SlideshowState {
   if (state.pinned !== null) {
-    if (now - state.touched_at >= settings.glass.unpin_after_seconds * 1000) return { ...state, pinned: null, shown_at: now };
+    const after = settings.glass.unpin_after_seconds;
+    if (after !== null && now - state.touched_at >= after * 1000) return { ...state, pinned: null, shown_at: now };
     return state;
   }
   if (state.other.open || !settings.glass.auto_advance) return state;

@@ -57,9 +57,14 @@ describe("GlassShell", () => {
     expect(bridge.state().pinned).toBe("x-tasks");
   });
 
-  it("unpins an app left alone", () => {
+  it("keeps an app pinned, and unpins one left alone only when set to", () => {
     const bridge = new StandInBridge({ device: "glass", now });
     render(<GlassShell bridge={bridge} now={now} />);
+    fireEvent.keyDown(window, { key: "Enter" });
+    pass(600_000);
+    expect(bridge.state().pinned).toBe("clock");
+    fireEvent.keyDown(window, { key: "Escape" });
+    act(() => bridge.update_settings((settings) => ({ ...settings, glass: { ...settings.glass, unpin_after_seconds: 120 } })));
     fireEvent.keyDown(window, { key: "Enter" });
     expect(bridge.state().pinned).toBe("clock");
     pass(120_250);
