@@ -8,9 +8,10 @@ import type {
   HomeSnapshot,
   Notice,
   Panel,
+  PowerAction,
   SearchResult,
   ShellBridge,
-  Status,
+  StatusChange,
   SystemState,
   WindowInfo,
   Workspace,
@@ -131,10 +132,12 @@ export class StandInBridge implements ShellBridge {
       status: {
         battery: device === "desktop" ? null : 87,
         charging: false,
-        network: { kind: device === "phone" ? "mobile" : "wifi", name: "Home" },
+        network: { kind: device === "phone" ? "mobile" : "wifi", name: "Home", wifi: true },
         bluetooth: false,
         volume: 45,
+        muted: false,
         brightness: 70,
+        power: { suspend: true, restart: true, shutdown: true },
         do_not_disturb: false,
         dark: device !== "desktop",
       },
@@ -285,8 +288,17 @@ export class StandInBridge implements ShellBridge {
     this.change({ notices: this.current.notices.map((notice) => ({ ...notice, read: true })) });
   }
 
-  set_status(change: Partial<Pick<Status, "bluetooth" | "volume" | "brightness" | "do_not_disturb" | "dark">>): void {
-    this.change({ status: { ...this.current.status, ...change } });
+  /** The preview has no computer to switch off; the choice is kept, for tests. */
+  powered: (PowerAction | "log_out")[] = [];
+
+  power(action: PowerAction | "log_out"): void {
+    this.powered.push(action);
+  }
+
+  set_status(change: StatusChange): void {
+    const { wifi, ...rest } = change;
+    const status = this.current.status;
+    this.change({ status: { ...status, ...rest, network: wifi === undefined ? status.network : { ...status.network, wifi } } });
   }
 
   update_settings(change: (settings: ShellSettings) => ShellSettings): void {

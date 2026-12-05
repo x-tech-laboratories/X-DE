@@ -1,7 +1,7 @@
 // The bridge a shell surface uses on X-DE: the system process holds the state and hands every surface a copy after each
 // change, through the preload's window.x_de_shell; the surface's calls go back to it by name.
 
-import type { Panel, SearchResult, ShellBridge, Status, SystemState } from "./bridge.ts";
+import type { Panel, PowerAction, SearchResult, ShellBridge, StatusChange, SystemState } from "./bridge.ts";
 import type { ShellSettings } from "./settings.ts";
 
 /** What the shell's preload puts on the page. */
@@ -60,7 +60,8 @@ export class RemoteBridge implements ShellBridge {
   open_tray(tray_id: string) { this.#call("open_tray", tray_id); }
   tray_menu(tray_id: string, item_id: number) { this.#call("tray_menu", tray_id, item_id); }
   mark_read() { this.#call("mark_read"); }
-  set_status(change: Partial<Pick<Status, "bluetooth" | "volume" | "brightness" | "do_not_disturb" | "dark">>) { this.#call("set_status", change); }
+  set_status(change: StatusChange) { this.#call("set_status", change); }
+  power(action: PowerAction | "log_out") { this.#call("power", action); }
   // A function cannot cross to the system process, so the change is worked out here and the result sent.
   update_settings(change: (settings: ShellSettings) => ShellSettings) { this.#call("set_settings", change(this.#current.settings)); }
   search(query: string): Promise<SearchResult[]> { return this.#channel.call("search", [query]) as Promise<SearchResult[]>; }

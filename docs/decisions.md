@@ -420,3 +420,18 @@ own, so asking it is exact every time.
 
 **Costs accepted.** A window manager other than X-DE's would not hear the reservation, and windows would go under the
 sidebar there.
+
+## Quick settings and installed apps come from X-App's desktop modules
+
+The sheet's quick settings read and change the computer through X-App's `agent/desktop_controls` (pactl, brightnessctl,
+nmcli, bluetoothctl, logind and the kernel's battery files), and the launcher lists the computer's apps through
+`agent/desktop_entries` (desktop entries and icon themes). Installed apps that are not X-apps start on their own, as their
+desktop entries say, and are not run inside X-DE.
+
+**Why.** Both are features other X-apps need too: X-Control already reads the same settings, and X-Glass's launcher
+lists apps. So they are X-App modules, and X-DE stays a shell over them. The programs used are the ones every Linux
+desktop ships, which keeps X-DE free of native code.
+
+**Costs accepted.** Each reading runs a few short programs, so the battery and the backlight are read every half minute
+rather than followed. X-DE needs X-App 0.139.0 or later.
+

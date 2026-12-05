@@ -11,7 +11,11 @@ import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
 import type { AppInfo, TrustedAppInfo } from "../shell/bridge.ts";
 import { check_password } from "./password.ts";
+import { linux_desktop_controls, type DesktopControls } from "@x-tech-laboratories/x-app/agent/desktop_controls";
+import { desktop_entries, icon_file, launch_entry, type DesktopEntry } from "@x-tech-laboratories/x-app/agent/desktop_entries";
+
 import { SettingsFile, settings_path } from "./settings_file.ts";
+import { follow_system_status } from "./system_status.ts";
 import { SessionState } from "./state.ts";
 import { desktop_surfaces, tray_menu_rows, widget_reserve, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
 import { link_window_manager } from "./wm_link.ts";
@@ -26,6 +30,12 @@ export interface ShellOptions {
   check_password?: (password: string) => Promise<boolean>;
   /** Where the shell's settings are kept; by default $XDG_CONFIG_HOME/x-de/shell.json. */
   settings_file?: string;
+  /** The computer's quick settings; by default X-App's Linux desktop controls. */
+  controls?: DesktopControls;
+  /** The computer's installed apps; by default read from their desktop entries. */
+  entries?: () => DesktopEntry[];
+  /** Starts an installed app; by default X-App's launch_entry. */
+  launch_entry?: (entry: DesktopEntry) => Promise<void>;
 }
 
 /** What the shell asks of the system process, over the worker's port to it: an app to start, or an event for an app's
@@ -34,7 +44,7 @@ export type ShellRequest = { launch: string } | { app_event: { app_id: string; e
 
 /** What the system process tells the shell: a request from an app's platform driver, an app that ended, or the apps
  *  it offers now, after the user trusted one. */
-export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] };
+export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] } | { stop: true };
 
 const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
 const shown_key = (surface: Surface) => JSON.stringify([surface.width, surface.height, surface.layer]);
@@ -62,6 +72,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     error: (message) => console.error(`[x-de shell] window manager: ${message}`),
   });
   const lock_screens = new Map<number, BrowserWindow>();
+  let entries: DesktopEntry[] = [];
   let settings_window: BrowserWindow | null = null;
   const settings_file = new SettingsFile(options.settings_file ?? settings_path(process.env));
   const state = new SessionState({
@@ -71,15 +82,34 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     save: (settings) => settings_file.write(settings),
     untrust: (app_id) => ask({ untrust: app_id }),
     pick_image: () => pick_image(),
+    system: {
+      change: (change) => system_status.change(change),
+      power: (action) => {
+        // Logging out ends river, and the session with it.
+        if (action === "log_out") wm.send("exit");
+        else void system_status.power(action).catch((error: unknown) => console.error(`[x-de shell] could not ${action}: ${error instanceof Error ? error.message : String(error)}`));
+      },
+    },
     send: (command) => wm.send(command),
-    // Settings is the shell's own page, in an ordinary window; every other app is the system process's to run.
-    launch: (app_id) => (app_id === "settings" ? open_settings() : ask({ launch: app_id })),
+    // Settings is the shell's own page, in an ordinary window; an installed app starts on its own; the apps X-DE runs
+    // are the system process's.
+    launch: (app_id) => {
+      if (app_id === "settings") return open_settings();
+      const entry = entries.find((candidate) => candidate.id === app_id);
+      if (!entry) return ask({ launch: app_id });
+      void (options.launch_entry ?? launch_entry)(entry).catch((error: unknown) => console.error(`[x-de shell] ${error instanceof Error ? error.message : String(error)}`));
+    },
     lock: () => void lock(),
     unlock: (password) => unlock(password),
   });
 
+  // X_DE_QUICK_SETTINGS=off leaves the computer's settings alone, as the tests do.
+  const controls = options.controls ?? (process.env.X_DE_QUICK_SETTINGS === "off" ? no_controls : linux_desktop_controls());
+  const system_status = follow_system_status(controls, (status) => state.set_system_status(status));
+
   // The apps' notifications and tray items come from the system process, which runs the apps.
   parentPort?.on("message", (news: ShellNews) => {
+    if ("stop" in news) return system_status.stop();
     if ("app_ended" in news) return state.app_ended(news.app_ended);
     if ("apps" in news) return state.set_apps(news.apps);
     if ("trusted" in news) return state.set_trusted(news.trusted);
@@ -232,6 +262,19 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     } else if (event.screens && state.state().lock !== "unlocked") show_lock_screens(event.screens);
   });
 
+  // The installed apps are read once the parts are up, since reading them and their icons takes a second or two, and
+  // again every ten minutes for apps installed since.
+  const read_entries = () => {
+    try {
+      entries = (options.entries ?? (() => desktop_entries()))();
+      state.set_entries(entries.map(entry_app));
+    } catch (error) {
+      console.error(`[x-de shell] the installed apps could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  setTimeout(read_entries, 0).unref();
+  setInterval(read_entries, 10 * 60_000).unref();
+
   state.subscribe(() => {
     arrange();
     const current = state.state();
@@ -239,6 +282,33 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   });
   arrange();
 }
+
+/** An installed app as the shell lists it, with its icon file found in the icon themes. */
+export function entry_app(entry: DesktopEntry): AppInfo {
+  return {
+    id: entry.id,
+    name: entry.name,
+    home: null,
+    input: ["pointer", "keyboard"],
+    system: false,
+    entry: true,
+    icon: entry.icon ? icon_file(entry.icon) : null,
+    aliases: entry.startup_wm_class ? [entry.startup_wm_class] : [],
+  };
+}
+
+/** Controls that read nothing and change nothing. */
+export const no_controls: DesktopControls = {
+  read: () => Promise.resolve({ battery: null, volume: null, brightness: null, network: { kind: "none", name: null, wifi_enabled: null }, bluetooth: null }),
+  set_volume: () => Promise.resolve(),
+  set_muted: () => Promise.resolve(),
+  set_brightness: () => Promise.resolve(),
+  set_wifi: () => Promise.resolve(),
+  set_bluetooth: () => Promise.resolve(),
+  power: () => Promise.resolve(),
+  can_power: () => Promise.resolve({ suspend: false, restart: false, shutdown: false }),
+  watch: () => () => undefined,
+};
 
 /** Where the shell's pages and preload are, built or run from source. */
 export function shell_files(): Pick<ShellOptions, "pages" | "preload"> {

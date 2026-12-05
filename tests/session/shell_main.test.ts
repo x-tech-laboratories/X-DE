@@ -90,7 +90,7 @@ vi.mock("wpe-node/electron", () => ({
 
 import type { ShellSettings } from "../../src/shell/settings.ts";
 
-const { run_shell, shell_files } = await import("../../src/session/shell_main.ts");
+const { entry_app, no_controls, run_shell, shell_files } = await import("../../src/session/shell_main.ts");
 
 const until = async (test: () => boolean) => {
   while (!test()) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -199,7 +199,28 @@ describe("run_shell", () => {
     const settings_file = join(folder, "config", "shell.json");
     mkdirSync(join(folder, "config"));
     writeFileSync(settings_file, JSON.stringify({ desktop: { layout: "sidebar" } }));
-    await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path, settings_file });
+    const controlled: string[] = [];
+    const controls = {
+      ...no_controls,
+      read: () => Promise.resolve({ battery: { percent: 64, charging: false }, volume: null, brightness: null, network: { kind: "none" as const, name: null, wifi_enabled: null }, bluetooth: null }),
+      set_volume: (percent: number) => Promise.resolve(void controlled.push(`volume ${percent}`)),
+      power: (action: string) => (action === "shutdown" ? Promise.reject(new Error("not allowed")) : Promise.resolve(void controlled.push(`power ${action}`))),
+    };
+    const started: string[] = [];
+    const entry = { id: "foot", name: "Foot", comment: null, exec: ["foot"], icon: "foot", categories: [], keywords: [], startup_wm_class: null, terminal: false, path: "/apps/foot.desktop" };
+    const broken = { ...entry, id: "broken", name: "Broken" };
+    await run_shell({
+      apps: [],
+      pages: "/pages",
+      preload: "/preload.js",
+      wm_socket: path,
+      settings_file,
+      controls,
+      entries: () => [entry, broken],
+      launch_entry: (chosen) => (chosen.id === "broken" ? Promise.reject(new Error("Broken could not start: broken is not installed.")) : Promise.resolve(void started.push(chosen.id))),
+    });
+    // Ending the session stops following the quick settings.
+    const stop_news = () => fake.port_listeners.forEach((listener) => listener({ stop: true }));
     const call = (name: string, args: unknown[] = []) => fake.handlers.get("x-de:call")?.({}, name, args);
     const state = () => fake.handlers.get("x-de:state")?.() as { settings: ShellSettings; trusted: { id: string }[] };
     // The kept settings are the ones the shell starts on.
@@ -234,16 +255,57 @@ describe("run_shell", () => {
     expect(errors.mock.calls[0]?.[0]).toContain("no file dialog");
     errors.mockRestore();
 
+    // The installed apps join the shell's, once read, and start on their own.
+    const listed = () => (fake.handlers.get("x-de:state")?.() as { apps: { id: string }[] } | undefined)?.apps ?? [];
+    await until(() => listed().some((app) => app.id === "foot"));
+    call("launch", ["foot"]);
+    expect(started).toEqual(["foot"]);
+    const start_errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    call("launch", ["broken"]);
+    await until(() => start_errors.mock.calls.some((args) => String(args[0]).includes("Broken could not start")));
+    start_errors.mockRestore();
+
+    // The quick settings, through the controls given; logging out ends river through the window manager.
+    call("set_status", [{ volume: 15 }]);
+    await until(() => controlled.includes("volume 15"));
+    call("power", ["restart"]);
+    await until(() => controlled.includes("power restart"));
+    const power_errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    call("power", ["shutdown"]);
+    await until(() => power_errors.mock.calls.some((args) => String(args[0]).includes("could not shutdown")));
+    call("power", ["log_out"]);
+    const battery = (fake.handlers.get("x-de:state")?.() as { status: { battery: number } } | undefined)?.status.battery;
+    expect(battery).toBe(64);
+
     call("untrust", ["x-notes"]);
     expect(fake.posted).toContainEqual({ untrust: "x-notes" });
     fake.port_listeners.forEach((listener) => listener({ trusted: [{ id: "x-budget", name: "X-Budget", target: "/apps/x-budget", installed: true }] }));
     expect(state().trusted.map((app) => app.id)).toEqual(["x-budget"]);
 
+    power_errors.mockRestore();
+    stop_news();
     // Closed, it opens afresh.
     window?.close();
     call("launch", ["settings"]);
     expect(settings_windows()).toHaveLength(1);
     expect(settings_windows()[0]).not.toBe(window);
+    server.close();
+  });
+
+  it("reads nothing and changes nothing with no controls, and says when the installed apps cannot be read", async () => {
+    await expect(no_controls.read()).resolves.toMatchObject({ volume: null, bluetooth: null });
+    await Promise.all([no_controls.set_volume(1), no_controls.set_muted(true), no_controls.set_brightness(1), no_controls.set_wifi(true), no_controls.set_bluetooth(true), no_controls.power("suspend")]);
+    await expect(no_controls.can_power()).resolves.toEqual({ suspend: false, restart: false, shutdown: false });
+    no_controls.watch(() => undefined)();
+    expect(entry_app({ id: "foot", name: "Foot", comment: null, exec: ["foot"], icon: null, categories: [], keywords: [], startup_wm_class: "footclient", terminal: false, path: "/a" })).toMatchObject({ entry: true, icon: null, aliases: ["footclient"] });
+
+    const path = join(mkdtempSync(join(tmpdir(), "x-de-shell-")), "wm.sock");
+    const server = createServer(() => undefined);
+    server.listen(path);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path, entries: () => { throw new Error("no applications folder"); } });
+    await until(() => errors.mock.calls.some((args) => String(args[0]).includes("the installed apps could not be read: no applications folder")));
+    errors.mockRestore();
     server.close();
   });
 

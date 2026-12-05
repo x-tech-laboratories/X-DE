@@ -281,6 +281,65 @@ describe("SessionState", () => {
   });
 });
 
+describe("SessionState and the computer's installed apps", () => {
+  it("lists them after X-DE's own, lends an X-app its entry's icon, names windows by their entries, and starts them itself", () => {
+    const sent: string[] = [];
+    const launched: string[] = [];
+    const state = new SessionState({
+      device: { class: "desktop", width: 1, height: 1 },
+      apps: [{ id: "x-tasks", name: "X-Tasks", home: null, input: [], system: false }],
+      send: (command) => sent.push(command),
+      launch: (app_id) => launched.push(app_id),
+    });
+    const entry = (id: string, icon: string | null, aliases: string[] = []) => ({ id, name: id, home: null, input: [], system: false, entry: true, icon, aliases });
+    state.set_entries([entry("org.example.X-Tasks", "/icons/x-tasks.png"), entry("foot", "/icons/foot.svg"), entry("org.keepassxc.KeePassXC", null, ["keepassxc"]), entry("settings", null)]);
+    const apps = state.state().apps;
+    expect(apps.map((app) => app.id)).toEqual(["x-tasks", "settings", "foot", "org.keepassxc.KeePassXC"]);
+    expect(apps[0]?.icon).toBe("/icons/x-tasks.png");
+    expect(apps[1]?.system).toBe(true);
+    state.set_view({ ...view, windows: [...view.windows, { id: 12, app_id: "KeePassXC", title: "Passwords", workspace: 2, floating: false, minimized: false, fullscreen: false, maximized: false }] });
+    expect(state.state().windows.find((window) => window.id === "12")?.app_id).toBe("org.keepassxc.KeePassXC");
+    // A reverse-domain entry owns windows named by its last part.
+    state.set_entries([entry("org.codeberg.dnkl.foot", "/icons/foot.svg")]);
+    expect(state.state().windows.filter((window) => window.app_id === "org.codeberg.dnkl.foot").map((window) => window.id)).toEqual(["8", "9"]);
+    state.set_entries([entry("org.example.X-Tasks", "/icons/x-tasks.png"), entry("foot", "/icons/foot.svg"), entry("org.keepassxc.KeePassXC", null, ["keepassxc"]), entry("settings", null)]);
+    state.call("launch", ["org.keepassxc.KeePassXC"]);
+    state.call("launch", ["foot"]);
+    state.call("launch", ["org.example.unknown"]);
+    expect(sent).toEqual(["focus 12", "focus 8", "show org.example.unknown"]);
+    state.set_view({ ...view, windows: [] });
+    state.call("launch", ["foot"]);
+    expect(launched).toEqual(["foot"]);
+  });
+});
+
+describe("SessionState and the computer's quick settings", () => {
+  it("shows nothing it cannot back until read, passes the user's changes to the system at once, and runs the Power menu", () => {
+    const changes: object[] = [];
+    const powered: string[] = [];
+    const state = new SessionState({
+      device: { class: "desktop", width: 1, height: 1 },
+      apps: [],
+      send: () => undefined,
+      launch: () => undefined,
+      system: { change: (change) => changes.push(change), power: (action) => powered.push(action) },
+    });
+    expect(state.state().status).toMatchObject({ volume: null, brightness: null, bluetooth: null, network: { kind: "none", wifi: null } });
+    state.set_system_status({ battery: 50, charging: false, network: { kind: "wifi", name: "Home", wifi: true }, bluetooth: true, volume: 30, muted: false, brightness: 60, power: { suspend: true, restart: true, shutdown: true } });
+    expect(state.state().status.volume).toBe(30);
+    state.call("set_status", [{ volume: 35, muted: true }]);
+    state.call("set_status", [{ wifi: false }]);
+    expect(state.state().status).toMatchObject({ volume: 35, muted: true, network: { kind: "wifi", wifi: false } });
+    expect(changes).toEqual([{ volume: 35, muted: true }, { wifi: false }]);
+    // The theme alone goes to the settings, not the system.
+    state.call("set_status", [{ dark: true }]);
+    expect(changes).toHaveLength(2);
+    state.call("power", ["suspend"]);
+    state.call("power", ["log_out"]);
+    expect(powered).toEqual(["suspend", "log_out"]);
+  });
+});
+
 describe("SessionState and the appearance", () => {
   it("keeps the theme and do not disturb as settings, and pops nothing up while do not disturb is on", async () => {
     const saved: boolean[] = [];

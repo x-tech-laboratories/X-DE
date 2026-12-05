@@ -213,12 +213,16 @@ function SettingsHome({ status }: { status: Status }) {
             Battery <span className="glass_detail">{status.battery}%</span>
           </li>
         )}
-        <li>
-          Brightness <span className="glass_detail">{status.brightness}%</span>
-        </li>
-        <li>
-          Volume <span className="glass_detail">{status.volume}%</span>
-        </li>
+        {status.brightness !== null && (
+          <li>
+            Brightness <span className="glass_detail">{status.brightness}%</span>
+          </li>
+        )}
+        {status.volume !== null && (
+          <li>
+            Volume <span className="glass_detail">{status.muted ? "muted" : `${status.volume}%`}</span>
+          </li>
+        )}
       </ul>
     </section>
   );

@@ -23,6 +23,12 @@ export interface AppInfo {
   input: string[];
   /** Apps that ship with X-DE, such as Clock and Settings. */
   system: boolean;
+  /** The app's icon file, from its folder or its desktop entry; null or absent for none. */
+  icon?: string | null;
+  /** An app installed on the computer, from its desktop entry, which runs on its own rather than inside X-DE. */
+  entry?: boolean;
+  /** Other app ids its windows carry, such as a desktop entry's StartupWMClass. */
+  aliases?: string[];
 }
 
 /** An app the user trusts to run inside X-DE's own process, as the Settings app lists them. */
@@ -93,15 +99,26 @@ export interface Status {
   /** 0 to 100, or null on a device with no battery. */
   battery: number | null;
   charging: boolean;
-  network: { kind: "wifi" | "mobile" | "wired" | "none"; name: string };
-  bluetooth: boolean;
-  /** 0 to 100. */
-  volume: number;
-  /** 0 to 100. */
-  brightness: number;
+  /** The connection in use and its name; `wifi` is whether Wi-Fi's radio is on, null where it cannot be told. */
+  network: { kind: "wifi" | "mobile" | "wired" | "none"; name: string; wifi: boolean | null };
+  /** Whether Bluetooth is on; null with no adapter. */
+  bluetooth: boolean | null;
+  /** 0 to 100, or null with no sound server. */
+  volume: number | null;
+  muted: boolean;
+  /** 0 to 100, or null with no backlight. */
+  brightness: number | null;
   do_not_disturb: boolean;
   dark: boolean;
+  /** Which of the power actions the system allows now. */
+  power: Record<PowerAction, boolean>;
 }
+
+/** What the Power menu offers beside logging out. */
+export type PowerAction = "suspend" | "restart" | "shutdown";
+
+/** The quick settings a page may change. */
+export type StatusChange = Partial<Pick<Status, "bluetooth" | "volume" | "muted" | "brightness" | "do_not_disturb" | "dark">> & { wifi?: boolean };
 
 /** What an app's home screen shows. On X-DE the home screen is the app's own window, so the system has no snapshot to
  *  give and returns null; the stand-in gives one, so the preview has something to draw. */
@@ -185,7 +202,9 @@ export interface ShellBridge {
   dismiss_all(): void;
   mark_read(): void;
 
-  set_status(change: Partial<Pick<Status, "bluetooth" | "volume" | "brightness" | "do_not_disturb" | "dark">>): void;
+  set_status(change: StatusChange): void;
+  /** Suspends, restarts or shuts down the computer, or ends the session. */
+  power(action: PowerAction | "log_out"): void;
   update_settings(change: (settings: ShellSettings) => ShellSettings): void;
 
   /** Searches app names, the apps' items through their item calls, and open windows' titles. */

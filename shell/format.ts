@@ -1,4 +1,9 @@
-// Times and dates as the shell shows them.
+// Times and dates as the shell shows them, and files as the pages load them.
+
+/** A file path as an address the page can load: the shell's pages are files themselves. */
+export function file_address(path: string): string {
+  return `file://${path.split("/").map((part) => encodeURIComponent(part)).join("/")}`;
+}
 
 export function clock_time(at: Date): string {
   return `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;

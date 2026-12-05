@@ -1,6 +1,8 @@
 // `x-de session`: X-DE's desktop on a compositor whose window manager is `x-de wm`. One window host holds the shell and
 // every app; the shell runs in a worker like an app, and the apps it starts run in workers of their own.
 
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MessageChannel, Worker } from "node:worker_threads";
 
@@ -29,8 +31,21 @@ export function session_apps(targets: string[], trusted: AppLaunch[] = []): { la
     launches.set(launch.id, launch);
   }
   for (const launch of trusted) if (!launches.has(launch.id)) launches.set(launch.id, launch);
-  const apps = [...launches.values()].map((launch) => ({ id: launch.id, name: launch.name, home: null, input: ["pointer", "keyboard"], system: false }));
+  const apps = [...launches.values()].map((launch) => ({ id: launch.id, name: launch.name, home: null, input: ["pointer", "keyboard"], system: false, icon: app_icon(launch.app_path) }));
   return { launches, apps };
+}
+
+/** The icon an X-app ships, by X-App's app_icons: resources/icon.png in its folder, or beside a packaged app's
+ *  resources; null when there is none, and the shell draws the X-Tech hexagon. */
+export function app_icon(app_path: string): string | null {
+  const folders = [app_path, dirname(app_path), join(app_path, "..", "..")];
+  for (const folder of folders) {
+    for (const name of ["resources/icon.png", "resources/icon.svg", "icon.png"]) {
+      const path = join(folder, name);
+      if (existsSync(path)) return path;
+    }
+  }
+  return null;
 }
 
 /** The trusted app a launcher's target names: one the session offers or the user trusts, at the same place, so an app
@@ -141,7 +156,11 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
   if (socket && launch_server === null) console.error(`[x-de] another app runner answers at ${socket}; launchers will not reach this session`);
 
   const ended = new Promise<number>((resolve) => shell.once("exit", resolve));
-  const stop = () => void shell.terminate();
+  // The shell first stops the programs it follows the quick settings through, which outlive a worker ended at once.
+  const stop = () => {
+    tell_shell({ stop: true });
+    setTimeout(() => void shell.terminate(), 200).unref();
+  };
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   try {

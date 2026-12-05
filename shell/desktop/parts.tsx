@@ -4,16 +4,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icon, SearchIcon, SettingsIcon, CloseIcon, LockIcon, ChevronDownIcon, ChevronRightIcon } from "@x-tech-laboratories/x-app/web/react/icons";
-import { open_context_menu, Popover } from "@x-tech-laboratories/x-app/web/react/menus";
-import { LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRight, Power, Wifi, WifiOff, Volume2, Battery, BatteryCharging } from "lucide-react";
+import { open_context_menu, Popover, type MenuItem } from "@x-tech-laboratories/x-app/web/react/menus";
+import { LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRight, Power, Wifi, WifiOff, Volume2, VolumeX, Battery, BatteryCharging, Cable } from "lucide-react";
 
 import { popup_ms, type AppInfo, type Notice, type Panel, type SearchResult, type ShellBridge, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo } from "../bridge.ts";
-import { ago, clock_time, short_date } from "../format.ts";
+import { ago, clock_time, file_address, short_date } from "../format.ts";
 
 export type { Panel };
 
+/** An app's icon, or X-Tech's hexagon for one without: blue for an X-app, grey for the rest. */
 export function AppMark({ app, size = 24 }: { app: AppInfo | undefined; size?: number }) {
-  const colour = app?.system || !app?.home ? "var(--text-tertiary)" : "#0088ff";
+  if (app?.icon) return <img src={file_address(app.icon)} width={size} height={size} alt="" aria-hidden="true" className="desk_mark desk_mark_image" />;
+  const colour = !app || app.system || app.entry ? "var(--text-tertiary)" : "#0088ff";
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="desk_mark">
       <path d="M63 32 47.5 58.847 16.5 58.847 1 32 16.5 5.153 47.5 5.153Z" fill={colour} />
@@ -139,8 +141,8 @@ export function TrayMenu({ system, bridge }: { system: SystemState; bridge: Shel
 function StatusIcons({ status }: { status: Status }) {
   return (
     <>
-      <Icon icon={status.network.kind === "none" ? WifiOff : Wifi} label={status.network.kind === "none" ? "Offline" : `Network ${status.network.name}`} />
-      <Icon icon={Volume2} label={`Volume ${status.volume}%`} />
+      <Icon icon={status.network.kind === "none" ? WifiOff : status.network.kind === "wired" ? Cable : Wifi} label={status.network.kind === "none" ? "Offline" : `Network ${status.network.name}`} />
+      {status.volume !== null && <Icon icon={status.muted || status.volume === 0 ? VolumeX : Volume2} label={status.muted ? "Muted" : `Volume ${status.volume}%`} />}
       {status.battery !== null && (
         <span className="desk_battery">
           <Icon icon={status.charging ? BatteryCharging : Battery} label="Battery" />
@@ -470,7 +472,9 @@ export function Launcher({ system, bridge, close, initial = "" }: { system: Syst
                 }}
               >
                 <AppMark app={app} size={36} />
-                <span>{app.name}</span>
+                <span className="desk_grid_name" title={app.name}>
+                  {app.name}
+                </span>
               </button>
             </li>
           ))}
@@ -528,19 +532,28 @@ export function Sheet({ system, bridge, clock }: { system: SystemState; bridge: 
       <div className="desk_sheet_col">
         <h2>Quick settings</h2>
         <div className="desk_tiles">
-          {tile("Network", status.network.kind !== "none", status.network.kind === "none" ? "Off" : status.network.name)}
-          {tile("Bluetooth", status.bluetooth, status.bluetooth ? "On" : "Off", () => bridge.set_status({ bluetooth: !status.bluetooth }))}
+          {network_tile(status, tile, bridge)}
+          {status.bluetooth !== null && tile("Bluetooth", status.bluetooth, status.bluetooth ? "On" : "Off", () => bridge.set_status({ bluetooth: !status.bluetooth }))}
           {tile("Dark theme", status.dark, status.dark ? "On" : "Off", () => bridge.set_status({ dark: !status.dark }))}
           {tile("Do not disturb", status.do_not_disturb, status.do_not_disturb ? "On" : "Off", () => bridge.set_status({ do_not_disturb: !status.do_not_disturb }))}
         </div>
-        <label className="desk_slider">
-          Brightness
-          <input type="range" min={0} max={100} value={status.brightness} onChange={(event) => bridge.set_status({ brightness: Number(event.target.value) })} />
-        </label>
-        <label className="desk_slider">
-          Volume
-          <input type="range" min={0} max={100} value={status.volume} onChange={(event) => bridge.set_status({ volume: Number(event.target.value) })} />
-        </label>
+        {status.brightness !== null && (
+          <label className="desk_slider">
+            Brightness
+            <input type="range" min={1} max={100} value={status.brightness} onChange={(event) => bridge.set_status({ brightness: Number(event.target.value) })} />
+          </label>
+        )}
+        {status.volume !== null && (
+          <div className="desk_slider">
+            <span>Volume</span>
+            <span className="desk_slider_row">
+              <button type="button" className="desk_icon_button" aria-label={status.muted ? "Unmute" : "Mute"} aria-pressed={status.muted} onClick={() => bridge.set_status({ muted: !status.muted })}>
+                <Icon icon={status.muted ? VolumeX : Volume2} />
+              </button>
+              <input type="range" min={0} max={100} aria-label="Volume" value={status.volume} onChange={(event) => bridge.set_status({ volume: Number(event.target.value) })} />
+            </span>
+          </div>
+        )}
         <div className="desk_sheet_foot">
           <button type="button" className="desk_plain" onClick={() => bridge.launch("settings")}>
             <Icon icon={SettingsIcon} /> Settings
@@ -548,13 +561,31 @@ export function Sheet({ system, bridge, clock }: { system: SystemState; bridge: 
           <button type="button" className="desk_plain" onClick={() => bridge.lock()}>
             <Icon icon={LockIcon} /> Lock
           </button>
-          <button type="button" className="desk_plain" aria-label="Power">
+          <button type="button" className="desk_plain" aria-label="Power" onClick={(event) => open_context_menu(event, power_menu(status, bridge))}>
             <Icon icon={Power} />
           </button>
         </div>
       </div>
     </section>
   );
+}
+
+/** The network tile: Wi-Fi's radio when the system can switch it, naming the connection in use. */
+function network_tile(status: Status, tile: (name: string, on: boolean, state: string, toggle?: () => void) => ReactNode, bridge: ShellBridge) {
+  const { kind, name, wifi } = status.network;
+  const state = kind === "none" ? (wifi === false ? "Off" : "Not connected") : kind === "wired" ? `Wired · ${name}` : name;
+  if (wifi === null) return tile("Network", kind !== "none", state);
+  return tile("Wi-Fi", wifi || kind !== "none", state, () => bridge.set_status({ wifi: !wifi }));
+}
+
+/** Logging out, and the power actions the system allows now. */
+export function power_menu(status: Status, bridge: ShellBridge): MenuItem[] {
+  return [
+    { label: "Suspend", run: () => bridge.power("suspend"), disabled: !status.power.suspend },
+    { label: "Restart", run: () => bridge.power("restart"), disabled: !status.power.restart },
+    { label: "Shut down", run: () => bridge.power("shutdown"), disabled: !status.power.shutdown, danger: true },
+    { label: "Log out", run: () => bridge.power("log_out"), separator_before: true },
+  ];
 }
 
 function NoticeList({ notices, system, bridge, clock }: { notices: Notice[]; system: SystemState; bridge: ShellBridge; clock: number }) {

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
 
 import type { DriverEvent, DriverRequest, MenuItemSpec, TraySpec } from "../driver/protocol.ts";
-import { popup_ms, type AppInfo, type TrustedAppInfo, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
+import { popup_ms, type PowerAction, type StatusChange, type AppInfo, type TrustedAppInfo, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
 import { default_settings, type ShellSettings } from "../shell/settings.ts";
 import type { WmView } from "../wm/control.ts";
 
@@ -28,6 +28,8 @@ export interface SessionStateOptions {
   save?: (settings: ShellSettings) => void;
   /** Stops trusting an app; the system process answers with the apps and trusted apps as they are now. */
   untrust?: (app_id: string) => void;
+  /** Changes the computer's quick settings, and runs the Power menu's choices. */
+  system?: { change(change: Omit<StatusChange, "dark" | "do_not_disturb">): void; power(action: PowerAction | "log_out"): void };
   /** Asks the user for a picture file through the system's file dialog; null when none was chosen. */
   pick_image?: () => Promise<string | null>;
 }
@@ -68,20 +70,24 @@ export const session_calls = [
   "peek_widgets",
   "untrust",
   "pick_image",
+  "power",
 ] as const;
 export type SessionCall = (typeof session_calls)[number];
 
 const no_view: WmView = { device: "desktop", workspace: 1, workspaces: [1, 2], tiling: [], focused: null, stack: [], windows: [] };
 
+/** What the shell shows until the system's quick settings are read: nothing it cannot back. */
 const initial_status: Status = {
   battery: null,
   charging: false,
-  network: { kind: "wired", name: "Wired" },
-  bluetooth: false,
-  volume: 50,
-  brightness: 100,
+  network: { kind: "none", name: "", wifi: null },
+  bluetooth: null,
+  volume: null,
+  muted: false,
+  brightness: null,
   do_not_disturb: false,
   dark: false,
+  power: { suspend: false, restart: false, shutdown: false },
 };
 
 export class SessionState {
@@ -101,6 +107,8 @@ export class SessionState {
   #widgets_peek = false;
   #lock: LockState = "unlocked";
   #apps: AppInfo[];
+  /** The computer's installed apps, from their desktop entries. */
+  #entries: AppInfo[] = [];
   #trusted: TrustedAppInfo[] = [];
   #current: SystemState;
   #listeners = new Set<() => void>();
@@ -127,9 +135,21 @@ export class SessionState {
     this.#changed();
   }
 
+  /** The computer's installed apps, as their desktop entries are read. */
+  set_entries(entries: AppInfo[]): void {
+    this.#entries = entries;
+    this.#changed();
+  }
+
   /** The apps the shell offers, when they change. */
   set_apps(apps: AppInfo[]): void {
     this.#apps = apps;
+    this.#changed();
+  }
+
+  /** The computer's quick settings as last read. */
+  set_system_status(status: Omit<Status, "dark" | "do_not_disturb">): void {
+    this.#status = { ...this.#status, ...status };
     this.#changed();
   }
 
@@ -206,8 +226,9 @@ export class SessionState {
     switch (name as SessionCall) {
       case "launch":
       case "show_home": {
-        // The shell's own apps are its to start: one already open comes forward, any other is opened.
-        if (shell_apps.some((app) => app.id === text(first))) {
+        // The shell's own apps and the computer's are the shell's to start: one already open comes forward, any other is
+        // opened. Their windows may carry another app id, so the state's windows, already named, are searched.
+        if (shell_apps.some((app) => app.id === text(first)) || this.#current.apps.some((app) => app.id === text(first) && app.entry)) {
           const open = this.#current.windows.find((window) => window.app_id === text(first));
           if (open) this.#options.send(`focus ${open.id}`);
           else this.#options.launch(text(first));
@@ -296,8 +317,10 @@ export class SessionState {
         return undefined;
       case "set_status": {
         // The theme and do not disturb are settings, kept with the rest; the other quick settings are the system's.
-        const { dark, do_not_disturb, ...rest } = first as Partial<Status>;
-        this.#status = { ...this.#status, ...rest };
+        const { dark, do_not_disturb, wifi, ...rest } = first as StatusChange;
+        // Shown at once, so a slider follows the pointer, and read back from the system once it has done it.
+        this.#status = { ...this.#status, ...rest, network: wifi === undefined ? this.#status.network : { ...this.#status.network, wifi } };
+        if (wifi !== undefined || Object.keys(rest).length > 0) this.#options.system?.change({ ...rest, ...(wifi === undefined ? {} : { wifi }) });
         if (dark !== undefined || do_not_disturb !== undefined) {
           const appearance = this.#settings.appearance;
           this.#set_settings({ ...this.#settings, appearance: { ...appearance, dark: dark ?? appearance.dark, do_not_disturb: do_not_disturb ?? appearance.do_not_disturb } });
@@ -306,6 +329,9 @@ export class SessionState {
       }
       case "set_settings":
         this.#set_settings(first as ShellSettings);
+        return undefined;
+      case "power":
+        this.#options.system?.power(first as PowerAction | "log_out");
         return undefined;
       case "pick_image":
         return this.#options.pick_image?.() ?? Promise.resolve(null);
@@ -382,6 +408,20 @@ export class SessionState {
     if (this.#panel === "tray") this.#panel = "none";
   }
 
+  /** The apps X-DE runs, then the shell's own, then the computer's others; an installed app that is one X-DE runs lends
+   *  it its icon and is listed once. */
+  #all_apps(): AppInfo[] {
+    const matches = (entry: AppInfo, app: AppInfo) => [entry.id, ...(entry.aliases ?? [])].some((name) => name.toLowerCase() === app.id.toLowerCase() || name.toLowerCase().split(".").at(-1) === app.id.toLowerCase());
+    const own = this.#apps.map((app) => {
+      if (app.icon) return app;
+      const entry = this.#entries.find((candidate) => matches(candidate, app));
+      return entry?.icon ? { ...app, icon: entry.icon } : app;
+    });
+    const shell = shell_apps.filter((shell_app) => !this.#apps.some((app) => app.id === shell_app.id));
+    const others = this.#entries.filter((entry) => !own.some((app) => matches(entry, app)) && !shell.some((app) => app.id === entry.id));
+    return [...own, ...shell, ...others];
+  }
+
   #changed(): void {
     this.#current = this.#build();
     for (const listener of this.#listeners) listener();
@@ -389,9 +429,19 @@ export class SessionState {
 
   #build(): SystemState {
     const view = this.#view;
+    const apps = this.#all_apps();
+    // A window goes by the app it belongs to: Settings' by the shell's id, an installed app's by its entry's id or one
+    // of its aliases, the rest by their own.
+    const owner = new Map<string, string>();
+    for (const app of apps) for (const name of [app.id, ...(app.aliases ?? [])]) if (!owner.has(name.toLowerCase())) owner.set(name.toLowerCase(), app.id);
+    // Then by the last part of an installed app's reverse-domain id, as foot's window says "foot" for org.codeberg.dnkl.foot.
+    for (const app of apps) {
+      const last = app.entry ? app.id.toLowerCase().split(".").at(-1) : undefined;
+      if (last && !owner.has(last)) owner.set(last, app.id);
+    }
     const windows: WindowInfo[] = view.windows.map((window) => ({
       id: String(window.id),
-      app_id: window.app_id === shell_app_id ? "settings" : window.app_id,
+      app_id: window.app_id === shell_app_id ? "settings" : (owner.get(window.app_id.toLowerCase()) ?? window.app_id),
       title: window.title,
       focused: window.id === view.focused,
       minimized: window.minimized,
@@ -400,7 +450,7 @@ export class SessionState {
     const workspaces: Workspace[] = view.workspaces.map((number) => ({ id: String(number), name: String(number), active: number === view.workspace }));
     return {
       device: this.#options.device,
-      apps: [...this.#apps, ...shell_apps.filter((shell_app) => !this.#apps.some((app) => app.id === shell_app.id))],
+      apps,
       windows,
       workspaces,
       notices: this.#notices,

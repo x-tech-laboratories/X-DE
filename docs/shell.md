@@ -467,6 +467,24 @@ serves that service: notify-send, X-App's daemons (X-Tasks' reminders among them
 become the notification's buttons, a click invokes the `default` action when there is one, and closing it sends
 `NotificationClosed`. A desktop that already has a notification service keeps it, and X-DE says so in its log. The phone's layout and Glass on X-DE are still to come.
 
+## Quick settings and installed apps
+
+The sheet's quick settings are the computer's own, read and changed through X-App's `agent/desktop_controls`: Wi-Fi's
+radio, naming the connection in use, Bluetooth, the backlight, the sound with a mute button, and the battery in the top
+bar. The shell reads them at start, again whenever the sound server or NetworkManager reports a change, and every half
+minute for the battery and the backlight, which report nothing. A change shows at once and goes to the system one
+program at a time, the latest value of a dragged slider winning, then is read back. What the computer lacks, such as a
+backlight on a desktop or a Bluetooth adapter, is left out rather than shown at a made-up value. The Power button opens
+Suspend, Restart and Shut down, each offered only when logind allows it now, and Log out, which ends river and the
+session. The dark theme and do not disturb are the shell's own and kept with its settings.
+
+The launcher lists every app installed on the computer, read from the desktop entries through X-App's
+`agent/desktop_entries` a moment after the shell starts and every ten minutes after, with their icons from the icon
+themes. The apps X-DE runs come first, an X-app taking its icon from its folder's `resources/icon.png` or its desktop
+entry; the shell's own follow; then the rest by name. An installed app starts on its own, as its desktop entry says, in
+a terminal when it asks for one, and its windows are named by its entry, by the entry's `StartupWMClass` or by the last
+part of a reverse-domain id, so the dock and the top bar show its name and icon.
+
 ## Settings
 
 Settings opens from the top bar's and the sheet's Settings buttons, the launcher, or `show settings` on the window

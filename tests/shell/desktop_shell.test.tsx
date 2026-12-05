@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@x-tech-laboratories/x-app/web/react/test_stubs";
 
 import { DesktopShell } from "../../shell/desktop/DesktopShell.tsx";
-import { click_app, dock_entries, month_days, sidebar_rows } from "../../shell/desktop/parts.tsx";
+import { click_app, dock_entries, month_days, power_menu, sidebar_rows } from "../../shell/desktop/parts.tsx";
 import { StandInBridge } from "../../shell/stand_in.ts";
 
 let clock = 0;
@@ -351,6 +351,50 @@ describe("more of the desktop", () => {
     fireEvent.click(within(sheet).getByText("Lock"));
     fireEvent.click(within(sheet).getByText("Settings"));
     expect(bridge.state().windows.some((window) => window.app_id === "settings")).toBe(true);
+  });
+
+  it("switches Wi-Fi and Bluetooth, mutes, hides what the computer lacks, and offers the power actions it allows", () => {
+    const bridge = setup();
+    fireEvent.click(screen.getByLabelText("Status and quick settings"));
+    const sheet = () => screen.getByLabelText("Notifications and quick settings");
+    fireEvent.click(within(sheet()).getByText("Wi-Fi"));
+    expect(bridge.state().status.network.wifi).toBe(false);
+    fireEvent.click(within(sheet()).getByText("Bluetooth"));
+    expect(bridge.state().status.bluetooth).toBe(true);
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Mute" }));
+    expect(bridge.state().status.muted).toBe(true);
+    expect(within(screen.getByLabelText("Top bar")).getByLabelText("Muted")).toBeTruthy();
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Unmute" }));
+
+    // A cable, no Wi-Fi radio to switch, no Bluetooth adapter, no backlight and no sound server.
+    act(() => bridge.set_status({}));
+    act(() => {
+      const status = bridge.state().status;
+      Object.assign(status, { network: { kind: "wired", name: "Office", wifi: null }, bluetooth: null, brightness: null, volume: null, power: { suspend: true, restart: false, shutdown: true } });
+      bridge.set_status({});
+    });
+    expect(within(sheet()).getByText("Wired · Office")).toBeTruthy();
+    expect(within(sheet()).queryByText("Bluetooth")).toBeNull();
+    expect(within(sheet()).queryAllByRole("slider")).toHaveLength(0);
+    // Wi-Fi off and nothing connected.
+    act(() => {
+      Object.assign(bridge.state().status, { network: { kind: "none", name: "", wifi: false } });
+      bridge.set_status({});
+    });
+    expect(within(sheet()).getByText("Wi-Fi").closest("button")?.textContent).toBe("Wi-FiOff");
+
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Power" }));
+    expect(screen.getByRole("menuitem", { name: "Restart" }).hasAttribute("disabled") || screen.getByRole("menuitem", { name: "Restart" }).getAttribute("aria-disabled") === "true").toBe(true);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Suspend" }));
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Power" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Shut down" }));
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Power" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
+    expect(bridge.powered).toEqual(["suspend", "shutdown", "log_out"]);
+    // Restart is offered only when allowed.
+    const items = power_menu({ ...bridge.state().status, power: { suspend: true, restart: true, shutdown: true } }, bridge);
+    items.find((item) => item.label === "Restart")?.run();
+    expect(bridge.powered.at(-1)).toBe("restart");
   });
 
   it("starts an app from the launcher's grid and closes on a click on the desktop", () => {

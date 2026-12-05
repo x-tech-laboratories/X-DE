@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { connect, createServer } from "node:net";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { run_session, session_apps } from "../../src/session/session.ts";
+import { app_icon, run_session, session_apps } from "../../src/session/session.ts";
 import { TrustStore } from "../../src/session/trust.ts";
 
 // The session's notification service never reaches the desktop the tests run on: its bus is one that is not there.
@@ -37,8 +37,17 @@ const host_lines = (log: string) => (existsSync(log) ? readFileSync(log, "utf8")
 describe("session_apps", () => {
   it("lists the apps a session offers by their package names, ready to start", () => {
     const { launches, apps } = session_apps([report_app]);
-    expect(apps).toEqual([{ id: "report-app", name: "report-app", home: null, input: ["pointer", "keyboard"], system: false }]);
+    expect(apps).toEqual([{ id: "report-app", name: "report-app", home: null, input: ["pointer", "keyboard"], system: false, icon: null }]);
     expect(launches.get("report-app")?.app_path).toBe(report_app);
+  });
+
+  it("finds the icon an X-app ships in its resources folder", () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-icon-"));
+    mkdirSync(join(folder, "resources"));
+    writeFileSync(join(folder, "resources", "icon.png"), "");
+    expect(app_icon(folder)).toBe(join(folder, "resources", "icon.png"));
+    expect(app_icon(join(folder, "nowhere"))).toBe(join(folder, "resources", "icon.png"));
+    expect(app_icon(report_app)).toBeNull();
   });
 });
 

@@ -190,8 +190,8 @@ function SwitcherCard({ window, system, open, close }: { window: WindowInfo; sys
 function PhoneSheet({ system, bridge, full, close, clock }: { system: SystemState; bridge: ShellBridge; full: boolean; close: () => void; clock: number }) {
   const status = system.status;
   const tiles = [
-    { label: "Wi-Fi", icon: status.network.kind === "none" ? WifiOff : Wifi, on: status.network.kind !== "none", toggle: undefined },
-    { label: "Bluetooth", icon: Bluetooth, on: status.bluetooth, toggle: () => bridge.set_status({ bluetooth: !status.bluetooth }) },
+    { label: "Wi-Fi", icon: status.network.kind === "none" ? WifiOff : Wifi, on: status.network.wifi ?? status.network.kind !== "none", toggle: status.network.wifi === null ? undefined : () => bridge.set_status({ wifi: !status.network.wifi }) },
+    { label: "Bluetooth", icon: Bluetooth, on: status.bluetooth === true, toggle: status.bluetooth === null ? undefined : () => bridge.set_status({ bluetooth: !status.bluetooth }) },
     { label: "Do not disturb", icon: status.do_not_disturb ? BellOff : Bell, on: status.do_not_disturb, toggle: () => bridge.set_status({ do_not_disturb: !status.do_not_disturb }) },
     { label: "Dark theme", icon: status.dark ? Moon : Sun, on: status.dark, toggle: () => bridge.set_status({ dark: !status.dark }) },
   ];
@@ -211,10 +211,10 @@ function PhoneSheet({ system, bridge, full, close, clock }: { system: SystemStat
       {full && (
         <div className="phone_sliders">
           <label>
-            Brightness <input type="range" min={0} max={100} value={status.brightness} onChange={(event) => bridge.set_status({ brightness: Number(event.target.value) })} />
+            Brightness <input type="range" min={1} max={100} value={status.brightness ?? 100} disabled={status.brightness === null} onChange={(event) => bridge.set_status({ brightness: Number(event.target.value) })} />
           </label>
           <label>
-            Volume <input type="range" min={0} max={100} value={status.volume} onChange={(event) => bridge.set_status({ volume: Number(event.target.value) })} />
+            Volume <input type="range" min={0} max={100} value={status.volume ?? 0} disabled={status.volume === null} onChange={(event) => bridge.set_status({ volume: Number(event.target.value) })} />
           </label>
         </div>
       )}
