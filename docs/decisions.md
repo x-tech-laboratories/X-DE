@@ -179,3 +179,49 @@ only through what the compositor offers.
 - A compositor of X-DE's own on wlroots: full control, but a C or Zig codebase to keep, against the aim of making
   everything as easy as a website. It stays the fallback if placement mods turn out to matter, and needs no change to
   the shell.
+
+## Each device class has its own shell layout
+
+The shell's parts (top bar, launcher, sheet, notifications, window switcher, lock screen) are the same pages on every
+device, and each device class lays them out its own way, chosen from the device the system process reports rather
+than from the screen's width. Each layout is a provider, so a mod can replace one whole or add another. See
+[Layouts](shell.md#layouts).
+
+**Why.** A desktop, a phone and Glass differ in input more than in size: a pointer and keyboard, a touchscreen, a side
+touchpad. One page per part keeps the code shared; one layout per device class keeps each fit for its input.
+
+## The desktop has two layouts: dock, or sidebar
+
+Picked in Settings, both under the same top bar (launcher, focused window, clock, status area):
+
+- **Top bar and dock**: pinned and running apps in a dock at the bottom, as macOS and GNOME with a dock do.
+- **Top bar and sidebar**: pinned apps as a grid of icons above a list of the open windows down the left edge, as
+  Firefox lays out its vertical tabs, with an app's windows folded under one row and a collapsed strip of icons.
+
+**Why.** The user's choice: a dock suits few windows and apps used by icon; a sidebar suits many windows, whose
+titles stay readable in a list, as vertical tabs do for many tabs.
+
+**Ruled out.** One bar with a window list in it, as the first draft had: titles get squeezed as windows are opened.
+
+## The phone's navigation is gestures or buttons
+
+Picked in Settings: a gesture handle at the bottom (the default), or a bar with Back, Home and the window switcher.
+
+**Why.** The user's choice. Gestures leave the most of a 720 px tall screen to apps; buttons are easier to find and to
+use with a stylus. Back asks the focused app to go back through the `x-de` module, which X-App's pages answer with
+their own history; native apps get no Back.
+
+## Glass's launcher is a slideshow of apps' home screens
+
+On Glass, every app has a home screen showing its most relevant, up-to-date things, and the launcher shows those home
+screens one at a time as a slideshow. A tap opens the app showing, pinned on its home screen, which stops the
+slideshow; the app's pages are reached from there, and a swipe down on the home screen goes back to the slideshow.
+Settings set the order of the slides, the slide duration, and each app's place: in the slideshow, swipe only (shown
+only when swiped to), or in Other apps, the last slide. See [Glass](shell.md#glass).
+
+**Why.** The user's design. A head-mounted display is glanced at, so the launcher itself should show what each app
+knows rather than its icon, and a slideshow does that with no input at all. Pinning keeps opening an app to one tap,
+on the screen the user was already looking at.
+
+**Ruled out.** A timeline of cards with the clock as home, as Glass's own launcher had and the first draft followed:
+it shows notifications in time order, not what each app knows now.
