@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { SharedHost } from "@x-tech-laboratories/x-webview/host";
+import { SharedHost } from "wpe-node/host";
 import { describe, expect, it } from "vitest";
 
 import { resolve_app } from "../src/apps.ts";
@@ -33,7 +33,7 @@ function host_lines(log: string): unknown[] {
 describe("System", () => {
   it("runs two apps' main code in workers, each in its own session of one host, and detaches each as it quits", async () => {
     const files = scratch();
-    const shared = new SharedHost({ gjs: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
+    const shared = new SharedHost({ host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
     await shared.ready;
     const system = new System(shared, { ...process.env, ELECTRON_RUN_AS_NODE: "1" });
     const apps = ["app-one", "app-two"].map((name) => ({ name, launch: resolve_app(app_named(name)) }));
@@ -60,7 +60,7 @@ describe("System", () => {
 
   it("refuses an app that is already running, and stops the ones that are", async () => {
     const files = scratch();
-    const shared = new SharedHost({ gjs: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
+    const shared = new SharedHost({ host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
     await shared.ready;
     const system = new System(shared, { ...process.env, REPORT_STAY: "1" });
     const launch = resolve_app(app_named("app-staying"));
@@ -83,7 +83,7 @@ describe("x-de run", () => {
     const folders = ["run-one", "run-two"].map(app_named);
     process.env.REPORT_FILE = files.report("%name");
     try {
-      const code = await run(folders, { gjs: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
+      const code = await run(folders, { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
       expect(code).toBe(0);
     } finally {
       delete process.env.REPORT_FILE;
@@ -99,10 +99,10 @@ describe("x-de run", () => {
   });
 
   it("sets the shared host up for the rendering mode asked for", () => {
-    const options = host_options({ X_WEBVIEW_GJS: "/bin/gjs", X_WEBVIEW_RENDERING: "software" });
-    expect(options.gjs).toBe("/bin/gjs");
-    expect(options.environment).toMatchObject({ X_WEBVIEW_RENDERING: "software", WEBKIT_DISABLE_COMPOSITING_MODE: "1", X_WEBVIEW_APP_ID: "x-de" });
-    expect(host_options({}).gjs).toBe("gjs");
+    const options = host_options({ WPE_NODE_HOST: "/bin/wpe-node-host", WPE_NODE_RENDERING: "software" });
+    expect(options.host).toBe("/bin/wpe-node-host");
+    expect(options.environment).toMatchObject({ WPE_NODE_RENDERING: "software", LIBGL_ALWAYS_SOFTWARE: "1", WPE_NODE_APP_ID: "x-de" });
+    expect(host_options({}).host).toBe("wpe-node-host");
   });
 });
 
@@ -115,7 +115,7 @@ describe("x-de run's start", () => {
     process.env.REPORT_FILE = files.report("%name");
     const started = Date.now();
     try {
-      expect(await run([app_named("slow-one")], { gjs: slow_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } })).toBe(0);
+      expect(await run([app_named("slow-one")], { host: slow_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } })).toBe(0);
     } finally {
       delete process.env.REPORT_FILE;
     }
@@ -127,7 +127,7 @@ describe("x-de run's start", () => {
     const files = scratch();
     process.env.REPORT_FILE = files.report("%name");
     try {
-      await expect(run([app_named("doomed-one")], { gjs: process.execPath, environment: process.env })).rejects.toThrow("shared window host stopped before it was ready");
+      await expect(run([app_named("doomed-one")], { host: process.execPath, environment: process.env })).rejects.toThrow("shared window host stopped before it was ready");
     } finally {
       delete process.env.REPORT_FILE;
     }

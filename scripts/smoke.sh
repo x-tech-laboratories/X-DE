@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
-# Runs two apps with `x-de run` in one real window host, on a private Xvfb display and D-Bus so nothing reaches the
-# desktop, and prints whether both loaded in workers with their website data kept apart. Run after `npm run build`.
+# Runs two apps with `x-de run` in one real WPE-Node window host, on WPE's headless display and a private D-Bus so
+# nothing reaches the desktop, and prints whether both loaded in workers with their website data kept apart. Run after
+# `npm run build`. The host comes from WPE-Node's flake unless WPE_NODE_HOST names one.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-display=":$(( 100 + RANDOM % 800 ))"
 scratch=$(mktemp -d)
-
-Xvfb "$display" -screen 0 1280x800x24 -nolisten tcp &
-xvfb_pid=$!
-trap 'kill $xvfb_pid 2>/dev/null || true; rm -rf "$scratch"' EXIT
-sleep 1
+trap 'rm -rf "$scratch"' EXIT
 
 # Two copies of the test app under different names.
 for name in smoke-one smoke-two; do
@@ -18,16 +14,10 @@ for name in smoke-one smoke-two; do
     printf '{ "name": "%s", "version": "1.0.0", "main": "main.mjs", "type": "module" }\n' "$name" > "$scratch/$name/package.json"
 done
 
-# gjs and the GTK 3 and WebKitGTK typelibs from nixpkgs, as X-WebView's Nix wrapper provides them.
-packages=$(nix build --no-link --print-out-paths nixpkgs#gjs nixpkgs#webkitgtk_4_1)
-typelib_folders=""
-for path in $(nix-store -qR $packages); do
-    if [ -d "$path/lib/girepository-1.0" ]; then typelib_folders="$typelib_folders:$path/lib/girepository-1.0"; fi
-done
+host=${WPE_NODE_HOST:-$(nix build --no-link --print-out-paths --accept-flake-config github:WPE-Node/wpe-node#host)/bin/wpe-node-host}
 
-DISPLAY="$display" GDK_BACKEND=x11 WAYLAND_DISPLAY="" XDG_DATA_HOME="$scratch/data" XDG_CACHE_HOME="$scratch/cache" \
-    GI_TYPELIB_PATH="${typelib_folders#:}" X_WEBVIEW_GJS="$(echo "$packages" | grep gjs | head -1)/bin/gjs" \
-    REPORT_FILE="$scratch/%name.json" \
+WPE_DISPLAY=wpe-display-headless XDG_DATA_HOME="$scratch/data" XDG_CACHE_HOME="$scratch/cache" GIO_USE_VFS=local \
+    WPE_NODE_HOST="$host" REPORT_FILE="$scratch/%name.json" \
     dbus-run-session -- timeout 60 node "$root/dist/cli.js" run "$scratch/smoke-one" "$scratch/smoke-two"
 
 node -e '

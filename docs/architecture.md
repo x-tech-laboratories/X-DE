@@ -64,10 +64,11 @@ jobs as options, which is the seam X-DE's driver answers.
 
 ### Where X-DE stands today
 
-X-DE still runs on X-WebView, pinned to a commit: a GJS window host with GTK 3 and WebKitGTK 4.1, a `Backend` that
-X-DE replaces with `worker_backend`, and a `SharedHost` that holds many apps. `src/system.ts` puts these together for
-`x-de run`. When WPE-Node's core has its host daemon and driver API, X-DE depends on core only, implements the driver,
-and drops the multi-app plumbing that core then owns. See the [Roadmap](roadmap.md).
+X-DE runs on WPE-Node's core, from a checkout beside it until `wpe-node` is on npm: the C host program
+`wpe-node-host`, a `Backend` that X-DE replaces with `worker_backend`, and a `SharedHost` that holds many apps.
+`src/system.ts` puts these together for `x-de run`, and `npm run smoke` checks two apps in a real host. Still to come
+from WPE-Node: each app's own Wayland app id inside one shared host, shell windows as layer-shell surfaces, and the
+driver API, which X-DE then implements and drops the multi-app plumbing core owns. See the [Roadmap](roadmap.md).
 
 ### What each platform costs
 

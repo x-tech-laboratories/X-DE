@@ -5,7 +5,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { host_environment, rendering_mode, SharedHost, type SpawnHostOptions } from "@x-tech-laboratories/x-webview/host";
+import { host_environment, rendering_mode, SharedHost, type SpawnHostOptions } from "wpe-node/host";
 
 import { resolve_app } from "./apps.ts";
 import { System } from "./system.ts";
@@ -13,9 +13,9 @@ import { parse_wm_arguments, start_window_manager, wm_usage } from "./wm/command
 
 export const usage = `usage: x-de run <app folder or packaged app launcher>...\n       ${wm_usage.replace("usage: ", "")}`;
 
-// The shared host's own options: X-DE's environment, set up for the rendering mode X_WEBVIEW_RENDERING asks for.
+// The shared host's own options: X-DE's environment, set up for the rendering mode WPE_NODE_RENDERING asks for.
 export function host_options(environment: NodeJS.ProcessEnv): SpawnHostOptions {
-  return { gjs: environment.X_WEBVIEW_GJS ?? "gjs", environment: host_environment(environment, rendering_mode(environment.X_WEBVIEW_RENDERING), "x-de") };
+  return { host: environment.WPE_NODE_HOST ?? "wpe-node-host", environment: host_environment(environment, rendering_mode(environment.WPE_NODE_RENDERING), "x-de") };
 }
 
 // Runs the apps in one host and settles with the highest exit code among them once all have ended.

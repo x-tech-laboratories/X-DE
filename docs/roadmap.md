@@ -14,7 +14,8 @@ Prove that sharing one runtime works and saves what it should.
   `npm run smoke`).
 - X-DE runs on WPE-Node: it depends on WPE-Node's core only, implements the platform driver with its worker app
   runner, and drops the multi-app plumbing core now owns. Done when `npm run smoke` passes and two apps run in one
-  shared host daemon. See [the decision](decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver).
+  shared host daemon. Started: X-DE depends on WPE-Node's core from a checkout beside it, and `npm run smoke` passes
+  with two apps in one `wpe-node-host`; the driver follows WPE-Node's driver API. See [the decision](decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver).
 - The `wpe-node` launcher hands an app to X-DE when X-DE is running, through the driver's launch hand-off.
 - Then X-App apps share one desktop side instead of a worker each, as set out in
   [One X-App desktop side for every X-App app](architecture.md#one-x-app-desktop-side-for-every-x-app-app-planned), and

@@ -9,21 +9,21 @@ import { resolve_app, worker_environment } from "../src/apps.ts";
 
 const report_app = fileURLToPath(new URL("./fixtures/report_app", import.meta.url));
 
-// Lays out a package as X-WebView's wrap_app does: bin/<name>, lib/<name> and, if asked, share/x-webview/preloads.
+// Lays out a package as WPE-Node's wrap_app does: bin/<name>, lib/<name> and, if asked, share/wpe-node/preloads.
 function packaged_app(with_preloads: boolean): string {
   const root = mkdtempSync(join(tmpdir(), "x-de-packaged-"));
   mkdirSync(join(root, "bin"));
   mkdirSync(join(root, "lib", "x-sample-desktop"), { recursive: true });
   writeFileSync(join(root, "bin", "x-sample-desktop"), "#!/bin/sh\n");
   writeFileSync(join(root, "lib", "x-sample-desktop", "package.json"), JSON.stringify({ name: "x-sample", productName: "X-Sample", main: "main.js" }));
-  if (with_preloads) mkdirSync(join(root, "share", "x-webview", "preloads"), { recursive: true });
+  if (with_preloads) mkdirSync(join(root, "share", "wpe-node", "preloads"), { recursive: true });
   return root;
 }
 
 describe("resolve_app", () => {
-  it("runs an app folder as the x-webview command would, named by its package", () => {
+  it("runs an app folder as the wpe-node command would, named by its package", () => {
     const launch = resolve_app(report_app);
-    expect(launch).toEqual({ id: "report-app", name: "report-app", app_path: report_app, args: [report_app], environment: { X_WEBVIEW_APP_PATH: report_app } });
+    expect(launch).toEqual({ id: "report-app", name: "report-app", app_path: report_app, args: [report_app], environment: { WPE_NODE_APP_PATH: report_app } });
   });
 
   it("finds a packaged app's folder, launcher and prebuilt preloads from its launcher", () => {
@@ -36,17 +36,17 @@ describe("resolve_app", () => {
       app_path,
       args: [],
       environment: {
-        X_WEBVIEW_PACKAGED_APP: app_path,
-        X_WEBVIEW_APP_PATH: app_path,
-        X_WEBVIEW_LAUNCHER: join(root, "bin", "x-sample-desktop"),
-        X_WEBVIEW_PRELOADS: join(root, "share", "x-webview", "preloads"),
+        WPE_NODE_PACKAGED_APP: app_path,
+        WPE_NODE_APP_PATH: app_path,
+        WPE_NODE_LAUNCHER: join(root, "bin", "x-sample-desktop"),
+        WPE_NODE_PRELOADS: join(root, "share", "wpe-node", "preloads"),
       },
     });
   });
 
   it("leaves the preloads out when the package has none", () => {
     const root = packaged_app(false);
-    expect(resolve_app(join(root, "bin", "x-sample-desktop")).environment.X_WEBVIEW_PRELOADS).toBeUndefined();
+    expect(resolve_app(join(root, "bin", "x-sample-desktop")).environment.WPE_NODE_PRELOADS).toBeUndefined();
   });
 
   it("takes a file outside a package's bin as the app's main", () => {
@@ -57,8 +57,8 @@ describe("resolve_app", () => {
 
 describe("worker_environment", () => {
   it("gives the app X-DE's variables, without the ones that would make it take itself for X-DE or another app", () => {
-    const base = { PATH: "/bin", ELECTRON_RUN_AS_NODE: "1", X_WEBVIEW_PACKAGED_APP: "/other", X_WEBVIEW_PRELOADS: "/other/preloads", UNSET: undefined };
+    const base = { PATH: "/bin", ELECTRON_RUN_AS_NODE: "1", WPE_NODE_PACKAGED_APP: "/other", WPE_NODE_PRELOADS: "/other/preloads", UNSET: undefined };
     const environment = worker_environment(base, resolve_app(report_app));
-    expect(environment).toEqual({ PATH: "/bin", X_WEBVIEW_APP_PATH: report_app });
+    expect(environment).toEqual({ PATH: "/bin", WPE_NODE_APP_PATH: report_app });
   });
 });

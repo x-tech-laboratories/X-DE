@@ -16,6 +16,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # wpe-node is not on npm yet, so X-DE depends on a WPE-Node checkout beside it, pinned here.
+      - name: WPE-Node beside X-DE
+        run: |
+          git clone --quiet https://github.com/WPE-Node/wpe-node ../X-WebView
+          git -C ../X-WebView checkout --quiet 5591ae6e3c2a06c5d466b423e91e79774953634d
+          (cd ../X-WebView && npm ci && npm run build -w packages/core)
       - run: npm ci
       - run: npm run build
       - run: npm run coverage

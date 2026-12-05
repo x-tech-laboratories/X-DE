@@ -2,8 +2,8 @@
 
 import { MessageChannel, Worker } from "node:worker_threads";
 
-import type { SharedHost } from "@x-tech-laboratories/x-webview/host";
-import { serve_port } from "@x-tech-laboratories/x-webview/worker";
+import type { SharedHost } from "wpe-node/host";
+import { serve_port } from "wpe-node/worker";
 
 import { worker_environment, type AppLaunch } from "./apps.ts";
 

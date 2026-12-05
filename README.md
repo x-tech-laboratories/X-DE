@@ -36,16 +36,18 @@ npm run build
 node dist/cli.js run <app>...
 ```
 
-X-DE runs on X-WebView until WPE-Node's core is ready; see [the
-decision](docs/decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver). `x-de run` starts one X-WebView window
-host and runs each app in it, its main code in a worker of X-DE's process, until every app has ended. An app is an
-Electron app's folder, or a packaged app's launcher as X-WebView's `wrap_app` builds it, such as
-`/run/current-system/sw/bin/x-tasks-desktop`. X-DE needs what X-WebView needs: `gjs` with the GTK 3 and WebKitGTK 4.1
-typelibs, found through `X_WEBVIEW_GJS` and `GI_TYPELIB_PATH`; `X_WEBVIEW_RENDERING` picks the rendering mode for every
-app.
+X-DE runs on [WPE-Node](https://github.com/WPE-Node/wpe-node); see [the
+decision](docs/decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver). `wpe-node` is not on npm yet, so X-DE
+depends on a WPE-Node checkout beside it, at `../X-WebView` (the folder keeps its old name): run `npm ci` and
+`npm run build -w packages/core` there before `npm install` here. `x-de run` starts one WPE-Node window host
+(`wpe-node-host`) and runs each app in it, its main code in a worker of X-DE's process, until every app has ended. An
+app is an Electron app's folder, or a packaged app's launcher as WPE-Node's `wrap_app` builds it, such as
+`/run/current-system/sw/bin/x-tasks-desktop`. `WPE_NODE_HOST` names the host program (`nix build
+github:WPE-Node/wpe-node#host`), `WPE_NODE_RENDERING` picks the rendering mode for every app, and `WPE_DISPLAY` picks
+WPE's display: Wayland by default, so run X-DE under a Wayland compositor, such as river nested.
 
-`npm test` runs the tests against a stand-in window host. `npm run smoke` runs two apps in a real window host on a
-private Xvfb display, and checks that both load in workers and keep their website data apart.
+`npm test` runs the tests against a stand-in window host. `npm run smoke` runs two apps in a real WPE-Node host on WPE's
+headless display, and checks that both load in workers and keep their website data apart.
 
 ## The window manager
 
@@ -92,7 +94,7 @@ The source is [docs/layer-map.drawio](docs/layer-map.drawio), editable in draw.i
 | Project    | Role in X-DE                                                                  |
 | ---------- | ----------------------------------------------------------------------------- |
 | WPE-Node   | The runtime: Electron's API on WPE WebKit, with X-DE as its platform driver   |
-| X-WebView  | WPE-Node's predecessor, which X-DE runs on until WPE-Node's core is ready      |
+| X-WebView  | WPE-Node's predecessor; X-DE ran on it until December 2026                     |
 | X-App      | The app base every X-DE app is built on, and the shell's widgets and plugins  |
 | Halon      | The system theme: tokens and widget styles for the shell and every app        |
 

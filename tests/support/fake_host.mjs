@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Stands in for X-WebView's GJS window host in tests: serves many apps, each attached as a session whose messages are
+// Stands in for WPE-Node's window host (wpe-node-host) in tests: serves many apps, each attached as a session whose messages are
 // wrapped with its id, and logs every line it gets to FAKE_HOST_LOG.
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
