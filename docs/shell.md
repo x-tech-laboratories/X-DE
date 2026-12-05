@@ -443,7 +443,11 @@ notification away, as dismissing it does, which the app hears as closed. A tray 
 area, its icon read into the page by the system process; a click goes to the app, or opens the item's menu when it has
 one, as the right button always does. The menu is a panel of its own dropping from the top bar, sized to its entries,
 and choosing an entry tells the app which. When an app ends its tray items go, and its notifications stay in the list
-with no app to hear them. The phone's layout and Glass on X-DE are still to come.
+with no app to hear them. Programs that notify the way Linux desktops expect, through the
+`org.freedesktop.Notifications` service on the session bus, reach the shell the same way, since X-DE's system process
+serves that service: notify-send, X-App's daemons (X-Tasks' reminders among them) and any other program. Their actions
+become the notification's buttons, a click invokes the `default` action when there is one, and closing it sends
+`NotificationClosed`. A desktop that already has a notification service keeps it, and X-DE says so in its log. The phone's layout and Glass on X-DE are still to come.
 
 ## Mods
 

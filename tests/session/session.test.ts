@@ -1,4 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +8,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { run_session, session_apps } from "../../src/session/session.ts";
+
+// The session's notification service never reaches the desktop the tests run on: its bus is one that is not there.
+process.env.DBUS_SESSION_BUS_ADDRESS = `unix:path=${join(tmpdir(), "x-de-no-bus", "bus")}`;
 
 const report_app = fileURLToPath(new URL("../fixtures/report_app", import.meta.url));
 const notify_app = fileURLToPath(new URL("../fixtures/notify_app", import.meta.url));
@@ -103,7 +108,7 @@ describe("run_session", () => {
     console.error = (...parts: unknown[]) => void errors.push(parts.join(" "));
     try {
       const ended = run_session([report_app], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: join(folder, "host.log") } });
-      await until(() => errors.length >= 2);
+      await until(() => errors.some((error) => error.includes("another app runner answers")) && errors.some((error) => error.includes("another daemon runner answers")));
       expect(errors.join("\n")).toContain("another app runner answers");
       expect(errors.join("\n")).toContain("another daemon runner answers");
       process.emit("SIGTERM");
@@ -138,6 +143,41 @@ describe("run_session", () => {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
       }
+      server.close();
+    }
+  });
+
+  it("shows notifications programs send on the session bus, and tells them when they close", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const runtime = join(folder, "runtime");
+    mkdirSync(join(runtime, "x-de"), { recursive: true });
+    const server = createServer(() => undefined);
+    server.listen(join(runtime, "x-de", "wm.sock"));
+    const daemon = spawn("dbus-daemon", ["--session", "--nofork", "--print-address=1", `--address=unix:path=${join(folder, "bus")}`], { stdio: ["ignore", "pipe", "inherit"] });
+    const address = await new Promise<string>((resolve) => daemon.stdout?.once("data", (data: Buffer) => resolve(data.toString().trim())));
+    const saved = { runtime: process.env.XDG_RUNTIME_DIR, bus: process.env.DBUS_SESSION_BUS_ADDRESS };
+    process.env.XDG_RUNTIME_DIR = runtime;
+    process.env.DBUS_SESSION_BUS_ADDRESS = address;
+    const dbus = createRequire(import.meta.url)("dbus-next") as typeof import("dbus-next");
+    const client = dbus.sessionBus({ busAddress: address });
+    try {
+      const ended = run_session([report_app], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: join(folder, "host.log") } });
+      const owner = async () => (await (await client.getProxyObject("org.freedesktop.DBus", "/org/freedesktop/DBus")).getInterface("org.freedesktop.DBus").NameHasOwner!("org.freedesktop.Notifications")) as boolean;
+      while (!(await owner())) await new Promise((resolve) => setTimeout(resolve, 20));
+      const notifications = (await client.getProxyObject("org.freedesktop.Notifications", "/org/freedesktop/Notifications")).getInterface("org.freedesktop.Notifications");
+      const closed: number[] = [];
+      notifications.on("NotificationClosed", (id: number) => closed.push(id));
+      const id = (await notifications.Notify!("report-app", 0, "", "Backup finished", "All checked", [], {}, -1)) as number;
+      // The sender closes it; the shell takes it away and says so, and the bus tells the sender.
+      await notifications.CloseNotification!(id);
+      await until(() => closed.includes(id));
+      process.emit("SIGTERM");
+      await ended;
+    } finally {
+      client.disconnect();
+      daemon.kill();
+      process.env.XDG_RUNTIME_DIR = saved.runtime;
+      process.env.DBUS_SESSION_BUS_ADDRESS = saved.bus;
       server.close();
     }
   });

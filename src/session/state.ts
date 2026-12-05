@@ -120,18 +120,19 @@ export class SessionState {
   }
 
   /** A request from an app's platform driver: a notification to show or close, or a tray item to make, change or
-   *  remove. */
-  app_request(app_id: string, request: DriverRequest, reply: (event: DriverEvent) => void): void {
+   *  remove. `client` keeps apart requests from different senders for one app, such as the app's window and its
+   *  daemon on the session bus; it is the app's id unless given. */
+  app_request(app_id: string, request: DriverRequest, reply: (event: DriverEvent) => void, client = app_id): void {
     if ("notification" in request) {
       if (request.notification === "show") {
         const { spec } = request;
-        const id = `${app_id}/${spec.id}`;
+        const id = `${client}/${spec.id}`;
         const notice: Notice = { id, app_id, title: spec.title, body: spec.body, at: Date.now(), read: false, ...(spec.actions.length > 0 ? { actions: spec.actions } : {}) };
         this.#notices = [notice, ...this.#notices.filter((shown) => shown.id !== id)];
         this.#notice_replies.set(id, { id: spec.id, reply });
         reply({ notification: spec.id, event: "shown" });
         if (!this.#status.do_not_disturb) this.#pop(id);
-      } else this.#close_notice(`${app_id}/${request.id}`);
+      } else this.#close_notice(`${client}/${request.id}`);
     } else {
       const id = `${app_id}/${request.tray === "destroy" ? request.id : request.spec.id}`;
       if (request.tray === "destroy") {

@@ -10,6 +10,7 @@ import { SharedHost, type SpawnHostOptions } from "wpe-node/host";
 import { resolve_app, type AppLaunch } from "../apps.ts";
 import type { AppInfo } from "../shell/bridge.ts";
 import { System, type DesktopServices } from "../system.ts";
+import { serve_notify_bus } from "../notify_bus.ts";
 import type { DriverEvent } from "../driver/protocol.ts";
 import { launch_socket_path, serve_launches } from "./launches.ts";
 import { serve_lines, type LineServer } from "./line_server.ts";
@@ -90,6 +91,20 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
     system.open(launch);
   });
 
+  // Programs that notify through the session bus, X-App's daemons among them, reach the shell the same way, each kept
+  // apart from its app's window by a client name of its own.
+  const app_named = (name: string) => apps.find((app) => app.id === name || app.name.toLowerCase() === name.toLowerCase())?.id ?? name;
+  const notify_bus = await serve_notify_bus({
+    request(app_name, request, reply) {
+      const client = `bus:${app_name}`;
+      replies.set(client, reply);
+      tell_shell({ app_request: { app_id: app_named(app_name), request, client } });
+    },
+  }).catch((error: unknown) => {
+    console.error(`[x-de] no notification service on the session bus: ${error instanceof Error ? error.message : String(error)}`);
+    return undefined;
+  });
+  if (notify_bus === null) console.error("[x-de] another notification service runs on the session bus; programs' notifications go there");
   // The apps the session offers are the ones the user trusts to run as workers, until apps can be marked trusted.
   const socket = launch_socket_path(process.env);
   const launch_server: LineServer | null = socket
@@ -107,6 +122,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
     launch_server?.close();
+    notify_bus?.close();
     daemon_server?.close();
     connection.end();
     port1.close();

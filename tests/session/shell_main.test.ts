@@ -99,7 +99,7 @@ describe("run_shell", () => {
     expect(bar?.loaded).toEqual(["/pages/surface.html", { query: { surface: "bar" } }]);
 
     // Every surface hears the window manager's view.
-    await until(() => (bar?.sent.length ?? 0) > 0);
+    await until(() => (bar?.sent.length ?? 0) > 0 && (fake.handlers.get("x-de:state")?.() as { windows: unknown[] }).windows.length > 0);
     const state = fake.handlers.get("x-de:state")?.() as { windows: { title: string }[] };
     expect(state.windows.map((window) => window.title)).toEqual(["Terminal"]);
 
