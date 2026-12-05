@@ -281,6 +281,26 @@ describe("SessionState", () => {
   });
 });
 
+describe("SessionState and the appearance", () => {
+  it("keeps the theme and do not disturb as settings, and pops nothing up while do not disturb is on", async () => {
+    const saved: boolean[] = [];
+    const state = new SessionState({ device: { class: "desktop", width: 1, height: 1 }, apps: [], send: () => undefined, launch: () => undefined, save: (settings) => saved.push(settings.appearance.dark) });
+    state.call("set_status", [{ dark: true }]);
+    expect(state.state().status.dark).toBe(true);
+    expect(state.state().settings.appearance.dark).toBe(true);
+    state.call("set_status", [{ volume: 10 }]);
+    expect(saved).toEqual([true]);
+    expect(state.state().status.volume).toBe(10);
+    state.call("set_status", [{ do_not_disturb: true }]);
+    expect(state.state().status).toMatchObject({ dark: true, do_not_disturb: true });
+    state.app_request("x-tasks", { notification: "show", spec: { id: 1, title: "Due", body: "", silent: false, urgency: "normal", actions: [] } }, () => undefined);
+    expect(state.state().popups).toEqual([]);
+    expect(state.state().notices).toHaveLength(1);
+    // Without a file dialog there is no picture to pick.
+    expect(await state.call("pick_image", [])).toBeNull();
+  });
+});
+
 describe("SessionState and the Settings app", () => {
   it("keeps every change to the settings, and asks the system to stop trusting an app", () => {
     const saved: string[] = [];

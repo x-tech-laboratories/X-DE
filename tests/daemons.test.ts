@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -97,7 +97,9 @@ describe("DaemonRunner", () => {
   it("logs why a daemon failed as it started", async () => {
     const { runner, run } = setup();
     expect(await runner.answer(run("daemon_broken.mjs"))).toEqual({ started: true });
+    // The worker writes its failure to the log a moment after it ends, so the test waits for the words themselves.
     await until(() => runner.sockets.length === 0);
+    await until(() => existsSync(run().log_file) && readFileSync(run().log_file, "utf8").includes("no database given"));
     expect(readFileSync(run().log_file, "utf8")).toContain("no database given");
   });
 

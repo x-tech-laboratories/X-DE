@@ -293,6 +293,11 @@ export class StandInBridge implements ShellBridge {
     this.change({ settings: change(this.current.settings) });
   }
 
+  /** The preview has no file dialog. */
+  pick_image(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
+
   untrust(app_id: string): void {
     this.change({ trusted: this.current.trusted.filter((app) => app.id !== app_id) });
   }

@@ -128,6 +128,26 @@ describe("the Settings app", () => {
     expect(settings().glass.order.slice(0, 2)).toEqual(["x-tasks", "clock"]);
   });
 
+  it("sets the theme, do not disturb and the wallpaper", async () => {
+    const { settings, flip, pick } = setup();
+    flip("Dark theme");
+    flip("Do not disturb");
+    expect(settings().appearance).toMatchObject({ dark: true, do_not_disturb: true });
+    act(() => void fireEvent.click(screen.getByRole("radio", { name: "#1e3a5f" })));
+    expect(settings().appearance.wallpaper.color).toBe("#1e3a5f");
+    const path = screen.getByLabelText("Wallpaper picture");
+    act(() => {
+      fireEvent.change(path, { target: { value: " /pictures/hills.png " } });
+      fireEvent.blur(path);
+    });
+    expect(settings().appearance.wallpaper.image).toBe("/pictures/hills.png");
+    pick("Picture fit", "center");
+    expect(settings().appearance.wallpaper.fit).toBe("center");
+    // The preview has no file dialog, so Browse leaves the picture as it is.
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Browse…" })));
+    expect(settings().appearance.wallpaper.image).toBe("/pictures/hills.png");
+  });
+
   it("lists the trusted apps, and stops trusting one", () => {
     const { bridge } = setup();
     expect(screen.getByText("(not installed there now)", { exact: false })).toBeTruthy();

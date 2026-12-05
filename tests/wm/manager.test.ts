@@ -42,6 +42,31 @@ function setup(device: "desktop" | "phone" | "glass" = "desktop", tiling: number
   return { backend, manager, events: backend.events };
 }
 
+describe("WindowManager reservations", () => {
+  it("keeps a strip the shell reserves clear of windows, on top of river's own area, and gives it back", () => {
+    const { manager, events } = setup();
+    manager.run("reserve right 280");
+    expect(manager.snapshot.area).toEqual({ x: 0, y: 32, width: 1000, height: 688 });
+    // River's area changing keeps the reservation.
+    events.area({ x: 0, y: 32, width: 1280, height: 620 });
+    expect(manager.snapshot.area).toEqual({ x: 0, y: 32, width: 1000, height: 620 });
+    manager.run("reserve left 48");
+    manager.run("reserve top 10");
+    manager.run("reserve bottom 10");
+    expect(manager.snapshot.area).toEqual({ x: 48, y: 42, width: 952, height: 600 });
+    manager.run("reserve right 0");
+    manager.run("reserve left nonsense");
+    manager.run("reserve top 0");
+    manager.run("reserve bottom 0");
+    expect(manager.snapshot.area).toEqual({ x: 0, y: 32, width: 1280, height: 620 });
+    expect(() => manager.run("reserve middle 5")).toThrow("Unknown edge: middle");
+    // Before river says its area, the output's is used.
+    const fresh = new WindowManager(new FakeBackend(), "desktop", { tiling: [1] });
+    fresh.run("reserve right 100");
+    expect(fresh.snapshot.area.width).toBeGreaterThan(0);
+  });
+});
+
 describe("WindowManager", () => {
   it("binds the desktop's keys and none on a phone", () => {
     expect(setup().backend.bindings).toEqual(default_bindings());

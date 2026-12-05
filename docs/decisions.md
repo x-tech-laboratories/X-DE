@@ -408,3 +408,15 @@ The shell's settings were lost with each session, and the trust list could be ch
 - A setting changed from outside, by editing the file while the session runs, is overwritten by the shell's next
   change; the file is read only at start.
 
+## The widget sidebar reserves its strip through the window manager
+
+The widget sidebar ignores the space other layer-shell surfaces keep and runs from under the top bar to the screen's
+foot; the shell tells X-DE's window manager to keep its strip clear of windows with `reserve <edge> <width>`, which the
+window manager takes off river's area. The dock, the sheet and the overview are placed beside it.
+
+**Why.** River applies the space the surfaces of one layer keep in an order that changed from session to session, so
+the dock sometimes cut the sidebar short and the sidebar sometimes cut the top bar short. The window manager is X-DE's
+own, so asking it is exact every time.
+
+**Costs accepted.** A window manager other than X-DE's would not hear the reservation, and windows would go under the
+sidebar there.

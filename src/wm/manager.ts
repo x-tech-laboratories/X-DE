@@ -98,12 +98,19 @@ export function resized(start: Rect, edges: number, dx: number, dy: number): Rec
 
 export type ManagerListener = (state: WmState) => void;
 
+type Edge = "left" | "right" | "top" | "bottom";
+
 export class WindowManager {
   private state: WmState;
   private readonly backend: WindowBackend;
   private readonly listeners = new Set<ManagerListener>();
   private readonly shell_commands = new Set<(command: string) => void>();
   private moving: { id: number; start: Rect; edges: number } | null = null;
+  /** The area river leaves after the layer-shell surfaces' space, before the shell's own reservations. */
+  private river_area: Rect | null = null;
+  /** Strips the shell keeps clear of windows itself, by edge, such as the widget sidebar's: a surface that ignores the
+   *  others' space, so it always runs from the bar to the screen's foot, whatever order river keeps the zones in. */
+  private reserved: Record<Edge, number> = { left: 0, right: 0, top: 0, bottom: 0 };
   private readonly log: (event: string, data?: object) => void;
 
   constructor(backend: WindowBackend, device: DeviceClass, options: { tiling?: number[]; bindings?: Binding[]; log?: (event: string, data?: object) => void } = {}) {
@@ -170,6 +177,12 @@ export class WindowManager {
         return;
       case "exit":
         return this.backend.exit();
+      case "reserve": {
+        // `reserve right 280` keeps a strip of the right edge clear of windows; 0 gives it back.
+        if (!(argument === "left" || argument === "right" || argument === "top" || argument === "bottom")) throw new Error(`Unknown edge: ${argument}`);
+        this.reserved = { ...this.reserved, [argument]: Math.max(0, Number(third) || 0) };
+        return this.change({ area: this.usable() });
+      }
       case "shell":
         for (const listener of this.shell_commands) listener(argument ?? "");
         return;
@@ -271,8 +284,14 @@ export class WindowManager {
           this.edit(id, { float_rect: { ...window.float_rect, width, height } }, false);
         }
       },
-      output: (rect) => this.change({ output: rect, area: rect }),
-      area: (rect) => this.change({ area: rect }),
+      output: (rect) => {
+        this.river_area = rect;
+        this.change({ output: rect, area: this.usable() });
+      },
+      area: (rect) => {
+        this.river_area = rect;
+        this.change({ area: this.usable() });
+      },
       interaction: (id) => this.focus(id),
       fullscreen: (id, on) => this.edit(id, { fullscreen: on }),
       maximize: (id, on) => this.set_maximized(id, on),
@@ -299,6 +318,13 @@ export class WindowManager {
     if (!window.float_rect || !window.floating) this.edit(id, { floating: true, float_rect: window.float_rect ?? current, maximized: false });
     this.moving = { id, start: this.window(id)?.float_rect ?? current, edges };
     this.backend.start_move(id);
+  }
+
+  /** River's area less the strips the shell reserved; the output's whole area before river says. */
+  private usable(): Rect {
+    const area = this.river_area ?? this.state.output;
+    const { left, right, top, bottom } = this.reserved;
+    return { x: area.x + left, y: area.y + top, width: Math.max(1, area.width - left - right), height: Math.max(1, area.height - top - bottom) };
   }
 
   private window(id: number): WmWindow | undefined {

@@ -72,4 +72,5 @@ export class RemoteBridge implements ShellBridge {
   back() { this.#call("back"); }
   peek_widgets(on: boolean) { this.#call("peek_widgets", on); }
   untrust(app_id: string) { this.#call("untrust", app_id); }
+  pick_image(): Promise<string | null> { return this.#channel.call("pick_image", []).then((path) => (typeof path === "string" ? path : null)); }
 }

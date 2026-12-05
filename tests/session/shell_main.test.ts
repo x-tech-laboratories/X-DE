@@ -67,7 +67,14 @@ const fake = vi.hoisted(() => {
       this.listeners.push(listener);
     },
   };
-  return { FakeWindow, handlers, posted, port_listeners, parent_port, wpe_node };
+  // WPE-Node's file dialog: answers with a picture, or fails as a desktop without a portal does.
+  const dialog = {
+    answer: { canceled: false, filePaths: ["/pictures/hills.png"] } as { canceled: boolean; filePaths: string[] } | Error,
+    showOpenDialog() {
+      return this.answer instanceof Error ? Promise.reject(this.answer) : Promise.resolve(this.answer);
+    },
+  };
+  return { FakeWindow, handlers, posted, port_listeners, parent_port, wpe_node, dialog };
 });
 
 vi.mock("node:worker_threads", async (original) => ({ ...(await original<object>()), parentPort: fake.parent_port }));
@@ -78,6 +85,7 @@ vi.mock("wpe-node/electron", () => ({
   ipcMain: { handle: (channel: string, handler: (...args: unknown[]) => unknown) => fake.handlers.set(channel, handler) },
   BrowserWindow: fake.FakeWindow,
   wpeNode: fake.wpe_node,
+  dialog: fake.dialog,
 }));
 
 import type { ShellSettings } from "../../src/shell/settings.ts";
@@ -103,7 +111,7 @@ describe("run_shell", () => {
 
     await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path });
     // The parts open at once, the top bar first, so it keeps its space first.
-    expect(open_names()).toEqual(["X-DE bar", "X-DE dock", "X-DE widgets", "X-DE corner_top_left"]);
+    expect(open_names()).toEqual(["X-DE bar", "X-DE background", "X-DE widgets", "X-DE dock", "X-DE corner_top_left"]);
     const bar = fake.FakeWindow.all[0];
     expect(bar?.options).toMatchObject({ width: 1600, height: 32, transparent: true, wpeNode: { shell: { role: "layer", namespace: "x-de-shell", anchor: ["top", "left", "right"] } }, webPreferences: { preload: "/preload.js" } });
     expect(bar?.loaded).toEqual(["/pages/surface.html", { query: { surface: "bar" } }]);
@@ -137,8 +145,11 @@ describe("run_shell", () => {
     call?.({}, "set_settings", [{ ...before, desktop: { ...before.desktop, widgets: { ...before.desktop.widgets, collapsed: true } } }]);
     call?.({}, "peek_widgets", [true]);
     expect(widgets?.destroyed).toBe(false);
-    expect(widgets?.sizes).toEqual([[48, 900], [280, 900]]);
-    expect(widgets?.layers.at(-1)).toMatchObject({ layer: "top", exclusive_zone: 48 });
+    expect(widgets?.sizes).toEqual([[48, 868], [280, 868]]);
+    expect(widgets?.layers.at(-1)).toMatchObject({ layer: "top", exclusive_zone: -1 });
+    // The window manager keeps the collapsed strip clear of windows, not the widened sidebar.
+    await until(() => received.includes("reserve right 48"));
+    expect(received).toContain("reserve right 280");
     // A changed layout opens the sidebar in place of the dock; a closed surface opens again on the next change.
     const read_state = fake.handlers.get("x-de:state");
     if (!read_state) throw new Error("no state handler");
@@ -212,6 +223,16 @@ describe("run_shell", () => {
     expect(JSON.parse(readFileSync(settings_file, "utf8")).phone.navigation).toBe("buttons");
     const heard = window?.sent.at(-1) as { settings: ShellSettings } | undefined;
     expect(heard?.settings.phone.navigation).toBe("buttons");
+
+    // A wallpaper picture through the file dialog: the path chosen, none when cancelled, none without a dialog.
+    expect(await call("pick_image")).toBe("/pictures/hills.png");
+    fake.dialog.answer = { canceled: true, filePaths: [] };
+    expect(await call("pick_image")).toBeNull();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    fake.dialog.answer = new Error("no portal");
+    expect(await call("pick_image")).toBeNull();
+    expect(errors.mock.calls[0]?.[0]).toContain("no file dialog");
+    errors.mockRestore();
 
     call("untrust", ["x-notes"]);
     expect(fake.posted).toContainEqual({ untrust: "x-notes" });

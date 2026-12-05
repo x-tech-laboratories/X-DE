@@ -8,6 +8,7 @@ import { use_countdown, use_now } from "@x-tech-laboratories/x-app/web/react/tim
 import { Clock, StickyNote, Timer, type LucideIcon } from "lucide-react";
 
 import type { PlacedWidget, WidgetKind } from "../settings.ts";
+import { clock_time, long_date } from "../format.ts";
 
 export interface WidgetProps {
   widget: PlacedWidget;
@@ -25,8 +26,8 @@ export function ClockWidget() {
   const now = use_now(1000);
   return (
     <div className="widget_clock">
-      <span className="widget_clock_time">{now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
-      <span className="desk_detail">{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</span>
+      <span className="widget_clock_time">{clock_time(now)}</span>
+      <span className="desk_detail">{long_date(now)}</span>
     </div>
   );
 }

@@ -196,3 +196,10 @@
 
 /* The lock screen covers the whole desktop, as the session lock does on X-DE. */
 .desk_lock { position: absolute; inset: 0; z-index: 20; }
+
+/* The wallpaper: a colour, and a picture over it, fitted as the settings say. */
+.desk_background { position: absolute; inset: 0; overflow: hidden; }
+.desk_background_image { width: 100%; height: 100%; display: block; }
+.desk_background_cover { object-fit: cover; }
+.desk_background_contain { object-fit: contain; }
+.desk_background_center { object-fit: none; }

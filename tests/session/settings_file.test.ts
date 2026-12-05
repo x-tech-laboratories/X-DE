@@ -52,6 +52,11 @@ describe("settings_from", () => {
     expect(settings.glass.slide_seconds).toBe(8);
   });
 
+  it("keeps a wallpaper's colour only when it is one, and a fit only when the shell has it", () => {
+    expect(settings_from({ appearance: { dark: true, wallpaper: { color: "#123456", image: "/p.png", fit: "contain" } } }).appearance).toEqual({ dark: true, do_not_disturb: false, wallpaper: { color: "#123456", image: "/p.png", fit: "contain" } });
+    expect(settings_from({ appearance: { wallpaper: { color: "red; background: url(x)", fit: "tile" } } }).appearance.wallpaper).toEqual({ color: "#cbd5e1", image: "", fit: "cover" });
+  });
+
   it("keeps the default tabs when none kept is whole, and a bad navigation or layout gives way", () => {
     const settings = settings_from({ desktop: { layout: "grid", widgets: { tabs: [] } }, phone: { navigation: "voice" }, glass: { unpin_after_seconds: "soon" } });
     expect(settings.desktop.layout).toBe("dock");

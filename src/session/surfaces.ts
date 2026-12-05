@@ -16,7 +16,7 @@ export interface LayerSettings {
   margin?: [number, number, number, number];
 }
 
-export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
+export type SurfaceName = "background" | "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
 
 export interface Surface {
   name: SurfaceName;
@@ -55,13 +55,34 @@ export function tray_menu_rows(menu: TrayMenuItem[]): number {
 const popup_height = 124;
 const tray_row_height = 32;
 
+/** The strip of the screen's edge the widget sidebar keeps clear of windows: its width, or its tab icons' collapsed;
+ *  none while hidden. The window manager is told it with `reserve <edge> <width>`. */
+export function widget_reserve(settings: ShellSettings): { edge: "left" | "right"; width: number } {
+  const widgets = settings.desktop.widgets;
+  return { edge: widgets.edge, width: widgets.shown ? (widgets.collapsed ? collapsed_width : widgets.width) : 0 };
+}
+
 /** The surfaces the desktop shows now, the panel's last so it opens over the others. `peek` is the pointer over the
  *  collapsed widget sidebar, which widens it over the windows without moving them. */
 export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: DeviceInfo, peek = false, showing: Showing = { popups: 0, tray_rows: 0 }): Surface[] {
   const desktop = settings.desktop;
   const surfaces: Surface[] = [
     { name: "bar", width: device.width, height: bar_height, layer: { layer: "top", anchor: ["top", "left", "right"], exclusive_zone: bar_height, keyboard: "none" } },
+    // The wallpaper fills the screen under everything, the space other surfaces keep included. It has a layer of its
+    // own, so opening after the bar costs the bar nothing.
+    { name: "background", width: device.width, height: device.height, layer: { layer: "background", anchor: ["top", "bottom", "left", "right"], exclusive_zone: -1, keyboard: "none" } },
   ];
+
+  // The widget sidebar runs from under the bar to the screen's foot whatever space the other surfaces keep, since river
+  // applies the zones of one layer in an order X-DE cannot set; it keeps its strip clear of windows through the window
+  // manager instead (see widget_reserve). Collapsed, the strip is its tab icons'; under the pointer it widens over the
+  // windows, as a surface changed in place.
+  const widgets = desktop.widgets;
+  const reserve = widget_reserve(settings);
+  if (widgets.shown) {
+    const width = widgets.collapsed && !(peek && widgets.widen_on_hover) ? collapsed_width : widgets.width;
+    surfaces.push({ name: "widgets", width, height: device.height - bar_height, layer: { layer: "top", anchor: [widgets.edge, "top", "bottom"], exclusive_zone: -1, keyboard: "on_demand", margin: [bar_height, 0, 0, 0] } });
+  }
 
   let side_width = 0;
   if (desktop.layout === "dock") {
@@ -69,23 +90,14 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
     const edge = desktop.dock.edge;
     const across: LayerSettings["anchor"] = edge === "bottom" ? ["bottom", "left", "right"] : [edge, "top", "bottom"];
     const zone = desktop.dock.autohide ? 0 : size;
-    surfaces.push({ name: "dock", width: edge === "bottom" ? device.width : size, height: edge === "bottom" ? size : device.height, layer: { layer: "top", anchor: across, exclusive_zone: zone, keyboard: "none" } });
+    // Beside the widget sidebar, so a bottom dock centres in the space left and a side dock keeps clear of it.
+    const margin: [number, number, number, number] = [0, reserve.edge === "right" ? reserve.width : 0, 0, reserve.edge === "left" ? reserve.width : 0];
+    surfaces.push({ name: "dock", width: edge === "bottom" ? device.width - reserve.width : size, height: edge === "bottom" ? size : device.height, layer: { layer: "top", anchor: across, exclusive_zone: zone, keyboard: "none", ...(reserve.width > 0 ? { margin } : {}) } });
   } else {
     side_width = desktop.sidebar.collapsed ? collapsed_width : desktop.sidebar.width;
     const edge = desktop.sidebar.edge;
     // The sidebar has a search field, so it takes the keyboard when clicked.
     surfaces.push({ name: "sidebar", width: side_width, height: device.height, layer: { layer: "top", anchor: [edge, "top", "bottom"], exclusive_zone: side_width, keyboard: "on_demand" } });
-  }
-
-  // The widget sidebar sits on the top layer, opened after the bar: river keeps the space of the bottom layer before the
-  // top layer's, and on one layer in the order the surfaces opened, so this way the bar spans the screen and the sidebar
-  // starts under it. Collapsed, it keeps only its strip of tab icons clear; under the pointer it widens over the windows,
-  // as a surface changed in place, while its zone stays the strip's.
-  const widgets = desktop.widgets;
-  if (widgets.shown) {
-    const zone = widgets.collapsed ? collapsed_width : widgets.width;
-    const width = widgets.collapsed && !(peek && widgets.widen_on_hover) ? collapsed_width : widgets.width;
-    surfaces.push({ name: "widgets", width, height: device.height, layer: { layer: "top", anchor: [widgets.edge, "top", "bottom"], exclusive_zone: zone, keyboard: "on_demand" } });
   }
 
   for (const corner of corners) {
@@ -103,7 +115,9 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
   if (panel === "launcher") {
     surfaces.push({ name: "launcher", width: 640, height: 480, layer: { layer: "overlay", anchor: ["top", "left"], keyboard: "exclusive", margin: [panel_gap, 0, 0, left + panel_gap] } });
   } else if (panel === "sheet") {
-    surfaces.push({ name: "sheet", width: 760, height: 560, layer: { layer: "overlay", anchor: ["top"], keyboard: "on_demand", margin: [panel_gap, 0, 0, 0] } });
+    // Centred over the space the widget sidebar leaves.
+    const sheet_left = Math.max(0, Math.round((device.width - reserve.width - 760) / 2)) + (reserve.edge === "left" ? reserve.width : 0);
+    surfaces.push({ name: "sheet", width: 760, height: 560, layer: { layer: "overlay", anchor: ["top", "left"], keyboard: "on_demand", margin: [panel_gap, 0, 0, sheet_left] } });
   } else if (panel === "tray") {
     // A tray item's menu drops from the top bar's status area, sized to its entries.
     surfaces.push({ name: "tray", width: 260, height: Math.ceil(showing.tray_rows * tray_row_height) + 2 * panel_gap, layer: { layer: "overlay", anchor: ["top", "right"], keyboard: "on_demand", margin: [panel_gap, panel_gap, 0, 0] } });
@@ -112,7 +126,8 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
     surfaces.push({ name: "switcher", width: Math.min(device.width - 64, 760), height: 200, layer: { layer: "overlay", keyboard: "exclusive" } });
   } else if (panel === "overview") {
     // The overview covers the windows but leaves the top bar and the dock or sidebar in view.
-    surfaces.push({ name: "overview", width: device.width, height: device.height, layer: { layer: "top", anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive" } });
+    const beside: [number, number, number, number] = [0, reserve.edge === "right" ? reserve.width : 0, 0, reserve.edge === "left" ? reserve.width : 0];
+    surfaces.push({ name: "overview", width: device.width - reserve.width, height: device.height, layer: { layer: "top", anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive", ...(reserve.width > 0 ? { margin: beside } : {}) } });
   }
   return surfaces;
 }

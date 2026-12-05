@@ -28,6 +28,8 @@ export interface SessionStateOptions {
   save?: (settings: ShellSettings) => void;
   /** Stops trusting an app; the system process answers with the apps and trusted apps as they are now. */
   untrust?: (app_id: string) => void;
+  /** Asks the user for a picture file through the system's file dialog; null when none was chosen. */
+  pick_image?: () => Promise<string | null>;
 }
 
 /** The app id WPE-Node's window host gives the shell's windows, named by the shell's package in shell/surface. */
@@ -65,6 +67,7 @@ export const session_calls = [
   "back",
   "peek_widgets",
   "untrust",
+  "pick_image",
 ] as const;
 export type SessionCall = (typeof session_calls)[number];
 
@@ -175,7 +178,7 @@ export class SessionState {
         this.#notices = [notice, ...this.#notices.filter((shown) => shown.id !== id)];
         this.#notice_replies.set(id, { id: spec.id, reply });
         reply({ notification: spec.id, event: "shown" });
-        if (!this.#status.do_not_disturb) this.#pop(id);
+        if (!this.#settings.appearance.do_not_disturb) this.#pop(id);
       } else this.#close_notice(`${client}/${request.id}`);
     } else {
       const id = `${app_id}/${request.tray === "destroy" ? request.id : request.spec.id}`;
@@ -291,13 +294,21 @@ export class SessionState {
         this.#notices = this.#notices.map((notice) => ({ ...notice, read: true }));
         this.#changed();
         return undefined;
-      case "set_status":
-        this.#status = { ...this.#status, ...(first as Partial<Status>) };
-        this.#changed();
+      case "set_status": {
+        // The theme and do not disturb are settings, kept with the rest; the other quick settings are the system's.
+        const { dark, do_not_disturb, ...rest } = first as Partial<Status>;
+        this.#status = { ...this.#status, ...rest };
+        if (dark !== undefined || do_not_disturb !== undefined) {
+          const appearance = this.#settings.appearance;
+          this.#set_settings({ ...this.#settings, appearance: { ...appearance, dark: dark ?? appearance.dark, do_not_disturb: do_not_disturb ?? appearance.do_not_disturb } });
+        } else this.#changed();
         return undefined;
+      }
       case "set_settings":
         this.#set_settings(first as ShellSettings);
         return undefined;
+      case "pick_image":
+        return this.#options.pick_image?.() ?? Promise.resolve(null);
       case "untrust":
         this.#options.untrust?.(text(first));
         return undefined;
@@ -396,7 +407,7 @@ export class SessionState {
       popups: this.#popups,
       tray: [...this.#trays.values()].map((tray) => tray.item),
       tray_open: this.#tray_open,
-      status: this.#status,
+      status: { ...this.#status, dark: this.#settings.appearance.dark, do_not_disturb: this.#settings.appearance.do_not_disturb },
       settings: this.#settings,
       pinned: this.#pinned,
       panel: this.#panel,

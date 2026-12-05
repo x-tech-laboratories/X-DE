@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { desktop_surfaces, dock_size, tray_menu_rows } from "../../src/session/surfaces.ts";
+import { desktop_surfaces, dock_size, tray_menu_rows, widget_reserve } from "../../src/session/surfaces.ts";
 import { default_settings } from "../../src/shell/settings.ts";
 
 const screen = { class: "desktop" as const, width: 1920, height: 1080 };
@@ -8,10 +8,12 @@ const screen = { class: "desktop" as const, width: 1920, height: 1080 };
 describe("desktop_surfaces", () => {
   it("gives the dock layout a top bar, a dock and the hot corners in use, each keeping its space", () => {
     const surfaces = desktop_surfaces(default_settings(), "none", screen);
-    expect(surfaces.map((surface) => surface.name)).toEqual(["bar", "dock", "widgets", "corner_top_left"]);
+    expect(surfaces.map((surface) => surface.name)).toEqual(["bar", "background", "widgets", "dock", "corner_top_left"]);
     expect(surfaces[0]?.layer).toEqual({ layer: "top", anchor: ["top", "left", "right"], exclusive_zone: 32, keyboard: "none" });
-    expect(surfaces[1]?.layer).toMatchObject({ anchor: ["bottom", "left", "right"], exclusive_zone: dock_size(32) });
-    expect(surfaces[3]?.layer).toEqual({ layer: "overlay", anchor: ["top", "left"], exclusive_zone: -1, keyboard: "none" });
+    // The wallpaper fills the whole screen under everything.
+    expect(surfaces[1]).toMatchObject({ width: 1920, height: 1080, layer: { layer: "background", anchor: ["top", "bottom", "left", "right"], exclusive_zone: -1 } });
+    expect(surfaces[3]?.layer).toMatchObject({ anchor: ["bottom", "left", "right"], exclusive_zone: dock_size(32) });
+    expect(surfaces[4]?.layer).toEqual({ layer: "overlay", anchor: ["top", "left"], exclusive_zone: -1, keyboard: "none" });
   });
 
   it("puts a dock on a side edge, and keeps no space for one that hides", () => {
@@ -34,27 +36,41 @@ describe("desktop_surfaces", () => {
   });
 
   it("opens one panel at a time over the rest", () => {
-    expect(desktop_surfaces(default_settings(), "sheet", screen).at(-1)).toMatchObject({ name: "sheet", layer: { anchor: ["top"], keyboard: "on_demand" } });
+    // The sheet and the overview keep to the space the widget sidebar leaves: 1920 less 280, the sheet centred in it.
+    expect(desktop_surfaces(default_settings(), "sheet", screen).at(-1)).toMatchObject({ name: "sheet", layer: { anchor: ["top", "left"], keyboard: "on_demand", margin: [8, 0, 0, 440] } });
+    const left = default_settings();
+    left.desktop.widgets.edge = "left";
+    expect(desktop_surfaces(left, "sheet", screen).at(-1)?.layer.margin).toEqual([8, 0, 0, 720]);
+    expect(desktop_surfaces(left, "overview", screen).at(-1)?.layer.margin).toEqual([0, 0, 0, 280]);
+    left.desktop.widgets.shown = false;
+    expect(desktop_surfaces(left, "overview", screen).at(-1)?.layer.margin).toBeUndefined();
     expect(desktop_surfaces(default_settings(), "switcher", screen).at(-1)).toEqual({ name: "switcher", width: 760, height: 200, layer: { layer: "overlay", keyboard: "exclusive" } });
-    expect(desktop_surfaces(default_settings(), "overview", screen).at(-1)).toMatchObject({ name: "overview", layer: { anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive" } });
+    expect(desktop_surfaces(default_settings(), "overview", screen).at(-1)).toMatchObject({ name: "overview", width: 1640, layer: { anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive", margin: [0, 280, 0, 0] } });
   });
 
-  it("puts the widget sidebar on the top layer, keeping its width or its collapsed strip clear, and none when hidden", () => {
+  it("runs the widget sidebar from under the bar to the screen's foot, reserving its width or its collapsed strip, and none when hidden", () => {
     const settings = default_settings();
     expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "widgets")).toEqual({
       name: "widgets",
       width: 280,
-      height: 1080,
-      layer: { layer: "top", anchor: ["right", "top", "bottom"], exclusive_zone: 280, keyboard: "on_demand" },
+      height: 1048,
+      layer: { layer: "top", anchor: ["right", "top", "bottom"], exclusive_zone: -1, keyboard: "on_demand", margin: [32, 0, 0, 0] },
     });
+    expect(widget_reserve(settings)).toEqual({ edge: "right", width: 280 });
+    // The dock centres in the space the sidebar leaves.
+    expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "dock")).toMatchObject({ width: 1640, layer: { margin: [0, 280, 0, 0] } });
     settings.desktop.widgets = { ...settings.desktop.widgets, collapsed: true, edge: "left" };
-    expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "widgets")).toMatchObject({ width: 48, layer: { anchor: ["left", "top", "bottom"], exclusive_zone: 48 } });
-    // Under the pointer the strip widens over the windows, keeping only its own width clear; unless that is turned off.
-    expect(desktop_surfaces(settings, "none", screen, true).find((surface) => surface.name === "widgets")).toMatchObject({ width: 280, layer: { exclusive_zone: 48 } });
+    expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "widgets")).toMatchObject({ width: 48, layer: { anchor: ["left", "top", "bottom"] } });
+    expect(widget_reserve(settings)).toEqual({ edge: "left", width: 48 });
+    expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "dock")).toMatchObject({ layer: { margin: [0, 0, 0, 48] } });
+    // Under the pointer the strip widens over the windows, its reservation staying the strip's; unless that is turned off.
+    expect(desktop_surfaces(settings, "none", screen, true).find((surface) => surface.name === "widgets")).toMatchObject({ width: 280 });
     settings.desktop.widgets.widen_on_hover = false;
     expect(desktop_surfaces(settings, "none", screen, true).find((surface) => surface.name === "widgets")?.width).toBe(48);
     settings.desktop.widgets.shown = false;
     expect(desktop_surfaces(settings, "none", screen).some((surface) => surface.name === "widgets")).toBe(false);
+    expect(widget_reserve(settings).width).toBe(0);
+    expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "dock")?.layer.margin).toBeUndefined();
   });
 
   it("pops new notifications up at the top right, three at most, and drops a tray item's menu sized to its entries", () => {

@@ -17,7 +17,8 @@ describe("link_window_manager", () => {
     const views: WmView[] = [];
     const shell: string[] = [];
     const errors: string[] = [];
-    const link = link_window_manager(path, { view: (view) => views.push(view), shell: (command) => shell.push(command), error: (message) => errors.push(message) }, 10);
+    let connections = 0;
+    const link = link_window_manager(path, { view: (view) => views.push(view), shell: (command) => shell.push(command), error: (message) => errors.push(message), connected: () => connections++ }, 10);
     // Nothing listens yet; the link keeps trying.
     await new Promise((resolve) => setTimeout(resolve, 30));
     link.send("dropped while not connected");
@@ -41,6 +42,8 @@ describe("link_window_manager", () => {
     // The window manager restarting is followed.
     (client as Socket | null)?.destroy();
     await until(() => views.length === 2);
+    // Each connection is told, so what the window manager forgot can be said again.
+    expect(connections).toBe(2);
     link.close();
     server.close();
   });

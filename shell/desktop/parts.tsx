@@ -39,7 +39,8 @@ export function toggle_widgets(bridge: ShellBridge) {
 
 export function TopBar({ system, clock, open, toggle_widgets, bridge }: { system: SystemState; clock: number; open: (panel: Panel) => void; toggle_widgets?: () => void; bridge?: ShellBridge }) {
   const focused = system.windows.find((window) => window.focused);
-  const app = focused ? app_named(system, focused.app_id) : undefined;
+  // A window of an app X-DE does not list, such as a terminal, goes by its own app id.
+  const app = focused ? (app_named(system, focused.app_id) ?? { name: focused.app_id }) : undefined;
   return (
     <header className="desk_bar" aria-label="Top bar">
       <button type="button" className="desk_bar_button" aria-label="Launcher" onClick={() => open("launcher")}>

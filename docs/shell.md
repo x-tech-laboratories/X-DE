@@ -37,7 +37,7 @@ a surface, not starting a page.
 | Background         | background                | all edges                     | no                       | none        |
 | Bar                | top                       | top edge, full width          | yes                      | on demand   |
 | Dock or sidebar    | top                       | bottom or side edge (desktop) | yes, unless hidden       | none        |
-| Widget sidebar     | top                       | a side edge, under the bar (desktop) | yes, unless hidden | on demand   |
+| Widget sidebar     | top                       | a side edge, under the bar (desktop) | yes, through the window manager, unless hidden | on demand   |
 | Navigation         | top                       | bottom edge, full width (phone) | yes                    | none        |
 | Launcher           | overlay                   | depends on the layout         | no                       | exclusive   |
 | Sheet              | overlay                   | depends on the layout         | no                       | on demand   |
@@ -438,11 +438,19 @@ windows, a hot corner is a 4-pixel surface over everything, and the open panel i
 it loses focus. The panel open is part of the system's state, since the top bar, a corner and a key binding all open
 one. A part keeps its layer, so a change to it, such as the dock moving to another edge or the widget sidebar
 collapsing, is made in place and keeps its page. The windows are transparent, so the dock and the panels float with their rounded corners, and the
-collapsed widget sidebar widens over the windows under the pointer, its surface growing while its zone stays the
-strip's. River keeps the bottom layer's space before the top layer's, and on one layer in the order the surfaces were
-made, so the widget sidebar shares the top layer with the bar and opens after it: the bar spans the screen, and the
-parts at the sides start under it. The shell module makes each layer surface with its whole state before its first
-frame, so the order the windows open in is the order river keeps.
+collapsed widget sidebar widens over the windows under the pointer, its surface growing while its reserved strip stays
+the collapsed one's. River applies the space the surfaces of one layer keep in an order X-DE cannot rely on, which let
+the dock cut the widget sidebar short in some sessions and the sidebar cut the bar short in others. So the widget
+sidebar takes no space through layer shell: it runs from under the bar to the screen's foot, ignoring the others'
+space, and the shell tells the window manager to keep its strip clear (`reserve right 280` on the control socket, sent
+again whenever the window manager restarts). The dock, the sheet and the overview keep beside it, so the dock and the
+sheet centre in the space it leaves.
+
+The wallpaper is a surface of its own on the background layer, filling the screen: a colour, and a picture over it,
+filled, fitted or centred, set in Settings' Appearance with the dark theme and do not disturb. The pages are files, so
+the picture is loaded from its path; Browse asks WPE-Node's file dialog, through the desktop portal. Every part and
+Settings follow the dark theme through Halon's `data-theme`, and the theme and do not disturb are kept with the rest of
+the shell's settings.
 
 Apps' notifications and tray items reach the shell through X-DE's platform driver. Each app's worker installs a driver
 whose notifications and tray parts post to the system process over a port of the app's own, and the system process

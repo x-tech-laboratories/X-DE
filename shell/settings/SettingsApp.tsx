@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Segmented, Select, Switch, NumberField, CommitInput } from "@x-tech-laboratories/x-app/web/react/controls";
+import { ColorPicker, CommitInput, NumberField, PathInput, Segmented, Select, Switch } from "@x-tech-laboratories/x-app/web/react/controls";
 import { RowActions, SettingRow, SettingsPage, type SettingsCategory } from "@x-tech-laboratories/x-app/web/react/layout";
 
 import type { AppInfo, ShellBridge, SystemState } from "../bridge.ts";
@@ -25,6 +25,7 @@ import {
   type ShellSettings,
   type SlidePlace,
   type WidgetKind,
+  type Wallpaper,
   type WidgetSidebarSettings,
 } from "../settings.ts";
 import { use_system } from "../use_system.ts";
@@ -46,6 +47,10 @@ export function SettingsApp({ bridge }: { bridge: ShellBridge }) {
     document.title = "Settings";
   }, []);
   const categories: SettingsCategory[] = [
+    {
+      heading: "Appearance",
+      sections: [{ id: "appearance", heading: "Theme and wallpaper", content: <AppearanceSettings settings={system.settings} set={set} bridge={bridge} /> }],
+    },
     {
       heading: "Desktop",
       sections: [
@@ -79,6 +84,36 @@ export function SettingsApp({ bridge }: { bridge: ShellBridge }) {
       <h1>Settings</h1>
       <SettingsPage categories={categories} />
     </main>
+  );
+}
+
+export const wallpaper_swatches = ["#cbd5e1", "#94a3b8", "#1e3a5f", "#0f172a", "#14532d", "#7c2d12", "#4c1d95"];
+const fit_names: [Wallpaper["fit"], string][] = [["cover", "Fill the screen"], ["contain", "Fit inside"], ["center", "Centred, unscaled"]];
+
+function AppearanceSettings({ settings, set, bridge }: { settings: ShellSettings; set: (change: Change) => void; bridge: ShellBridge }) {
+  const { appearance } = settings;
+  const change = (part: Partial<ShellSettings["appearance"]>) => set((s) => ({ ...s, appearance: { ...s.appearance, ...part } }));
+  const wallpaper = (part: Partial<Wallpaper>) => change({ wallpaper: { ...appearance.wallpaper, ...part } });
+  return (
+    <>
+      <SettingRow label="Dark theme" as_label>
+        <Switch label="Dark theme" checked={appearance.dark} on_change={(on) => change({ dark: on })} />
+      </SettingRow>
+      <SettingRow label="Do not disturb" hint="Notifications go to the list without popping up." as_label>
+        <Switch label="Do not disturb" checked={appearance.do_not_disturb} on_change={(on) => change({ do_not_disturb: on })} />
+      </SettingRow>
+      <SettingRow label="Wallpaper colour" hint="Shown around a picture that does not fill the screen, or alone.">
+        <ColorPicker label="Wallpaper colour" value={appearance.wallpaper.color} swatches={wallpaper_swatches} allow_none={false} on_change={(color) => color && wallpaper({ color })} />
+      </SettingRow>
+      <SettingRow label="Wallpaper picture">
+        <PathInput label="Wallpaper picture" value={appearance.wallpaper.image} placeholder="No picture" pick={() => bridge.pick_image()} on_change={(image) => wallpaper({ image: image.trim() })} />
+      </SettingRow>
+      {appearance.wallpaper.image && (
+        <SettingRow label="Picture fit">
+          <Select bare label="Picture fit" value={appearance.wallpaper.fit} options={fit_names} on_change={(fit) => wallpaper({ fit })} />
+        </SettingRow>
+      )}
+    </>
   );
 }
 

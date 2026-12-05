@@ -9,6 +9,8 @@ import type { WmView } from "../wm/control.ts";
 export interface WmLinkEvents {
   view(view: WmView): void;
   shell(command: string): void;
+  /** The link reached the window manager, the first time or after it restarted, which forgets what it was told. */
+  connected?(): void;
   /** A command the window manager refused, such as one naming a window that has gone. */
   error?(message: string): void;
 }
@@ -30,6 +32,7 @@ export function link_window_manager(path: string, events: WmLinkEvents, retry_ms
     let pending = "";
     attempt.on("connect", () => {
       socket = attempt;
+      events.connected?.();
     });
     attempt.on("data", (data) => {
       pending += data.toString("utf8");

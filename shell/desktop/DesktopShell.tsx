@@ -13,6 +13,7 @@ import { CornerWatch } from "./hot_corners.ts";
 import { WidgetSidebar } from "./widget_sidebar.tsx";
 import { LockScreen } from "../lock/LockScreen.tsx";
 import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widgets, TopBar, TrayMenu, type Panel } from "./parts.tsx";
+import { Background } from "./background.tsx";
 import "./desktop.css";
 
 interface DesktopShellProps {
@@ -100,6 +101,7 @@ export function DesktopShell({ bridge, now = Date.now, children, thumbnail = () 
           />
         )}
         <div className="desk_windows" onClick={() => panel !== "overview" && close()}>
+          <Background wallpaper={system.settings.appearance.wallpaper} />
           {children}
         </div>
         {system.settings.desktop.widgets.shown && <WidgetSidebar system={system} bridge={bridge} />}

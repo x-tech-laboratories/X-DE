@@ -11,14 +11,15 @@ import { use_system } from "../use_system.ts";
 import { CornerWatch } from "../desktop/hot_corners.ts";
 import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widgets, TopBar, TrayMenu } from "../desktop/parts.tsx";
 import { WidgetSidebar } from "../desktop/widget_sidebar.tsx";
+import { Background } from "../desktop/background.tsx";
 import { LockScreen } from "../lock/LockScreen.tsx";
 import { SettingsApp } from "../settings/SettingsApp.tsx";
 import "../desktop/desktop.css";
 import "./surface.css";
 
-export type SurfaceName = "settings" | "lock" | "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
+export type SurfaceName = "background" | "settings" | "lock" | "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
 
-const names = new Set<string>(["settings", "lock", "bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", "tray", "popups", ...corners.map((corner) => `corner_${corner}`)]);
+const names = new Set<string>(["background", "settings", "lock", "bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", "tray", "popups", ...corners.map((corner) => `corner_${corner}`)]);
 
 export function surface_named(name: string | null): SurfaceName | null {
   return name && names.has(name) ? (name as SurfaceName) : null;
@@ -35,6 +36,11 @@ export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; b
     const timer = setInterval(() => set_clock(now()), 1000);
     return () => clearInterval(timer);
   }, [name, now]);
+
+  // Halon's dark colours follow the root's data-theme, in every part and in Settings alike.
+  useEffect(() => {
+    document.documentElement.dataset.theme = system.status.dark ? "dark" : "light";
+  }, [system.status.dark]);
 
   // A panel's surface has the keyboard while it is open, so Escape here closes it.
   useEffect(() => {
@@ -61,6 +67,7 @@ export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; b
   if (name === "lock") return <LockScreen system={system} bridge={bridge} clock={clock} />;
 
   let part;
+  if (name === "background") return <Background wallpaper={system.settings.appearance.wallpaper} />;
   if (name === "bar") part = <TopBar system={system} clock={clock} open={open} toggle_widgets={() => toggle_widgets(bridge)} bridge={bridge} />;
   else if (name === "tray") part = <TrayMenu system={system} bridge={bridge} />;
   else if (name === "popups") part = <Popups system={system} bridge={bridge} clock={clock} />;

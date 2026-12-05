@@ -5,7 +5,7 @@
 import { fileURLToPath } from "node:url";
 import { parentPort } from "node:worker_threads";
 
-import { app, BrowserWindow, ipcMain, screen, wpeNode } from "wpe-node/electron";
+import { app, BrowserWindow, dialog, ipcMain, screen, wpeNode } from "wpe-node/electron";
 
 import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
@@ -13,7 +13,7 @@ import type { AppInfo, TrustedAppInfo } from "../shell/bridge.ts";
 import { check_password } from "./password.ts";
 import { SettingsFile, settings_path } from "./settings_file.ts";
 import { SessionState } from "./state.ts";
-import { desktop_surfaces, tray_menu_rows, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
+import { desktop_surfaces, tray_menu_rows, widget_reserve, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
 import { link_window_manager } from "./wm_link.ts";
 
 export interface ShellOptions {
@@ -53,6 +53,12 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   const wm = link_window_manager(options.wm_socket ?? control_path(), {
     view: (view) => state.set_view(view),
     shell: (command) => state.shell_command(command),
+    // A window manager just reached knows no reservations yet.
+    connected: () => {
+      reserved.left = 0;
+      reserved.right = 0;
+      reserve();
+    },
     error: (message) => console.error(`[x-de shell] window manager: ${message}`),
   });
   const lock_screens = new Map<number, BrowserWindow>();
@@ -64,6 +70,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     settings: settings_file.read(),
     save: (settings) => settings_file.write(settings),
     untrust: (app_id) => ask({ untrust: app_id }),
+    pick_image: () => pick_image(),
     send: (command) => wm.send(command),
     // Settings is the shell's own page, in an ordinary window; every other app is the system process's to run.
     launch: (app_id) => (app_id === "settings" ? open_settings() : ask({ launch: app_id })),
@@ -113,7 +120,20 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     void window.loadFile(page, { query: { surface: surface.name } });
   };
 
+  // The window manager keeps the widget sidebar's strip clear of windows, told whenever it changes.
+  const reserved = { left: 0, right: 0 };
+  const reserve = () => {
+    const { edge, width } = widget_reserve(state.state().settings);
+    for (const side of ["left", "right"] as const) {
+      const wanted = side === edge ? width : 0;
+      if (reserved[side] === wanted) continue;
+      reserved[side] = wanted;
+      wm.send(`reserve ${side} ${wanted}`);
+    }
+  };
+
   const arrange = () => {
+    reserve();
     const wanted = wanted_surfaces();
     const names = new Set(wanted.map((surface) => surface.name));
     for (const [name, shown] of open) {
@@ -130,6 +150,17 @@ export async function run_shell(options: ShellOptions): Promise<void> {
         shown.window.setWpeNodeShell(layer_shell(surface.layer));
         shown.key = shown_key(surface);
       } else show(surface);
+    }
+  };
+
+  // A picture for the wallpaper, through WPE-Node's file dialog, which asks the desktop portal.
+  const pick_image = async (): Promise<string | null> => {
+    try {
+      const answer = await dialog.showOpenDialog({ title: "Wallpaper picture", properties: ["openFile"], filters: [{ name: "Pictures", extensions: ["png", "jpg", "jpeg", "webp", "svg", "gif"] }] });
+      return answer.canceled ? null : (answer.filePaths[0] ?? null);
+    } catch (error) {
+      console.error(`[x-de shell] no file dialog: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
     }
   };
 

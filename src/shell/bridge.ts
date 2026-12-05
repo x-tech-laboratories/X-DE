@@ -209,6 +209,9 @@ export interface ShellBridge {
 
   /** Opens a desktop panel, closing the one open; "none" closes it. */
   open_panel(panel: Panel): void;
+  /** Asks the user for a picture file, as for the wallpaper; null when they chose none or no file dialog answers. */
+  pick_image(): Promise<string | null>;
+
   /** Stops trusting an app: it runs on its own from its next launch, and leaves the apps the shell offers. */
   untrust(app_id: string): void;
 

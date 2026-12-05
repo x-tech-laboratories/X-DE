@@ -32,6 +32,20 @@ describe("surface_named", () => {
 });
 
 describe("Surface", () => {
+  it("draws the wallpaper, with its picture as a file address, and follows the dark theme", () => {
+    const bridge = show("background");
+    const ground = document.querySelector(".desk_background") as HTMLElement;
+    expect(ground.style.background).toContain("203, 213, 225");
+    expect(document.querySelector("img")).toBeNull();
+    expect(document.documentElement.dataset.theme).toBe("light");
+    act(() => bridge.update_settings((settings) => ({ ...settings, appearance: { ...settings.appearance, wallpaper: { color: "#000000", image: "/home/sam/My Pictures/hills.png", fit: "contain" } } })));
+    const picture = document.querySelector("img") as HTMLImageElement;
+    expect(picture.getAttribute("src")).toBe("file:///home/sam/My%20Pictures/hills.png");
+    expect(picture.className).toContain("desk_background_contain");
+    act(() => bridge.set_status({ dark: true }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
   it("draws the top bar alone, ticking its clock, and opens panels through the system", () => {
     const bridge = show("bar");
     expect(screen.getByLabelText("Top bar")).toBeTruthy();

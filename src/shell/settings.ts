@@ -40,7 +40,17 @@ export interface WidgetSidebarSettings {
 export const corners: Corner[] = ["top_left", "top_right", "bottom_left", "bottom_right"];
 export const corner_actions: CornerAction[] = ["overview", "launcher", "sheet", "show_desktop", "lock", "none"];
 
+/** The desktop's ground: a colour, or a picture over it when `image` names one. */
+export interface Wallpaper {
+  color: string;
+  /** A picture file's path; empty for none. */
+  image: string;
+  fit: "cover" | "contain" | "center";
+}
+
 export interface ShellSettings {
+  /** How every part looks, and whether notifications pop up, on every device. */
+  appearance: { dark: boolean; do_not_disturb: boolean; wallpaper: Wallpaper };
   desktop: {
     layout: DesktopLayout;
     /** App ids in the dock, or the sidebar's grid, in order. */
@@ -69,6 +79,7 @@ export interface ShellSettings {
 
 export function default_settings(): ShellSettings {
   return {
+    appearance: { dark: false, do_not_disturb: false, wallpaper: { color: "#cbd5e1", image: "", fit: "cover" } },
     desktop: {
       layout: "dock",
       pinned: ["x-tasks", "x-budget", "x-fitness", "x-media-tracker", "files"],
@@ -144,10 +155,12 @@ function widget_tab(value: unknown): WidgetTab | null {
 export function settings_from(stored: unknown): ShellSettings {
   const defaults = default_settings();
   const settings = laid_over(defaults, stored) as ShellSettings;
-  const { desktop, phone, glass } = settings;
+  const { appearance, desktop, phone, glass } = settings;
   const tabs = desktop.widgets.tabs.map(widget_tab).filter((tab): tab is WidgetTab => tab !== null);
   const kept_tabs = tabs.length > 0 ? tabs : defaults.desktop.widgets.tabs;
+  const color = /^#[0-9a-f]{3,8}$/i.test(appearance.wallpaper.color) ? appearance.wallpaper.color : defaults.appearance.wallpaper.color;
   return {
+    appearance: { ...appearance, wallpaper: { ...appearance.wallpaper, color, fit: one_of(appearance.wallpaper.fit, ["cover", "contain", "center"], "cover") } },
     desktop: {
       ...desktop,
       layout: one_of(desktop.layout, ["dock", "sidebar"], "dock"),

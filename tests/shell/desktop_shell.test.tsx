@@ -331,6 +331,9 @@ describe("more of the desktop", () => {
     rest("bottom_left");
     expect(bridge.state().windows.filter((window) => window.workspace === "1").every((window) => window.minimized)).toBe(true);
     expect(screen.getByLabelText("Top bar").textContent).toContain("Desktop");
+    // A window of an app X-DE does not list goes by its app id.
+    act(() => bridge.launch("foot"));
+    expect(screen.getByLabelText("Top bar").textContent).toContain("foot");
     rest("bottom_right");
     expect(lock).toHaveBeenCalled();
   });
