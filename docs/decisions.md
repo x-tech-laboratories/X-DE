@@ -72,6 +72,21 @@ unchanged, and X-DE adds no second way to build apps.
 **Follow-up.** The Application Standard gains an X-DE row in its Stack per target table once X-DE runs an X-App app, not
 before.
 
+## X-App apps share one desktop side on X-DE
+
+On X-DE, X-App apps whose desktop main is X-App's own `run_desktop` share one copy of X-App on one thread, each with
+its own `electron` module, in place of a worker each. Other apps keep a worker each. Planned after the launcher hands
+apps to X-DE.
+
+**Why.** A worker costs about 27 MB on the PinePhone, as much as the app's own Node, and V8's settings do not change
+that much. Six of the eight X-apps with a window run the same few lines through X-App, so sharing X-App's desktop side
+saves about 20 MB an app with code X-Tech writes, rather than by sharing arbitrary apps' code. See
+[One X-App desktop side for every X-App app](architecture.md#one-x-app-desktop-side-for-every-x-app-app-planned).
+
+**Order.** The launcher hand-off comes first, since it is what makes X-DE usable day to day.
+
+**What it rules out.** A V8 isolate shared by arbitrary apps: one app's code could reach another's.
+
 ## The repository is local until published
 
 X-DE lives in a local repository until the decision to publish it at `github.com/x-tech-laboratories/X-DE`.

@@ -113,7 +113,33 @@ X-DE and apps the user marks as trusted. Any other app's main code runs in its o
 under [Permissions](#permissions). The app cannot tell which it got.
 
 To check in the first milestone: how X-WebView's `electron` module hook behaves per worker, and how much memory a
-worker really saves on the PinePhone.
+worker really saves on the PinePhone. Measured: about 27 MB a worker, near what a Node process of the app's own costs,
+and V8's settings take off only 5 to 8 MB of it; see the
+[measurement](measurements/2026-12-04-pinephone-x-de.md).
+
+### One X-App desktop side for every X-App app (planned)
+
+Most of a worker's cost is a second copy of the same code. Six of the eight X-apps with a window have a main of 9 to 17
+lines that hands its app to X-App's `run_desktop` with a window size and, in some, tray rows; X-Music and X-Stream have
+mains of their own. `run_desktop` keeps everything it holds for an app in its own call (profile folders, the daemon it
+starts, the server connections, tray, notices, the bridges between the page and the daemon) and takes `electron`, the
+environment, the arguments and the folder as parameters. So one copy of X-App can run every such app on one thread, each
+call with its own `electron`, and X-DE can do that in place of a worker per app. That saves about 20 MB an app.
+
+It needs three changes:
+
+1. **X-WebView** makes its `electron` module something X-DE can make once per app on one thread. Today `app`,
+   `BrowserWindow`, `ipcMain` and the link to the window host are made once per thread.
+2. **X-App apps** export their desktop definition (the app and its options to `run_desktop`) as well as running it. On
+   their own, as on Electron and standalone X-WebView, they run it as now; on X-DE, X-DE imports the definition and
+   runs it.
+3. **X-DE** runs every such app on one copy of X-App. Each app ships its own X-App today (X-Tasks and X-Fitness 0.132.1,
+   X-Budget 0.135.0), so X-DE declares the range of X-App versions it serves, like an Android API level, and an app
+   outside the range, or one with a main of its own, runs in its own worker as now.
+
+The shared copy is X-App's own code, not the apps', so this is safer than putting arbitrary apps' code on one thread:
+an app's own code still runs inside X-App's calls, but only X-apps that X-DE trusts run this way. Sharing happens only
+on X-DE, the one place where a process holds several apps; an app run on its own keeps its own copy.
 
 ### The window host
 
