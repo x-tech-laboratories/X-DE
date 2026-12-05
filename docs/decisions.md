@@ -252,13 +252,17 @@ far or a note. The shell places the same widget wherever the user puts it: in th
 the **phone's lock screen**, or as a **card on Glass**. The widget sidebar is a native part of the desktop shell, in
 both desktop layouts: a full-height strip on a screen edge that keeps its space clear of windows, holding tabs, each a
 stack of widgets that fold away by their headers, as [Linux Sidebar](https://github.com/BeatLink/linux-sidebar) does
-today. Like the vertical-tabs sidebar, it collapses to a narrow strip of its tabs' icons. The shell's own widgets, such as the clock, a timer and a note, are widgets of its system apps, made the same
+today. Like the vertical-tabs sidebar, it collapses to a narrow strip of its tabs' icons. It is separate from that
+sidebar, on the opposite edge: the vertical tabs manage windows, the widget sidebar shows apps' widgets. The shell's own widgets, such as the clock, a timer and a note, are widgets of its system apps, made the same
 way. See [Widgets](shell.md#widgets).
 
 **Why.** The user's design. An app's most useful glance belongs wherever the user looks: next to their windows on a
 desktop, before unlocking a phone, or in the slideshow on Glass. Defining it once in the app, and placing it in the
 shell, means no app writes a sidebar plugin, a lock screen view and a Glass card separately, and Linux Sidebar's plugins
 become widgets any X-DE device can show.
+
+**Ruled out.** Widget tabs inside the vertical-tabs sidebar, which would crowd its window list and leave the dock
+layout without widgets.
 
 **Costs accepted.** Widgets need a part of X-App that does not exist yet, `define_app({ widgets })`, listed in X-App's
 TODO; until it does, only the shell's own widgets exist. A widget on the lock screen is seen by anyone holding the
