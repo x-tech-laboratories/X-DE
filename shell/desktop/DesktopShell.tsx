@@ -11,7 +11,7 @@ import { corners, type Corner, type CornerAction } from "../settings.ts";
 import { use_system } from "../use_system.ts";
 import { CornerWatch } from "./hot_corners.ts";
 import { WidgetSidebar } from "./widget_sidebar.tsx";
-import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, toggle_widgets, TopBar, type Panel } from "./parts.tsx";
+import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widgets, TopBar, type Panel } from "./parts.tsx";
 import "./desktop.css";
 
 interface DesktopShellProps {
@@ -107,6 +107,7 @@ export function DesktopShell({ bridge, now = Date.now, children, thumbnail = () 
       {panel === "launcher" && <Launcher key={launcher_query} system={system} bridge={bridge} close={close} initial={launcher_query} />}
       {panel === "sheet" && <Sheet system={system} bridge={bridge} clock={clock} />}
       {panel === "overview" && <Overview system={system} bridge={bridge} close={close} thumbnail={thumbnail} />}
+      {system.panel === "switcher" && <Switcher key={system.switcher_step} system={system} bridge={bridge} step={system.switcher_step} close={() => bridge.open_panel("none")} />}
       <Popups system={system} bridge={bridge} clock={clock} />
       {corners.map((corner: Corner) => (
         <div key={corner} className={`desk_corner desk_corner_${corner}`} data-corner={corner} aria-hidden="true" onPointerEnter={() => watch.enter(corner)} onPointerLeave={() => watch.leave()} />

@@ -16,7 +16,7 @@ export interface LayerSettings {
   margin?: [number, number, number, number];
 }
 
-export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
+export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
 
 export interface Surface {
   name: SurfaceName;
@@ -80,6 +80,9 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
     surfaces.push({ name: "launcher", width: 640, height: 480, layer: { layer: "overlay", anchor: ["top", "left"], keyboard: "exclusive", margin: [panel_gap, 0, 0, left + panel_gap] } });
   } else if (panel === "sheet") {
     surfaces.push({ name: "sheet", width: 760, height: 560, layer: { layer: "overlay", anchor: ["top"], keyboard: "on_demand", margin: [panel_gap, 0, 0, 0] } });
+  } else if (panel === "switcher") {
+    // Centred, as no edge is anchored, and holding the keyboard so letting go of Alt is heard.
+    surfaces.push({ name: "switcher", width: Math.min(device.width - 64, 760), height: 200, layer: { layer: "overlay", keyboard: "exclusive" } });
   } else if (panel === "overview") {
     // The overview covers the windows but leaves the top bar and the dock or sidebar in view.
     surfaces.push({ name: "overview", width: device.width, height: device.height, layer: { layer: "top", anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive" } });

@@ -35,6 +35,7 @@ describe("desktop_surfaces", () => {
 
   it("opens one panel at a time over the rest", () => {
     expect(desktop_surfaces(default_settings(), "sheet", screen).at(-1)).toMatchObject({ name: "sheet", layer: { anchor: ["top"], keyboard: "on_demand" } });
+    expect(desktop_surfaces(default_settings(), "switcher", screen).at(-1)).toEqual({ name: "switcher", width: 760, height: 200, layer: { layer: "overlay", keyboard: "exclusive" } });
     expect(desktop_surfaces(default_settings(), "overview", screen).at(-1)).toMatchObject({ name: "overview", layer: { anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive" } });
   });
 

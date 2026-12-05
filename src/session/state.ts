@@ -39,7 +39,7 @@ export const session_calls = [
 ] as const;
 export type SessionCall = (typeof session_calls)[number];
 
-const no_view: WmView = { device: "desktop", workspace: 1, workspaces: [1, 2], tiling: [], focused: null, windows: [] };
+const no_view: WmView = { device: "desktop", workspace: 1, workspaces: [1, 2], tiling: [], focused: null, stack: [], windows: [] };
 
 const initial_status: Status = {
   battery: null,
@@ -60,6 +60,7 @@ export class SessionState {
   #notices: Notice[] = [];
   #pinned: string | null = null;
   #panel: Panel = "none";
+  #switcher_step = 0;
   #current: SystemState;
   #listeners = new Set<() => void>();
 
@@ -94,7 +95,13 @@ export class SessionState {
       this.#settings = { ...this.#settings, desktop: { ...this.#settings.desktop, widgets: { ...widgets, shown: !widgets.shown } } };
       this.#changed();
     }
-    else if (name === "launcher" || name === "overview" || name === "sheet") this.#open_panel(this.#panel === name ? "none" : name);
+    else if (name === "switcher") {
+      // Alt+Tab opens the switcher on the window used before this one; each press while it is open goes one further.
+      if (this.#panel === "switcher") {
+        this.#switcher_step += 1;
+        this.#changed();
+      } else this.#open_panel("switcher");
+    } else if (name === "launcher" || name === "overview" || name === "sheet") this.#open_panel(this.#panel === name ? "none" : name);
   }
 
   /** Runs a page's call; throws on a name the bridge does not have. */
@@ -180,6 +187,7 @@ export class SessionState {
   #open_panel(panel: Panel): void {
     if (panel === this.#panel) return;
     this.#panel = panel;
+    this.#switcher_step = panel === "switcher" ? 1 : 0;
     this.#changed();
   }
 
@@ -209,6 +217,9 @@ export class SessionState {
       settings: this.#settings,
       pinned: this.#pinned,
       panel: this.#panel,
+      switcher_step: this.#switcher_step,
+      // The top of the stack is the window used last; one the stack does not hold yet comes after the rest.
+      recent: [...(view.stack ?? [])].reverse().concat(view.windows.map((window) => window.id).filter((id) => !(view.stack ?? []).includes(id))).map(String),
     };
   }
 }

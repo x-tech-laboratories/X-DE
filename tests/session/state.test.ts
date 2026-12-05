@@ -10,6 +10,7 @@ const view: WmView = {
   workspaces: [1, 2, 3],
   tiling: [],
   focused: 7,
+  stack: [9, 8, 7],
   windows: [
     { id: 7, app_id: "x-tasks", title: "Tasks", workspace: 2, floating: false, minimized: false, fullscreen: false, maximized: false },
     { id: 8, app_id: "foot", title: "Terminal", workspace: 2, floating: true, minimized: false, fullscreen: false, maximized: false },
@@ -74,8 +75,13 @@ describe("SessionState", () => {
     expect(state.state().panel).toBe("launcher");
     state.shell_command("launcher");
     expect(state.state().panel).toBe("none");
+    // Alt+Tab opens the switcher one window back, and each press while it is open goes one further.
     state.shell_command("switcher");
-    expect(state.state().panel).toBe("none");
+    expect(state.state()).toMatchObject({ panel: "switcher", switcher_step: 1 });
+    state.shell_command("switcher");
+    expect(state.state().switcher_step).toBe(2);
+    state.call("open_panel", ["none"]);
+    expect(state.state()).toMatchObject({ panel: "none", switcher_step: 0 });
     // Super+S shows or hides the widget sidebar.
     state.shell_command("widgets");
     expect(state.state().settings.desktop.widgets.shown).toBe(false);
@@ -113,5 +119,16 @@ describe("SessionState", () => {
       { kind: "window", id: "7", app_id: "x-tasks", title: "Tasks" },
     ]);
     expect(state.search("LOG")).toEqual([{ kind: "window", id: "9", app_id: "foot", title: "Logs" }]);
+  });
+
+  it("lists the windows most recently used first for the switcher, keeping the window list steady", () => {
+    const { state } = make();
+    state.set_view({ ...view, stack: [8, 7] });
+    expect(state.state().recent).toEqual(["7", "8", "9"]);
+    expect(state.state().windows.map((window) => window.id)).toEqual(["7", "8", "9"]);
+    // A window manager from before the stack was shared sends none.
+    const { stack: _stack, ...older } = view;
+    state.set_view(older as WmView);
+    expect(state.state().recent).toEqual(["7", "8", "9"]);
   });
 });

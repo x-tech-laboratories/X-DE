@@ -9,14 +9,14 @@ import type { Panel, ShellBridge } from "../bridge.ts";
 import { corners, type Corner, type CornerAction } from "../settings.ts";
 import { use_system } from "../use_system.ts";
 import { CornerWatch } from "../desktop/hot_corners.ts";
-import { Dock, Launcher, Overview, Sheet, Sidebar, toggle_widgets, TopBar } from "../desktop/parts.tsx";
+import { Dock, Launcher, Overview, Sheet, Sidebar, Switcher, toggle_widgets, TopBar } from "../desktop/parts.tsx";
 import { WidgetSidebar } from "../desktop/widget_sidebar.tsx";
 import "../desktop/desktop.css";
 import "./surface.css";
 
-export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
+export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
 
-const names = new Set<string>(["bar", "dock", "sidebar", "widgets", "launcher", "sheet", "overview", ...corners.map((corner) => `corner_${corner}`)]);
+const names = new Set<string>(["bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", ...corners.map((corner) => `corner_${corner}`)]);
 
 export function surface_named(name: string | null): SurfaceName | null {
   return name && names.has(name) ? (name as SurfaceName) : null;
@@ -59,6 +59,7 @@ export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; b
   else if (name === "sidebar") part = <Sidebar system={system} bridge={bridge} search={(query) => query.trim() && bridge.open_panel("launcher")} />;
   else if (name === "launcher") part = <Launcher system={system} bridge={bridge} close={close} />;
   else if (name === "sheet") part = <Sheet system={system} bridge={bridge} clock={clock} />;
+  else if (name === "switcher") part = <Switcher key={system.switcher_step} system={system} bridge={bridge} step={system.switcher_step} close={close} />;
   else if (name === "overview") part = <Overview system={system} bridge={bridge} close={close} thumbnail={() => null} />;
   else {
     const corner = name.slice("corner_".length) as Corner;

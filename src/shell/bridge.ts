@@ -86,7 +86,7 @@ export interface SearchResult {
 
 /** The desktop panel open over the windows, if any. Each is its own layer surface on X-DE, so which one is open is
  *  the system's to know, not a page's. */
-export type Panel = "none" | "launcher" | "sheet" | "overview";
+export type Panel = "none" | "launcher" | "sheet" | "overview" | "switcher";
 
 /** Everything the shell draws from, read at once so a page never sees half a change. */
 export interface SystemState {
@@ -100,6 +100,10 @@ export interface SystemState {
   /** The Glass app pinned on its home screen, if any. */
   pinned: string | null;
   panel: Panel;
+  /** How many times Alt+Tab was pressed since the window switcher opened; it picks the window that many back. */
+  switcher_step: number;
+  /** Window ids, the most recently used first, for the window switcher; the window list keeps a steady order. */
+  recent: string[];
 }
 
 export interface ShellBridge {

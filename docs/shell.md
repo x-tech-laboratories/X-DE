@@ -88,7 +88,10 @@ The top bar, in both layouts:
 - **Sheet** drops from the clock or the status area at the right: notifications and the calendar on the left of it,
   quick settings on the right. Each app's status item opens its own menu from the bar, as a tray does.
 - **Notification popups** stack at the top right under the bar, for 5 seconds each, longer for ones with actions.
-- **Window switcher** on Alt+Tab: a row of the open windows' titles and icons in the centre of the screen.
+- **Window switcher** on Alt+Tab: a row of the open windows' titles and icons in the centre of the screen, the most
+  recently used first. It opens on the window used before this one; each Alt+Tab moves one further, Shift+Tab and the
+  arrows move back and forth, and letting go of Alt focuses the window shown. Escape leaves it. The dock and the vertical
+  tabs keep their steady order; only the switcher goes by use, from the window manager's stack.
 - **Background** holds the wallpaper, and the desktop's widgets as a `CardGrid` a mod fills.
 
 #### Overview and hot corners
@@ -396,7 +399,7 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `shell/remote.ts`             | The bridge on X-DE: the system process's state, handed over through the preload  |
 | `shell/glass/slideshow.ts`    | Glass's slideshow as plain functions: the slides, moving on, pinning, Other apps  |
 | `shell/glass/GlassShell.tsx`  | Glass's page                                                                      |
-| `shell/desktop/parts.tsx`     | The top bar, dock, sidebar, launcher, sheet, overview and popups                  |
+| `shell/desktop/parts.tsx`     | The top bar, dock, sidebar, launcher, sheet, overview, popups and window switcher |
 | `shell/desktop/hot_corners.ts` | When a corner's action runs                                                      |
 | `shell/desktop/widget_sidebar.tsx` | The widget sidebar: tabs of folding widgets, collapsing to its tabs' icons    |
 | `shell/widgets/widgets.tsx`   | The shell's own widgets: the clock, the timer and the note                       |

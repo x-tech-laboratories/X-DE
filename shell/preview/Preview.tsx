@@ -155,6 +155,11 @@ export function Preview() {
             <p className="preview_note">Arrow keys or a mouse drag swipe, Enter taps, Escape or a drag down swipes down.</p>
           </>
         )}
+        {device === "desktop" && (
+          <button type="button" onClick={() => (bridge.state().panel === "switcher" ? bridge.switch_next() : bridge.open_panel("switcher"))}>
+            Alt+Tab
+          </button>
+        )}
         <button type="button" onClick={() => bridge.notify("x-budget", "Groceries over plan", "12% over for December", "x-budget://line/groceries")}>
           Send a notification
         </button>

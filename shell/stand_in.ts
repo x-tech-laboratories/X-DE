@@ -124,6 +124,8 @@ export class StandInBridge implements ShellBridge {
       settings: default_settings(),
       pinned: null,
       panel: "none",
+      switcher_step: 0,
+      recent: ["w1", "w2", "w3", "w4", "w5"],
     };
   }
 
@@ -155,7 +157,7 @@ export class StandInBridge implements ShellBridge {
     const name = this.current.apps.find((app) => app.id === app_id)?.name ?? app_id;
     const workspace = this.active_workspace();
     const window: WindowInfo = { id: `w${this.next_id++}`, app_id, title: name, focused: true, minimized: false, workspace };
-    this.change({ windows: [...this.current.windows.map((w) => ({ ...w, focused: false })), window] });
+    this.change({ windows: [...this.current.windows.map((w) => ({ ...w, focused: false })), window], recent: [window.id, ...this.current.recent] });
   }
 
   open_link(link: string): void {
@@ -169,6 +171,7 @@ export class StandInBridge implements ShellBridge {
     this.change({
       windows: this.current.windows.map((window) => ({ ...window, focused: window.id === window_id, minimized: window.id === window_id ? false : window.minimized })),
       workspaces: this.with_active(target.workspace),
+      recent: [window_id, ...this.current.recent.filter((id) => id !== window_id)],
     });
   }
 
@@ -258,8 +261,13 @@ export class StandInBridge implements ShellBridge {
     this.change({ pinned: app_id });
   }
 
+  /** Alt+Tab again while the switcher is open, which a browser keeps for itself. */
+  switch_next(): void {
+    this.change({ switcher_step: this.current.switcher_step + 1 });
+  }
+
   open_panel(panel: Panel): void {
-    this.change({ panel });
+    this.change({ panel, switcher_step: panel === "switcher" ? 1 : 0 });
   }
 
   private active_workspace(): string {

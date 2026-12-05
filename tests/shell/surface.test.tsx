@@ -61,6 +61,11 @@ describe("Surface", () => {
     cleanup();
     show("overview");
     expect(screen.getByLabelText("Overview")).toBeTruthy();
+    cleanup();
+    const bridge_with_switcher = show("switcher");
+    expect(screen.getByLabelText("Window switcher")).toBeTruthy();
+    fireEvent.keyUp(window, { key: "Alt" });
+    expect(bridge_with_switcher.state().panel).toBe("none");
   });
 
   it("closes an open panel on Escape", () => {

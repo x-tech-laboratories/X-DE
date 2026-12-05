@@ -613,3 +613,75 @@ export function Overview({ system, bridge, close, thumbnail }: { system: SystemS
     </section>
   );
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Window switcher
+
+/** The window `step` places back from the most recent, wrapping round; Alt+Tab once is the one used before. */
+export function switcher_index(count: number, step: number): number {
+  return count === 0 ? 0 : ((step % count) + count) % count;
+}
+
+/** The windows the switcher shows, the most recently used first. */
+export function recent_windows(system: SystemState): WindowInfo[] {
+  const by_id = new Map(system.windows.map((window) => [window.id, window]));
+  const listed = system.recent.flatMap((id) => by_id.get(id) ?? []);
+  return [...listed, ...system.windows.filter((window) => !system.recent.includes(window.id))];
+}
+
+export function Switcher({ system, bridge, step, close }: { system: SystemState; bridge: ShellBridge; step: number; close: () => void }) {
+  const windows = recent_windows(system);
+  const [offset, set_offset] = useState(0);
+  const index = switcher_index(windows.length, step + offset);
+  const choose = (window: WindowInfo | undefined) => {
+    if (window) bridge.focus(window.id);
+    close();
+  };
+  const chosen = useRef<() => void>(() => undefined);
+  chosen.current = () => choose(windows[index]);
+
+  // The switcher's surface has the keyboard: letting go of Alt picks the window shown, Tab and the arrows move, and
+  // Escape leaves without changing anything.
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        event.preventDefault();
+        set_offset((was) => was + (event.shiftKey ? -1 : 1));
+      } else if (event.key === "ArrowRight") set_offset((was) => was + 1);
+      else if (event.key === "ArrowLeft") set_offset((was) => was - 1);
+      else if (event.key === "Enter") chosen.current();
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.key === "Alt") chosen.current();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+
+  return (
+    <section className="desk_switcher desk_floating" aria-label="Window switcher" role="dialog">
+      {windows.length === 0 ? (
+        <p className="desk_detail">No open windows</p>
+      ) : (
+        <ul className="desk_switcher_row" role="listbox" aria-label="Open windows">
+          {windows.map((window, position) => {
+            const app = app_named(system, window.app_id);
+            return (
+              <li key={window.id} role="option" aria-selected={position === index}>
+                <button type="button" className={position === index ? "desk_switcher_item desk_raised" : "desk_switcher_item"} onClick={() => choose(window)} onPointerEnter={() => set_offset(position - step)}>
+                  <AppMark app={app} size={40} />
+                  <span className="desk_switcher_title">{window.title}</span>
+                  <span className="desk_detail">{app?.name ?? window.app_id}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -19,6 +19,8 @@ export interface WmView {
   workspaces: number[];
   tiling: number[];
   focused: number | null;
+  /** Window ids from the bottom of the stack to the top, so the last is the one used most recently. */
+  stack: number[];
   windows: { id: number; app_id: string; title: string; workspace: number; floating: boolean; minimized: boolean; fullscreen: boolean; maximized: boolean }[];
 }
 
@@ -31,6 +33,7 @@ export function view_of(state: WmState): WmView {
     workspaces: [...workspaces, Math.max(...workspaces) + 1],
     tiling: state.tiling,
     focused: state.focused,
+    stack: state.stack,
     windows: state.windows.map(({ id, app_id, title, workspace, floating, minimized, fullscreen, maximized }) => ({ id, app_id, title, workspace, floating, minimized, fullscreen, maximized })),
   };
 }
