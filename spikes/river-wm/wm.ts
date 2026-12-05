@@ -310,6 +310,8 @@ setTimeout(() => {
   manager.on("output", (object) => adopt_output(object as WlObject));
   manager.on("seat", (object) => adopt_seat(object as WlObject));
   log("started", { modifier: process.env.WM_MOD ?? "mod4" });
+  // Open a terminal at once, so the screen is never only black.
+  if (process.env.WM_START) run(`spawn ${process.env.WM_START}`);
 }, 100);
 
 // A socket for commands, so a test can drive the window manager without a keyboard.
