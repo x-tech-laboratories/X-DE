@@ -20,7 +20,7 @@ jobs:
       - name: WPE-Node beside X-DE
         run: |
           git clone --quiet https://github.com/WPE-Node/wpe-node ../X-WebView
-          git -C ../X-WebView checkout --quiet 5591ae6e3c2a06c5d466b423e91e79774953634d
+          git -C ../X-WebView checkout --quiet cd82d8c2fdbd22ad3e704e39a4562d9ca2eab7b5
           (cd ../X-WebView && npm ci && npm run build -w packages/core)
       - run: npm ci
       - run: npm run build
