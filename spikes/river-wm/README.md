@@ -1,5 +1,7 @@
 # A first window manager on river
 
+The test that led to X-DE's window manager in `src/wm/`, kept as it ran. Use `scripts/river.sh` and `x-de wm` now.
+
 A test, run on 2026-12-04, of whether X-DE can be river's window manager from TypeScript, before X-DE builds on it.
 See [the decision](../../docs/decisions.md#river-composites-and-x-de-manages-the-windows).
 

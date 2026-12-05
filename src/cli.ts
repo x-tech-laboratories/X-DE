@@ -9,8 +9,9 @@ import { host_environment, rendering_mode, SharedHost, type SpawnHostOptions } f
 
 import { resolve_app } from "./apps.ts";
 import { System } from "./system.ts";
+import { parse_wm_arguments, start_window_manager, wm_usage } from "./wm/command.ts";
 
-export const usage = "usage: x-de run <app folder or packaged app launcher>...";
+export const usage = `usage: x-de run <app folder or packaged app launcher>...\n       ${wm_usage.replace("usage: ", "")}`;
 
 // The shared host's own options: X-DE's environment, set up for the rendering mode X_WEBVIEW_RENDERING asks for.
 export function host_options(environment: NodeJS.ProcessEnv): SpawnHostOptions {
@@ -50,6 +51,11 @@ export async function run(targets: string[], options: SpawnHostOptions = host_op
 
 export async function main(arguments_given: string[]): Promise<number> {
   const [command, ...rest] = arguments_given;
+  if (command === "wm") {
+    start_window_manager(parse_wm_arguments(rest));
+    // The window manager runs until river ends the session and closes its connection.
+    return new Promise<number>(() => {});
+  }
   if (command !== "run") throw new Error(usage);
   return run(rest);
 }

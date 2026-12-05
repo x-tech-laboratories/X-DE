@@ -47,6 +47,18 @@ app.
 `npm test` runs the tests against a stand-in window host. `npm run smoke` runs two apps in a real window host on a
 private Xvfb display, and checks that both load in workers and keep their website data apart.
 
+## The window manager
+
+```sh
+npm run build
+scripts/river.sh nested            # river as a window in your desktop, with X-DE's window manager and a terminal
+```
+
+`x-de wm` is X-DE's window manager for river (`river -c "x-de wm"`): workspaces, tiling and floating per workspace,
+dialogs over their parents, fullscreen and maximised windows, moving windows with the pointer, and the desktop's keys.
+On a phone or Glass (`--device phone|glass`) it shows one app at a time, filling the screen. See
+[Windows](docs/architecture.md#windows).
+
 ## The shell
 
 ```sh

@@ -11,9 +11,9 @@ export default defineConfig({
       exclude: ["shell/preview/**"],
       thresholds: {
         autoUpdate: (new_threshold) => Math.floor(new_threshold),
-        lines: 96,
-        statements: 95,
-        functions: 95,
+        lines: 97,
+        statements: 96,
+        functions: 96,
         branches: 87,
       },
     },

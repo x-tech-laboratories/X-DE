@@ -37,7 +37,9 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
   next.
 - The shell's parts written as bundled X-App plugins, with mods loaded from the user's folder, and safe mode.
 - X-DE's window manager for river: the desktop's tiling and floating, workspaces, the phone's full-screen apps and
-  Glass's slideshow; see [Windows](architecture.md#windows).
+  Glass's slideshow; see [Windows](architecture.md#windows). Started: `x-de wm` with workspaces, tiling and floating
+  per workspace, dialogs, fullscreen, maximise, pointer moves and keys, checked on river 0.5.2. Next: the shell's
+  bridge to it, Glass's slideshow choosing the app shown, and resizing with the pointer.
 - Runs on river on the PinePhone, Glass and a desktop.
 
 ## 3. Permissions and lifecycle

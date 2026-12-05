@@ -193,8 +193,24 @@ X-DE's system process is that window manager, so window placement is X-DE's own 
 | Shortcuts                    | Super, Super+A, Alt+Tab and the rest, bound through `river-xkb-bindings-v1`          |
 | Focus                        | Moved on the clicks and touches river reports, so it never races the pointer          |
 
-The protocol carries no file descriptors, so the system process may speak it from TypeScript over river's socket with
-no native code; if a part of it needs one, a small native bridge shipped with X-DE relays it.
+The protocol carries no file descriptors, so the window manager speaks it from TypeScript over river's socket with no
+native code: `src/wm/wayland.ts` reads the protocol files in `protocols/` and speaks the Wayland wire format itself.
+
+The window manager is in `src/wm/`:
+
+| File          | What it holds                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `policy.ts`   | Where windows go, as plain functions: tiling, floating, dialogs, fullscreen, each device    |
+| `manager.ts`  | `WindowManager`: every window's state and the commands that change it, and the key bindings |
+| `river.ts`    | `RiverBackend`: the manager on river, through river's manage and render sequences            |
+| `command.ts`  | `x-de wm`, which river starts; later the system process runs the manager itself              |
+
+The manager reaches the compositor only through a `WindowBackend`, so river is one back end and another can follow,
+such as one that drives labwc or Mango through standard protocols if river ever had to be left.
+
+On the desktop each workspace either tiles (master and stack) or floats, switched with Super+T; any window can float
+on a tiling workspace (Super+F) and be moved with Super held. Dialogs float over their parents and take the focus. On
+a phone and Glass the manager shows one app at a time, filling the area, with its dialogs over it.
 
 The shell's own parts are still WebKit pages drawn by WPE-Node's host daemon, in layer-shell surfaces: the shell asks
 for them with the driver's role hint (panel or overlay), and the host daemon's Wayland backend makes them layer-shell
