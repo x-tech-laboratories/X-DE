@@ -1,0 +1,273 @@
+// Glass's shell: the slideshow of apps' home screens, one at a time, driven by the touchpad. On X-DE each app's slide
+// is its own window on its home screen and this page is the see-through layer over it that takes the touchpad and draws
+// the dots; in the preview it draws the home screens too, from the stand-in's snapshots.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import type { AppInfo, Notice, ShellBridge, Status, SystemState } from "../bridge.ts";
+import { ago, clock_time, long_date } from "../format.ts";
+import { use_system } from "../use_system.ts";
+import {
+  build_slides,
+  clamp,
+  gesture,
+  oriented,
+  other_apps,
+  start,
+  tick,
+  type Gesture,
+  type Slide,
+  type SlideshowState,
+} from "./slideshow.ts";
+import { classify_drag, key_gesture } from "./touchpad.ts";
+import "./glass.css";
+
+/** How long a new notification's strip stays at the foot of the screen. */
+const strip_ms = 5000;
+
+export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; now?: () => number }) {
+  const system = use_system(bridge);
+  const slides = useMemo(() => build_slides(system.apps, system.settings), [system.apps, system.settings]);
+  const others = useMemo(() => other_apps(system.apps, system.settings), [system.apps, system.settings]);
+  const [show, set_show] = useState<SlideshowState>(() => start(now()));
+  const [clock, set_clock] = useState(now());
+  const shown = clamp(show, slides);
+
+  // The time passing: moves the slideshow on and unpins an app left alone.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const at = now();
+      set_clock(at);
+      set_show((state) => {
+        const next = tick(clamp(state, slides), slides, system.settings, at);
+        if (state.pinned !== null && next.pinned === null) bridge.pin(null);
+        return next;
+      });
+    }, 250);
+    return () => clearInterval(timer);
+  }, [bridge, slides, system.settings, now]);
+
+  // The app showing is brought forward, so its window is the slide on X-DE.
+  const slide = slides[shown.index];
+  useEffect(() => {
+    if (slide?.kind === "app") bridge.show_home(slide.app_id);
+  }, [bridge, slide]);
+
+  const move = (raw: Gesture) => {
+    const result = gesture(shown, slides, others, oriented(raw, system.settings.glass.reverse_swipes), now());
+    set_show(result.state);
+    if (result.open) {
+      bridge.launch(result.open);
+      bridge.pin(result.open);
+    }
+    if (result.unpinned) bridge.pin(null);
+  };
+
+  const keys = useRef(move);
+  keys.current = move;
+  useEffect(() => {
+    const on_key = (event: KeyboardEvent) => {
+      const found = key_gesture(event.key);
+      if (!found) return;
+      event.preventDefault();
+      keys.current(found);
+    };
+    window.addEventListener("keydown", on_key);
+    return () => window.removeEventListener("keydown", on_key);
+  }, []);
+
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const strip = system.notices.find((notice) => !notice.read && clock - notice.at < strip_ms);
+
+  return (
+    <div
+      className="glass"
+      role="application"
+      aria-label="Glass"
+      aria-roledescription="slideshow"
+      onPointerDown={(event) => (drag.current = { x: event.clientX, y: event.clientY })}
+      onPointerUp={(event) => {
+        if (!drag.current) return;
+        const found = classify_drag(event.clientX - drag.current.x, event.clientY - drag.current.y);
+        drag.current = null;
+        if (found) move(found);
+      }}
+    >
+      {shown.pinned !== null ? (
+        <PinnedApp app={system.apps.find((app) => app.id === shown.pinned)} bridge={bridge} system={system} clock={clock} />
+      ) : (
+        <SlideView slide={slide} system={system} bridge={bridge} others={others} show={shown} clock={clock} />
+      )}
+      {shown.pinned === null && <Dots slides={slides} index={shown.index} />}
+      {strip && <Strip notice={strip} app={system.apps.find((app) => app.id === strip.app_id)} />}
+    </div>
+  );
+}
+
+function SlideView(props: { slide: Slide | undefined; system: SystemState; bridge: ShellBridge; others: AppInfo[]; show: SlideshowState; clock: number }) {
+  const { slide, system, bridge, others, show, clock } = props;
+  if (!slide) return null;
+  if (slide.kind === "other") return <OtherApps apps={others} open={show.other.open} picked={show.other.index} />;
+  const app = system.apps.find((candidate) => candidate.id === slide.app_id);
+  return <Home app={app} system={system} bridge={bridge} clock={clock} />;
+}
+
+function PinnedApp({ app, bridge, system, clock }: { app: AppInfo | undefined; bridge: ShellBridge; system: SystemState; clock: number }) {
+  return (
+    <div className="glass_pinned">
+      <Home app={app} system={system} bridge={bridge} clock={clock} />
+      <span className="glass_pin">pinned</span>
+    </div>
+  );
+}
+
+/** An app's home screen: the shell's own for its system apps, the app's snapshot otherwise. */
+function Home({ app, system, bridge, clock }: { app: AppInfo | undefined; system: SystemState; bridge: ShellBridge; clock: number }) {
+  if (!app) return null;
+  if (app.id === "clock") return <ClockHome status={system.status} notices={system.notices} clock={clock} />;
+  if (app.id === "notifications") return <NotificationsHome notices={system.notices} apps={system.apps} clock={clock} />;
+  if (app.id === "settings") return <SettingsHome status={system.status} />;
+  const snapshot = bridge.home_snapshot(app.id);
+  if (!snapshot) {
+    return (
+      <section className="glass_card glass_bare" aria-label={app.name}>
+        <AppMark />
+        <h2>{app.name}</h2>
+      </section>
+    );
+  }
+  return (
+    <section className="glass_card" aria-label={`${app.name} home screen`}>
+      <p className="glass_label">
+        {app.name} · {snapshot.heading}
+      </p>
+      <ul className="glass_lines">
+        {snapshot.lines.map((line) => (
+          <li key={line.text}>
+            {line.text}
+            {line.detail && <span className="glass_detail"> {line.detail}</span>}
+          </li>
+        ))}
+      </ul>
+      {snapshot.footer && <p className="glass_footer">{snapshot.footer}</p>}
+    </section>
+  );
+}
+
+export function ClockHome({ status, notices, clock }: { status: Status; notices: Notice[]; clock: number }) {
+  const at = new Date(clock);
+  const fresh = notices.filter((notice) => !notice.read).length;
+  const facts = [
+    fresh > 0 ? `${fresh} new` : null,
+    status.battery !== null ? `${status.battery}%` : null,
+    status.network.kind === "none" ? "Offline" : status.network.kind === "wifi" ? "Wi-Fi" : status.network.name,
+  ].filter((fact) => fact !== null);
+  return (
+    <section className="glass_card glass_clock" aria-label="Clock">
+      <p className="glass_time">{clock_time(at)}</p>
+      <p className="glass_date">{long_date(at)}</p>
+      <p className="glass_facts">{facts.join("  ·  ")}</p>
+    </section>
+  );
+}
+
+function NotificationsHome({ notices, apps, clock }: { notices: Notice[]; apps: AppInfo[]; clock: number }) {
+  const name = (id: string) => apps.find((app) => app.id === id)?.name ?? id;
+  return (
+    <section className="glass_card" aria-label="Notifications">
+      <p className="glass_label">Notifications</p>
+      {notices.length === 0 ? (
+        <p className="glass_lines">None</p>
+      ) : (
+        <ul className="glass_lines glass_small">
+          {notices.slice(0, 3).map((notice) => (
+            <li key={notice.id}>
+              {notice.title}
+              <span className="glass_detail">
+                {" "}
+                {name(notice.app_id)}, {ago(notice.at, clock)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function SettingsHome({ status }: { status: Status }) {
+  return (
+    <section className="glass_card" aria-label="Quick settings">
+      <p className="glass_label">Settings</p>
+      <ul className="glass_lines glass_small">
+        <li>
+          Network <span className="glass_detail">{status.network.kind === "none" ? "off" : status.network.name}</span>
+        </li>
+        {status.battery !== null && (
+          <li>
+            Battery <span className="glass_detail">{status.battery}%</span>
+          </li>
+        )}
+        <li>
+          Brightness <span className="glass_detail">{status.brightness}%</span>
+        </li>
+        <li>
+          Volume <span className="glass_detail">{status.volume}%</span>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
+function OtherApps({ apps, open, picked }: { apps: AppInfo[]; open: boolean; picked: number }) {
+  return (
+    <section className="glass_card" aria-label="Other apps">
+      <p className="glass_label">Other apps</p>
+      {apps.length === 0 ? (
+        <p className="glass_lines glass_small">None</p>
+      ) : (
+        <ul className="glass_lines glass_list" aria-activedescendant={open ? `other-${picked}` : undefined}>
+          {apps.slice(Math.max(0, picked - 2), Math.max(0, picked - 2) + 4).map((app) => {
+            const index = apps.indexOf(app);
+            const current = open && index === picked;
+            return (
+              <li key={app.id} id={`other-${index}`} className={current ? "glass_picked" : undefined} aria-selected={current}>
+                {app.name}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="glass_footer">{open ? "Tap to open, swipe down to go back" : `${apps.length} apps, tap to choose`}</p>
+    </section>
+  );
+}
+
+function Dots({ slides, index }: { slides: Slide[]; index: number }) {
+  return (
+    <div className="glass_dots" role="img" aria-label={`Slide ${index + 1} of ${slides.length}`}>
+      {slides.map((slide, at) => (
+        <span
+          key={slide.kind === "app" ? slide.app_id : "other"}
+          className={["glass_dot", at === index ? "glass_dot_on" : "", slide.kind === "app" && slide.place === "swipe_only" ? "glass_dot_swipe" : ""].join(" ").trim()}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Strip({ notice, app }: { notice: Notice; app: AppInfo | undefined }) {
+  return (
+    <div className="glass_strip" role="status">
+      <span className="glass_strip_app">{app?.name ?? notice.app_id}</span> {notice.title}
+    </div>
+  );
+}
+
+function AppMark() {
+  return (
+    <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M63 32 47.5 58.847 16.5 58.847 1 32 16.5 5.153 47.5 5.153Z" fill="#0088ff" />
+    </svg>
+  );
+}

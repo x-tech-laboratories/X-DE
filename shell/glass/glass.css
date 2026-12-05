@@ -1,0 +1,76 @@
+/* Glass: a prism where black shows as clear, so the ground is black and only what matters is drawn, large, in
+   Halon's dark scheme. 640 by 360. */
+
+.glass {
+  position: relative;
+  width: 640px;
+  height: 360px;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: var(--font-family-interface, "Noto Sans", system-ui, sans-serif);
+  user-select: none;
+  touch-action: none;
+  outline: none;
+}
+
+.glass_card {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 30px 40px 40px;
+  display: flex;
+  flex-direction: column;
+}
+
+.glass_card p,
+.glass_card ul,
+.glass_card h2 { margin: 0; }
+
+.glass_label { font-size: 22px; color: #94a3b8; }
+
+.glass_lines {
+  margin-top: 14px !important;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 38px;
+  font-weight: 300;
+  line-height: 1.2;
+}
+
+.glass_small { font-size: 28px; }
+.glass_detail { font-size: 24px; color: #94a3b8; }
+.glass_footer { margin-top: auto !important; font-size: 20px; color: #94a3b8; }
+
+.glass_clock { align-items: center; justify-content: center; }
+.glass_time { font-size: 112px; font-weight: 300; line-height: 1; }
+.glass_date { margin-top: 8px !important; font-size: 26px; color: #cbd5e1; }
+.glass_facts { margin-top: 22px !important; font-size: 20px; color: #94a3b8; }
+
+.glass_bare { align-items: center; justify-content: center; gap: 16px; }
+.glass_bare h2 { font-size: 34px; font-weight: 400; }
+
+.glass_list li { color: #cbd5e1; padding: 0 12px; margin: 0 -12px; border-radius: var(--radius-small, 4px); }
+.glass_list li.glass_picked { color: #fff; background: #16213a; }
+
+.glass_pinned { position: relative; height: 100%; }
+.glass_pin { position: absolute; top: 30px; right: 40px; font-size: 18px; color: #60a5fa; }
+
+.glass_dots { position: absolute; right: 40px; bottom: 16px; display: flex; gap: 10px; }
+.glass_dot { width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; background: #475569; border: 2px solid #475569; }
+.glass_dot_on { background: #fff; border-color: #fff; }
+.glass_dot_swipe { background: transparent; border-color: #64748b; }
+.glass_dot_swipe.glass_dot_on { border-color: #fff; }
+
+.glass_strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 40px;
+  background: #16213a;
+  font-size: 22px;
+}
+.glass_strip_app { color: #60a5fa; margin-right: 10px; }

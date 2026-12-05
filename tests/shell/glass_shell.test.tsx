@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { GlassShell } from "../../shell/glass/GlassShell.tsx";
+import { StandInBridge } from "../../shell/stand_in.ts";
+
+let clock = 0;
+const now = () => clock;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  clock = new Date(2026, 11, 4, 21, 40).getTime();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function pass(ms: number) {
+  clock += ms;
+  act(() => vi.advanceTimersByTime(ms));
+}
+
+describe("GlassShell", () => {
+  it("starts on the clock and moves on by itself", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    render(<GlassShell bridge={bridge} now={now} />);
+    expect(screen.getByLabelText("Clock").textContent).toContain("21:40");
+    expect(screen.getByLabelText(/Slide 1 of/)).toBeTruthy();
+    pass(8_000);
+    expect(screen.getByLabelText("X-Tasks home screen").textContent).toContain("Review X-DE docs");
+  });
+
+  it("pins the app showing on Enter, and unpins it on Escape", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    render(<GlassShell bridge={bridge} now={now} />);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(bridge.state().pinned).toBe("x-tasks");
+    expect(screen.getByText("pinned")).toBeTruthy();
+    pass(30_000);
+    expect(screen.getByLabelText("X-Tasks home screen")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(bridge.state().pinned).toBeNull();
+    expect(screen.queryByText("pinned")).toBeNull();
+  });
+
+  it("reads a mouse drag as a swipe", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    render(<GlassShell bridge={bridge} now={now} />);
+    const glass = screen.getByLabelText("Glass");
+    fireEvent.pointerDown(glass, { clientX: 300, clientY: 100 });
+    fireEvent.pointerUp(glass, { clientX: 200, clientY: 110 });
+    expect(screen.getByLabelText("X-Tasks home screen")).toBeTruthy();
+  });
+
+  it("shows a new notification as a strip for a few seconds", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    render(<GlassShell bridge={bridge} now={now} />);
+    act(() => void bridge.notify("x-budget", "Groceries over plan", "12% over"));
+    pass(250);
+    expect(screen.getByRole("status").textContent).toContain("Groceries over plan");
+    pass(6_000);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("lists other apps and opens the one picked", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    bridge.update_settings((settings) => ({ ...settings, glass: { ...settings.glass, places: { "x-nix": "other", "x-budget": "other" } } }));
+    render(<GlassShell bridge={bridge} now={now} />);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(screen.getByLabelText("Other apps").textContent).toContain("X-Budget");
+    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(bridge.state().pinned).toBe("x-nix");
+  });
+
+  it("draws the shell's own home screens and a bare one for an app with no snapshot", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    bridge.update_settings((settings) => ({ ...settings, glass: { ...settings.glass, order: ["notifications", "settings", "x-nix"] } }));
+    render(<GlassShell bridge={bridge} now={now} />);
+    expect(screen.getByLabelText("Notifications").textContent).toContain("Review X-DE docs");
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByLabelText("Quick settings").textContent).toContain("87%");
+  });
+});
