@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "@x-tech-laboratories/x-app/web/react/test_stubs";
+
+import { DesktopShell } from "../../shell/desktop/DesktopShell.tsx";
+import { WidgetSidebar, tab_icon } from "../../shell/desktop/widget_sidebar.tsx";
+import { with_widgets } from "../../shell/settings.ts";
+import { StandInBridge } from "../../shell/stand_in.ts";
+import { countdown_text, widget_info } from "../../shell/widgets/widgets.tsx";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const setup = () => {
+  const bridge = new StandInBridge({ device: "desktop" });
+  const view = render(<Sidebar bridge={bridge} />);
+  return { bridge, view };
+};
+
+function Sidebar({ bridge }: { bridge: StandInBridge }) {
+  return <WidgetSidebar system={bridge.state()} bridge={bridge} />;
+}
+
+const rerender = (bridge: StandInBridge, view: ReturnType<typeof render>) => view.rerender(<Sidebar bridge={bridge} />);
+
+describe("countdown_text", () => {
+  it("shows minutes and seconds, and hours once there are any", () => {
+    expect(countdown_text(0)).toBe("0:00");
+    expect(countdown_text(65.2)).toBe("1:06");
+    expect(countdown_text(3725)).toBe("1:02:05");
+    expect(countdown_text(-3)).toBe("0:00");
+  });
+});
+
+describe("tab_icon", () => {
+  it("takes the first widget's icon, or a grid for an empty tab", () => {
+    expect(tab_icon({ id: "t", name: "T", widgets: [{ id: "n", kind: "note", folded: false, data: {} }] })).toBe(widget_info.note.icon);
+    expect(tab_icon({ id: "t", name: "T", widgets: [] })).not.toBe(widget_info.note.icon);
+  });
+});
+
+describe("WidgetSidebar", () => {
+  it("shows the clock, the timer and the note, each folding under its header", () => {
+    const { bridge, view } = setup();
+    expect(screen.getByLabelText("Widgets").textContent).toContain("Clock");
+    expect(screen.getByLabelText("Note")).toBeTruthy();
+    fireEvent.click(screen.getAllByLabelText("Fold")[0] as HTMLElement);
+    expect(bridge.state().settings.desktop.widgets.tabs[0]?.widgets[0]?.folded).toBe(true);
+    rerender(bridge, view);
+    expect(screen.getAllByLabelText("Open")).toHaveLength(1);
+  });
+
+  it("saves the note a moment after typing stops, and when it goes", () => {
+    const { bridge, view } = setup();
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Buy milk" } });
+    expect(bridge.state().settings.desktop.widgets.tabs[0]?.widgets[2]?.data.text).toBe("");
+    act(() => void vi.advanceTimersByTime(700));
+    expect(bridge.state().settings.desktop.widgets.tabs[0]?.widgets[2]?.data.text).toBe("Buy milk");
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Buy milk and eggs" } });
+    view.unmount();
+    expect(bridge.state().settings.desktop.widgets.tabs[0]?.widgets[2]?.data.text).toBe("Buy milk and eggs");
+  });
+
+  it("runs a timer from a preset, pauses, resumes and stops it, and says when it is done", () => {
+    setup();
+    fireEvent.click(screen.getByText("5 min"));
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(screen.getByText("4:00")).toBeTruthy();
+    fireEvent.click(screen.getByText("Pause"));
+    fireEvent.click(screen.getByText("Resume"));
+    fireEvent.click(screen.getByText("Stop"));
+    expect(screen.getByText("0:00")).toBeTruthy();
+    fireEvent.click(screen.getByText("5 min"));
+    act(() => void vi.advanceTimersByTime(5 * 60_000 + 500));
+    expect(screen.getByText("Done")).toBeTruthy();
+  });
+
+  it("collapses to its tabs' icons, widens under the pointer, and opens on the tab clicked", () => {
+    const { bridge, view } = setup();
+    bridge.update_settings((settings) =>
+      with_widgets(settings, (widgets) => ({ ...widgets, tabs: [...widgets.tabs, { id: "work", name: "Work", widgets: [] }] })),
+    );
+    rerender(bridge, view);
+    fireEvent.click(screen.getByText("Work"));
+    expect(bridge.state().settings.desktop.widgets.active_tab).toBe("work");
+    rerender(bridge, view);
+    expect(screen.getByText("No widgets on this tab")).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText("Collapse the widgets"));
+    rerender(bridge, view);
+    expect(screen.getByLabelText("Widget tabs").querySelectorAll("button")).toHaveLength(2);
+    const aside = screen.getByLabelText("Widgets");
+    fireEvent.pointerEnter(aside);
+    expect(aside.className).toContain("desk_widgets_peek");
+    fireEvent.pointerLeave(aside);
+    fireEvent.click(screen.getByLabelText("Today"));
+    expect(bridge.state().settings.desktop.widgets).toMatchObject({ collapsed: false, active_tab: "today" });
+
+    bridge.update_settings((settings) => with_widgets(settings, (widgets) => ({ ...widgets, edge: "left", collapsed: true })));
+    rerender(bridge, view);
+    expect(screen.getByLabelText("Expand the widgets")).toBeTruthy();
+  });
+});
+
+describe("the desktop shell's widget sidebar", () => {
+  it("shows and hides from the top bar and with Super+S", () => {
+    const bridge = new StandInBridge({ device: "desktop" });
+    render(<DesktopShell bridge={bridge} />);
+    expect(screen.getByLabelText("Widgets")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Hide the widgets"));
+    expect(screen.queryByLabelText("Widgets")).toBeNull();
+    fireEvent.keyDown(window, { key: "s", metaKey: true });
+    expect(screen.getByLabelText("Widgets")).toBeTruthy();
+  });
+});

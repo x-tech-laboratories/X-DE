@@ -76,6 +76,11 @@ describe("SessionState", () => {
     expect(state.state().panel).toBe("none");
     state.shell_command("switcher");
     expect(state.state().panel).toBe("none");
+    // Super+S shows or hides the widget sidebar.
+    state.shell_command("widgets");
+    expect(state.state().settings.desktop.widgets.shown).toBe(false);
+    state.shell_command("widgets");
+    expect(state.state().settings.desktop.widgets.shown).toBe(true);
   });
 
   it("keeps the notices, status, settings and pinned app the pages change", () => {

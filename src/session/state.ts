@@ -84,10 +84,16 @@ export class SessionState {
     this.#changed();
   }
 
-  /** A command the window manager meant for the shell: a panel from a key binding, or an app to start. */
+  /** A command the window manager meant for the shell: a panel or the widget sidebar from a key binding, or an app to
+   *  start. */
   shell_command(command: string): void {
     const [name, argument] = command.split(" ");
     if (name === "launch" && argument) this.#options.launch(argument);
+    else if (name === "widgets") {
+      const widgets = this.#settings.desktop.widgets;
+      this.#settings = { ...this.#settings, desktop: { ...this.#settings.desktop, widgets: { ...widgets, shown: !widgets.shown } } };
+      this.#changed();
+    }
     else if (name === "launcher" || name === "overview" || name === "sheet") this.#open_panel(this.#panel === name ? "none" : name);
   }
 

@@ -10,7 +10,8 @@ import type { ShellBridge, WindowInfo } from "../bridge.ts";
 import { corners, type Corner, type CornerAction } from "../settings.ts";
 import { use_system } from "../use_system.ts";
 import { CornerWatch } from "./hot_corners.ts";
-import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, TopBar, type Panel } from "./parts.tsx";
+import { WidgetSidebar } from "./widget_sidebar.tsx";
+import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, toggle_widgets, TopBar, type Panel } from "./parts.tsx";
 import "./desktop.css";
 
 interface DesktopShellProps {
@@ -53,7 +54,10 @@ export function DesktopShell({ bridge, now = Date.now, children, thumbnail = () 
         return;
       }
       if (event.metaKey) super_alone = false;
-      if (event.metaKey && event.key.toLowerCase() === "a") {
+      if (event.metaKey && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        toggle_widgets(bridge);
+      } else if (event.metaKey && event.key.toLowerCase() === "a") {
         event.preventDefault();
         set_launcher_query("");
         toggle("launcher");
@@ -82,7 +86,7 @@ export function DesktopShell({ bridge, now = Date.now, children, thumbnail = () 
 
   return (
     <div className={`desk desk_layout_${layout}`} data-panel={panel}>
-      <TopBar system={system} clock={clock} open={open} />
+      <TopBar system={system} clock={clock} open={open} toggle_widgets={() => toggle_widgets(bridge)} />
       <div className="desk_body">
         {layout === "sidebar" && (
           <Sidebar
@@ -97,6 +101,7 @@ export function DesktopShell({ bridge, now = Date.now, children, thumbnail = () 
         <div className="desk_windows" onClick={() => panel !== "overview" && close()}>
           {children}
         </div>
+        {system.settings.desktop.widgets.shown && <WidgetSidebar system={system} bridge={bridge} />}
       </div>
       {layout === "dock" && <Dock system={system} bridge={bridge} open={open} />}
       {panel === "launcher" && <Launcher key={launcher_query} system={system} bridge={bridge} close={close} initial={launcher_query} />}

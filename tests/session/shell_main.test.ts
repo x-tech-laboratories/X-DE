@@ -67,7 +67,7 @@ describe("run_shell", () => {
     server.listen(path);
 
     await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path });
-    expect(open_names()).toEqual(["X-DE bar", "X-DE dock", "X-DE corner_top_left"]);
+    expect(open_names()).toEqual(["X-DE bar", "X-DE dock", "X-DE widgets", "X-DE corner_top_left"]);
     const bar = fake.FakeWindow.all[0];
     expect(bar?.options).toMatchObject({ width: 1600, height: 32, wpeNode: { layer: { anchor: ["top", "left", "right"] } }, webPreferences: { preload: "/preload.js" } });
     expect(bar?.loaded).toEqual(["/pages/surface.html", { query: { surface: "bar" } }]);

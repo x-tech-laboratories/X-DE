@@ -370,6 +370,12 @@ its widgets started with it in the background, as its daemon is.
 The shell's own widgets, such as the clock, a calendar, a timer, a note and a command's output, are widgets of its
 system apps, made the same way, so they carry Linux Sidebar's plugins over.
 
+Built so far: the widget sidebar on the desktop, with the clock, the timer and the note, in the preview and as a layer
+surface of its own on X-DE. The note saves into the shell's settings a moment after typing stops. Widening the collapsed
+strip under the pointer works in the preview; on X-DE it waits for WPE-Node to resize a layer surface in place, since
+the surface is only the strip's width while collapsed. Apps' widgets, more than one tab from Settings, the lock screen
+and Glass follow.
+
 ### Open
 
 - How a widget draws inside a shell surface: as its app's own view placed in the sidebar's surface, which WPE-Node's
@@ -392,7 +398,9 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `shell/glass/GlassShell.tsx`  | Glass's page                                                                      |
 | `shell/desktop/parts.tsx`     | The top bar, dock, sidebar, launcher, sheet, overview and popups                  |
 | `shell/desktop/hot_corners.ts` | When a corner's action runs                                                      |
-| `shell/desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A and Escape, for the preview |
+| `shell/desktop/widget_sidebar.tsx` | The widget sidebar: tabs of folding widgets, collapsing to its tabs' icons    |
+| `shell/widgets/widgets.tsx`   | The shell's own widgets: the clock, the timer and the note                       |
+| `shell/desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A, Super+S and Escape, for the preview |
 | `shell/surface/`              | The page each layer surface loads on X-DE, drawing one part, and its preload      |
 | `shell/preview/`              | The preview page `npm run shell` serves                                           |
 | `src/session/state.ts`        | The state every surface draws from, and the pages' calls as window manager commands |

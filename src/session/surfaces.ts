@@ -16,7 +16,7 @@ export interface LayerSettings {
   margin?: [number, number, number, number];
 }
 
-export type SurfaceName = "bar" | "dock" | "sidebar" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
+export type SurfaceName = "bar" | "dock" | "sidebar" | "widgets" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
 
 export interface Surface {
   name: SurfaceName;
@@ -30,6 +30,7 @@ export const bar_height = 32;
 /** The dock's strip: its icons, their padding and the dot under a running app's icon. */
 export const dock_size = (icon_size: number) => icon_size + 40;
 const corner_size = 4;
+const collapsed_width = 48;
 const panel_gap = 8;
 
 const corner_anchors: Record<Corner, LayerSettings["anchor"]> = {
@@ -54,10 +55,19 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
     const zone = desktop.dock.autohide ? 0 : size;
     surfaces.push({ name: "dock", width: edge === "bottom" ? device.width : size, height: edge === "bottom" ? size : device.height, layer: { layer: "top", anchor: across, exclusive_zone: zone, keyboard: "none" } });
   } else {
-    side_width = desktop.sidebar.collapsed ? 48 : desktop.sidebar.width;
+    side_width = desktop.sidebar.collapsed ? collapsed_width : desktop.sidebar.width;
     const edge = desktop.sidebar.edge;
     // The sidebar has a search field, so it takes the keyboard when clicked.
     surfaces.push({ name: "sidebar", width: side_width, height: device.height, layer: { layer: "top", anchor: [edge, "top", "bottom"], exclusive_zone: side_width, keyboard: "on_demand" } });
+  }
+
+  // The widget sidebar sits on the bottom layer, as Linux Sidebar does, so the top bar draws over it and its zone still
+  // keeps windows out. Collapsed, it keeps only its strip of tab icons; widening it under the pointer waits for WPE-Node
+  // to resize a layer surface in place.
+  const widgets = desktop.widgets;
+  if (widgets.shown) {
+    const width = widgets.collapsed ? collapsed_width : widgets.width;
+    surfaces.push({ name: "widgets", width, height: device.height, layer: { layer: "bottom", anchor: [widgets.edge, "top", "bottom"], exclusive_zone: width, keyboard: "on_demand" } });
   }
 
   for (const corner of corners) {

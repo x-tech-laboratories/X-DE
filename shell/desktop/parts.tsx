@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icon, SearchIcon, SettingsIcon, CloseIcon, LockIcon, ChevronDownIcon, ChevronRightIcon } from "@x-tech-laboratories/x-app/web/react/icons";
 import { open_context_menu, Popover } from "@x-tech-laboratories/x-app/web/react/menus";
-import { LayoutGrid, PanelLeftClose, PanelLeftOpen, Power, Wifi, WifiOff, Volume2, Battery, BatteryCharging } from "lucide-react";
+import { LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRight, Power, Wifi, WifiOff, Volume2, Battery, BatteryCharging } from "lucide-react";
 
 import type { AppInfo, Notice, Panel, SearchResult, ShellBridge, Status, SystemState, WindowInfo } from "../bridge.ts";
 import { ago, clock_time, short_date } from "../format.ts";
@@ -32,7 +32,12 @@ export function current_windows(system: SystemState): WindowInfo[] {
 // ---------------------------------------------------------------------------------------------------------------------
 // Top bar
 
-export function TopBar({ system, clock, open }: { system: SystemState; clock: number; open: (panel: Panel) => void }) {
+/** Shows the widget sidebar, or hides it; Super+S and the top bar's button do this. */
+export function toggle_widgets(bridge: ShellBridge) {
+  bridge.update_settings((settings) => ({ ...settings, desktop: { ...settings.desktop, widgets: { ...settings.desktop.widgets, shown: !settings.desktop.widgets.shown } } }));
+}
+
+export function TopBar({ system, clock, open, toggle_widgets }: { system: SystemState; clock: number; open: (panel: Panel) => void; toggle_widgets?: () => void }) {
   const focused = system.windows.find((window) => window.focused);
   const app = focused ? app_named(system, focused.app_id) : undefined;
   return (
@@ -55,6 +60,11 @@ export function TopBar({ system, clock, open }: { system: SystemState; clock: nu
       <button type="button" className="desk_bar_button desk_bar_clock" onClick={() => open("sheet")}>
         {short_date(new Date(clock))} {clock_time(new Date(clock))}
       </button>
+      {toggle_widgets && (
+        <button type="button" className="desk_bar_button" aria-label={system.settings.desktop.widgets.shown ? "Hide the widgets" : "Show the widgets"} aria-pressed={system.settings.desktop.widgets.shown} onClick={toggle_widgets}>
+          <Icon icon={PanelRight} />
+        </button>
+      )}
       <button type="button" className="desk_bar_button desk_bar_status" aria-label="Status and quick settings" onClick={() => open("sheet")}>
         <StatusIcons status={system.status} />
       </button>

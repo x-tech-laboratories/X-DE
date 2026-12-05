@@ -8,10 +8,10 @@ const screen = { class: "desktop" as const, width: 1920, height: 1080 };
 describe("desktop_surfaces", () => {
   it("gives the dock layout a top bar, a dock and the hot corners in use, each keeping its space", () => {
     const surfaces = desktop_surfaces(default_settings(), "none", screen);
-    expect(surfaces.map((surface) => surface.name)).toEqual(["bar", "dock", "corner_top_left"]);
+    expect(surfaces.map((surface) => surface.name)).toEqual(["bar", "dock", "widgets", "corner_top_left"]);
     expect(surfaces[0]?.layer).toEqual({ layer: "top", anchor: ["top", "left", "right"], exclusive_zone: 32, keyboard: "none" });
     expect(surfaces[1]?.layer).toMatchObject({ anchor: ["bottom", "left", "right"], exclusive_zone: dock_size(32) });
-    expect(surfaces[2]?.layer).toEqual({ layer: "overlay", anchor: ["top", "left"], exclusive_zone: -1, keyboard: "none" });
+    expect(surfaces[3]?.layer).toEqual({ layer: "overlay", anchor: ["top", "left"], exclusive_zone: -1, keyboard: "none" });
   });
 
   it("puts a dock on a side edge, and keeps no space for one that hides", () => {
@@ -36,5 +36,19 @@ describe("desktop_surfaces", () => {
   it("opens one panel at a time over the rest", () => {
     expect(desktop_surfaces(default_settings(), "sheet", screen).at(-1)).toMatchObject({ name: "sheet", layer: { anchor: ["top"], keyboard: "on_demand" } });
     expect(desktop_surfaces(default_settings(), "overview", screen).at(-1)).toMatchObject({ name: "overview", layer: { anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive" } });
+  });
+
+  it("puts the widget sidebar on the bottom layer, keeping its width or its collapsed strip clear, and none when hidden", () => {
+    const settings = default_settings();
+    expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "widgets")).toEqual({
+      name: "widgets",
+      width: 280,
+      height: 1080,
+      layer: { layer: "bottom", anchor: ["right", "top", "bottom"], exclusive_zone: 280, keyboard: "on_demand" },
+    });
+    settings.desktop.widgets = { ...settings.desktop.widgets, collapsed: true, edge: "left" };
+    expect(desktop_surfaces(settings, "none", screen).find((surface) => surface.name === "widgets")).toMatchObject({ width: 48, layer: { anchor: ["left", "top", "bottom"], exclusive_zone: 48 } });
+    settings.desktop.widgets.shown = false;
+    expect(desktop_surfaces(settings, "none", screen).some((surface) => surface.name === "widgets")).toBe(false);
   });
 });

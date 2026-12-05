@@ -6,7 +6,7 @@ import { useEffect, useMemo } from "react";
 import type { DeviceClass, WindowInfo } from "../bridge.ts";
 import { DesktopShell } from "../desktop/DesktopShell.tsx";
 import { GlassShell } from "../glass/GlassShell.tsx";
-import { corner_actions, corners, type ShellSettings, type SlidePlace } from "../settings.ts";
+import { corner_actions, corners, with_widgets, type ShellSettings, type SlidePlace } from "../settings.ts";
 import { StandInBridge } from "../stand_in.ts";
 import { use_system } from "../use_system.ts";
 import { glass_apps } from "../glass/slideshow.ts";
@@ -75,6 +75,22 @@ export function Preview() {
                 </label>
               </fieldset>
             )}
+            <fieldset>
+              <legend>Widget sidebar</legend>
+              <label>
+                <input type="checkbox" checked={system.settings.desktop.widgets.shown} onChange={(event) => set((s) => with_widgets(s, (w) => ({ ...w, shown: event.target.checked })))} /> <span>Shown (Super+S)</span>
+              </label>
+              <label>
+                <input type="checkbox" checked={system.settings.desktop.widgets.widen_on_hover} onChange={(event) => set((s) => with_widgets(s, (w) => ({ ...w, widen_on_hover: event.target.checked })))} /> <span>Widen when collapsed and pointed at</span>
+              </label>
+              <label>
+                Edge{" "}
+                <select value={system.settings.desktop.widgets.edge} onChange={(event) => set((s) => with_widgets(s, (w) => ({ ...w, edge: event.target.value as "left" | "right" })))}>
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                </select>
+              </label>
+            </fieldset>
             <fieldset>
               <legend>Hot corners</legend>
               {corners.map((corner) => (

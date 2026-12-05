@@ -36,6 +36,8 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
   Started on a stand-in system: Glass's slideshow, and the desktop's top bar, dock, sidebar, launcher, sheet,
   overview, popups and hot corners (`npm run shell`). The phone's layout, the lock screen and the window switcher are
   next.
+- Widgets: apps' small live views, placed in the desktop's widget sidebar, on the phone's lock screen and on Glass.
+  Started: the widget sidebar with the shell's own clock, timer and note; apps' widgets wait on `define_app` in X-App.
 - The shell's parts written as bundled X-App plugins, with mods loaded from the user's folder, and safe mode.
 - X-DE's window manager for river: the desktop's tiling and floating, workspaces, the phone's full-screen apps and
   Glass's slideshow; see [Windows](architecture.md#windows). Started: `x-de wm` with workspaces, tiling and floating
