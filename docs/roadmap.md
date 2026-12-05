@@ -45,7 +45,9 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
 ## 4. Google Glass
 
 - An armv7 build of WPE WebKit, WPE-Node's host daemon and Node 24.
-- The single-card shell layout, driven by the touchpad.
+- The Glass slideshow: every shown app's home screen in turn, tap to pin an app, driven by the touchpad; see
+  [Glass](shell.md#glass).
+- Home screens for the X-apps that run on Glass, starting with X-Tasks and X-Fitness.
 - Whether WPE WebKit composites through the SGX540, and the rendering mode Glass uses.
 
 ## 5. Packaging and the standard
@@ -82,5 +84,6 @@ See [Capacitor apps](apps.md#capacitor-apps).
 | WPE-Node  | `wrap_app` writes the X-DE manifest from the app's `define_app`               | 5         |
 | Standard  | The Linux target names WPE-Node, and apps' flakes take `wrap_app` from it     | 5         |
 | X-App     | Daemon start, autostart, idle and the tray go through the platform driver    | 5         |
+| X-App     | `define_app` describes an app's home screen and touchpad layout, and writes `home` to the manifest | 4 |
 | X-App     | A sandbox for plugins from strangers, for shell mods                         | later     |
 | Standard  | The X-DE row in Stack per target                                             | 5         |

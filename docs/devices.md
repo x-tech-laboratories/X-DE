@@ -44,8 +44,8 @@ Three things limit it:
 - **The GPU driver.** Whether WPE WebKit composites through the SGX540's driver is not known. If it cannot, drawing
   everything on the CPU costs little at 640 by 360.
 
-On Glass, the shell shows one card at a time and is driven by the touchpad's swipes and taps; apps declare the input
-they need, so ones that need a keyboard are not offered.
+On Glass, the shell shows one app's home screen at a time, as a slideshow, and is driven by the touchpad's swipes and
+taps; apps declare the input they need, so ones that need a keyboard are not offered.
 
 ## What to measure first
 

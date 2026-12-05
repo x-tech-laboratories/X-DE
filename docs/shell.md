@@ -134,39 +134,84 @@ For phoc on Google Glass: 640 by 360, driven by the touchpad on the side, with n
 display is a prism in front of the eye, where black shows as clear, so the Glass layout is always Halon's dark scheme
 with a black background, and only what matters is drawn.
 
+Glass has no launcher grid and no timeline. Every app has a **home screen**: one page showing the most relevant and
+up-to-date things it has, such as X-Tasks' tasks due next or X-Fitness' day so far. The launcher is a **slideshow** of
+those home screens.
+
 ```
-   ◀ swipe back                 swipe forward ▶
-┌──────────────┐  ┌──────────────────────┐  ┌──────────────┐
-│ ▴  87%       │  │                      │  │ X-Tasks      │
-│ quick        │  │        21:40         │  │ Review X-DE  │
-│ settings     │  │     Fri 4 Dec        │  │ docs         │
-│              │  │                      │  │              │
-│              │  │  2 new · 18 °C       │  │ 5 min ago    │
-└──────────────┘  └──────────────────────┘  └──────────────┘
-   settings          home: the clock          newest first
-                      tap: the launcher
+                         slideshow: one home screen at a time
+   ◀ swipe back                                                  swipe forward ▶
+┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐
+│ Clock              │  │ X-Tasks            │  │ X-Fitness          │  │ Other apps         │
+│      21:40         │  │ Review X-DE docs   │  │ 1 420 / 2 200 kcal │  │ X-Budget           │
+│   Fri 4 Dec        │  │ Groceries          │  │ Push day, 3 of 5   │  │ X-Nix              │
+│                    │  │ 2 more today       │  │                    │  │ Settings           │
+│ ● ○ ○ ○            │  │ ○ ● ○ ○            │  │ ○ ○ ● ○            │  │ ○ ○ ○ ●            │
+└────────────────────┘  └────────────────────┘  └────────────────────┘  └────────────────────┘
+                          tap: open X-Tasks, pinned on its home screen
+                        ┌────────────────────┐        ┌────────────────────┐
+                        │ X-Tasks         ▣  │  tap   │ Review X-DE docs   │
+                        │ ▸ Review X-DE docs │ ─────▶ │ Due 22:00          │
+                        │   Groceries        │        │ Mark done          │
+                        │   Today · Upcoming │ ◀───── │                    │
+                        └────────────────────┘ swipe  └────────────────────┘
+                                                down
 ```
 
-- **One card at a time.** The shell is one full-screen surface showing the timeline: the clock is the home card, the
-  timeline's newest cards (notifications and what apps post) run to its right, and the quick settings and running apps
-  sit to its left.
-- **Touchpad.** A swipe forward or back moves one card; a tap selects; a swipe down goes back, and from the clock
-  turns the display off. A setting reverses the direction of the swipes, since on some units they feel reversed.
-- **Tap on the clock** opens the launcher: the apps as a row of cards to swipe through, and a tap opens one.
-- **Apps open full screen** and are left with a swipe down. Only apps whose manifest lists `touchpad` among their input
-  are offered on Glass, so every app here understands the same swipe down.
-- **Cards** carry large text and a short footer, with no emoji or special glyphs; the sounds for tap, disallowed,
-  dismissed, success and error give feedback where nothing else does.
-- **No status bar.** The clock card shows the battery, the network and how many notifications are new.
-- **Alerts** chime, and wake the display only on a tap or a head-up nod; while Glass is not worn they wait in the
-  timeline.
-- **Memory.** With 1 GiB usable, the timeline is the lightest part of the shell, and apps are cards that open on
-  demand, not apps kept running behind it.
-- **Last data first.** Each card shows what it last had at once and then refreshes, so the timeline never waits on the
-  network.
+- **The slideshow.** The home screens of the shown apps, in the user's order, one at a time, with Other apps last.
+  Each app has one of three places, set in Settings:
+  - **In the slideshow**: its slide comes up by itself, staying for the slide duration before the next slides in;
+  - **Swipe only**: its slide keeps its place in the order, but the slideshow passes over it, so it shows only when
+    the user swipes to it;
+  - **Other apps**: it has no slide, and is listed in the Other apps slide instead.
+
+  A swipe forward or back moves one slide at once, swipe-only slides included, and restarts the slide's time. A row of
+  dots at the foot shows where the current slide is, a swipe-only slide's dot drawn hollow.
+- **Tap opens.** A tap on the slide showing opens that app, **pinned**: the slideshow stops, and the app stays on its
+  home screen, now taking the touchpad. Its home screen links to its other pages; a tap follows a link, a swipe
+  forward or back moves between the things on the page, and a swipe down goes back a page.
+- **Back to the slideshow.** A swipe down on the app's home screen unpins it: the slideshow carries on from that app.
+  An app left pinned with no touch for a while (a setting, 2 minutes by default) unpins itself.
+- **Other apps.** Apps placed in Other apps are listed in the Other apps slide, in the same style. A tap opens one,
+  pinned like any other, on its home screen.
+- **Slideshow settings**, in Settings, which sync from X-DE on another device through X-App's settings sync, since
+  ordering a list with a touchpad is slow:
+  - the order of the slides;
+  - each app's place: in the slideshow, swipe only, or Other apps;
+  - the slide duration (8 seconds by default), and whether the slideshow moves on by itself at all;
+  - which way a swipe goes, since on some units it feels reversed.
+- **The clock** is a home screen like any other, the Clock app's, first by default: the time, the date, the battery,
+  the network and how many notifications are new. It can be moved, made swipe only or put in Other apps like the
+  rest.
+- **Notifications** chime, and show as a strip at the foot of whatever is showing for a few seconds; a tap on the strip
+  opens its app, pinned, on the page the notification links to. The display wakes for one only on a tap or a head-up
+  nod, and while Glass is not worn they wait. The app's own home screen shows what changed, so the slideshow is up to
+  date by itself. The history is the Notifications app's home screen.
+- **Quick settings** are the Settings app's home screen: the network, the battery, brightness and volume.
+- **Style.** Large text and short footers, no emoji or special glyphs, and sounds for tap, disallowed, dismissed,
+  success and error, since there is little else to give feedback.
+- **Last data first.** A home screen shows what it last had at once and then refreshes, so the slideshow never waits
+  on the network.
+
+How it is built:
+
+- **A home screen is the app's own page.** An app offers a home screen by naming a route in its manifest's `home`;
+  X-DE opens the app's window on that route. An X-App app describes it once with `define_app`, as it describes its
+  other pages, and the same page could later serve a phone's widgets. An app with no home screen is shown in the
+  slideshow as its icon and name.
+- **Each slide is the app's window.** Every app is a full-screen window on Glass, opened on its home screen. The
+  slideshow brings the next app's window to the front through foreign-toplevel, and a transparent layer-shell surface
+  of the shell's over every window takes the touchpad while the slideshow runs, and draws the dots. Pinning drops that
+  surface's input region, so the app gets the touchpad; unpinning, asked for by the app through the `x-de` module's
+  `windows`, takes it back. Only standard protocols, as on every device.
+- **Memory.** With 1 GiB usable, only the slide showing and the next one are live pages; the others keep the
+  screenshot of their last frame and have their web process ended, as [Memory](architecture.md#memory) sets out,
+  and are reloaded a slide before they come up. A pinned app stays live until it is unpinned.
+- **Only apps with a touchpad layout.** Only apps whose manifest lists `touchpad` among their input are offered on
+  Glass, so every app answers the same swipes and the swipe down.
 
 Voice is not part of the first Glass layout: Linux has no hotword engine on Glass. When it comes, the set of commands
-stays fixed while a card is open, and commands that do not apply are refused rather than the set rebuilt, since
+stays fixed while an app is pinned, and commands that do not apply are refused rather than the set rebuilt, since
 rebuilding it made Glass listen without the wake phrase.
 
 ## Mods
@@ -178,9 +223,9 @@ author meets the same manifest, extension points and settings section as in any 
 What the shell offers mods:
 
 - **Slots**: places in each part where a mod adds its own content: the bar's left, centre and status area, the
-  quick-settings tiles, the lock screen, the desktop's background widgets and Glass's timeline cards;
-- **Providers**: parts a mod can replace whole, such as the launcher, the lock screen, the notification layout, or a
-  whole device layout;
+  quick-settings tiles, the lock screen and the desktop's background widgets;
+- **Providers**: parts a mod can replace whole, such as the launcher, Glass's slideshow, the lock screen, the
+  notification layout, or a whole device layout;
 - **Hooks**: events such as a window opening, an app starting or the device locking;
 - **Commands**: actions a mod adds, bound to shortcuts and gestures.
 
@@ -202,9 +247,11 @@ that would mean full rights over the whole desktop, so:
 
 - **The phone's on-screen keyboard.** A keyboard of web code needs the input-method and virtual-keyboard protocols,
   which the host daemon does not speak. Phosh's squeekboard runs without Phosh and is the stand-in until then.
-- **Glass's swipe down in apps.** The swipe reaches the focused app, not the shell. Either every Glass app answers it
-  as back and asks the shell to close it at its root (X-App's pages can do that for every X-app at once), or the host
-  daemon hands swipes no page used to the platform driver. Either way, Glass offers only apps that declare `touchpad`.
+- **Glass's swipe down in a pinned app.** The swipe reaches the app, not the shell, so each Glass app answers it as
+  back and asks the shell to unpin it at its home screen. X-App's touchpad layout can do that for every X-app at once.
+- **Glass's slide changes.** Bringing another app's window to the front is the compositor's, with no slide animation of
+  the shell's; whether phoc's switch is smooth enough, or the shell draws the move over the two screenshots, is checked
+  on Glass.
 - **Gestures on the phone** come from the shell's own edge surfaces (the status bar and the gesture handle), as Phosh
   does, so no compositor change is needed. Whether phoc gives a layer surface the touch that starts on it, while an
   app is full screen, is checked with layer-shell in milestone 1.

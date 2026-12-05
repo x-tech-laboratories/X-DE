@@ -77,13 +77,14 @@ is written from its `define_app` when it is built.
   "daemon": "out/daemon/index.js",
   "icon": "resources/icon.svg",
   "background": true,
+  "home": "/home",
   "links": ["x-tasks"],
   "permissions": {
     "notifications": true,
     "network": true,
     "files": { "read": ["~/Documents"], "write": [] }
   },
-  "devices": { "min_memory_mb": 96, "input": ["touch", "pointer", "keyboard"] }
+  "devices": { "min_memory_mb": 96, "input": ["touch", "pointer", "keyboard", "touchpad"] }
 }
 ```
 
@@ -95,6 +96,7 @@ is written from its `define_app` when it is built.
 | `main`         | The main code to run, for `x-app` and `electron`                                          |
 | `daemon`       | An X-App app's daemon, run with every window closed                                       |
 | `background`   | Whether the app has work to do with every window closed, such as reminders or sync         |
+| `home`         | The route of the app's home screen: the page of its most relevant things, shown in Glass's slideshow |
 | `links`        | The link schemes the app opens, such as `x-tasks` for `x-tasks://task/<id>`               |
 | `permissions`  | What the app may reach beyond its own folders: see [Permissions](architecture.md#permissions) |
 | `devices`      | What the app needs from a device: memory, input and display, so X-DE can hide what will not fit |
