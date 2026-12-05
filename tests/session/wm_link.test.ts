@@ -44,4 +44,24 @@ describe("link_window_manager", () => {
     link.close();
     server.close();
   });
+
+  it("drops refusals when no one listens for them, and stops trying once closed", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "x-de-link-")), "wm.sock");
+    const views: WmView[] = [];
+    const server = createServer((socket) => {
+      socket.write(`{"error":"no window 9"}\n${JSON.stringify({ device: "desktop", workspace: 1, workspaces: [1], tiling: [], focused: null, windows: [] })}\n`);
+    });
+    server.listen(path);
+    const link = link_window_manager(path, { view: (view) => views.push(view), shell: () => undefined }, 10);
+    await until(() => views.length === 1);
+    link.close();
+    server.close();
+
+    // Closed while waiting to try again: the pending try is cancelled.
+    const missing = join(mkdtempSync(join(tmpdir(), "x-de-link-")), "wm.sock");
+    const waiting = link_window_manager(missing, { view: () => undefined, shell: () => undefined }, 10);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    waiting.close();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
 });
