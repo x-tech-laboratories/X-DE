@@ -37,6 +37,7 @@ const stand_in_apps: AppInfo[] = [
   app("x-budget", "X-Budget", "/home"),
   app("x-media-tracker", "X-Media-Tracker", "/home"),
   app("x-nix", "X-Nix", "/home"),
+  app("x-backups", "X-Backups", null),
   app("notifications", "Notifications", "/", true),
   app("settings", "Settings", "/", true),
   app("files", "Files", null),
@@ -135,7 +136,8 @@ export class StandInBridge implements ShellBridge {
 
   /** Not part of the bridge: lets the preview switch between device classes. */
   set_device(device: DeviceClass): void {
-    this.change({ device: { class: device, ...screens[device] }, pinned: null });
+    const status = { ...this.current.status, battery: device === "desktop" ? null : 87, dark: device !== "desktop" };
+    this.change({ device: { class: device, ...screens[device] }, pinned: null, status });
   }
 
   /** Not part of the bridge: a notification arriving, as an app would send one. */

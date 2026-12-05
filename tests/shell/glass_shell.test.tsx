@@ -47,6 +47,25 @@ describe("GlassShell", () => {
     expect(screen.queryByText("pinned")).toBeNull();
   });
 
+  it("reads two keys at once in order", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    render(<GlassShell bridge={bridge} now={now} />);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    });
+    expect(bridge.state().pinned).toBe("x-tasks");
+  });
+
+  it("unpins an app left alone", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    render(<GlassShell bridge={bridge} now={now} />);
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(bridge.state().pinned).toBe("clock");
+    pass(120_250);
+    expect(bridge.state().pinned).toBeNull();
+  });
+
   it("reads a mouse drag as a swipe", () => {
     const bridge = new StandInBridge({ device: "glass", now });
     render(<GlassShell bridge={bridge} now={now} />);

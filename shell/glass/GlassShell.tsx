@@ -29,7 +29,13 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
   const system = use_system(bridge);
   const slides = useMemo(() => build_slides(system.apps, system.settings), [system.apps, system.settings]);
   const others = useMemo(() => other_apps(system.apps, system.settings), [system.apps, system.settings]);
-  const [show, set_show] = useState<SlideshowState>(() => start(now()));
+  const [show, set_show_state] = useState<SlideshowState>(() => start(now()));
+  // The latest state, read by moves that arrive before the page redraws, such as two keys at once.
+  const latest = useRef(show);
+  const set_show = (next: SlideshowState | ((state: SlideshowState) => SlideshowState)) => {
+    latest.current = typeof next === "function" ? next(latest.current) : next;
+    set_show_state(latest.current);
+  };
   const [clock, set_clock] = useState(now());
   const shown = clamp(show, slides);
 
@@ -38,11 +44,10 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
     const timer = setInterval(() => {
       const at = now();
       set_clock(at);
-      set_show((state) => {
-        const next = tick(clamp(state, slides), slides, system.settings, at);
-        if (state.pinned !== null && next.pinned === null) bridge.pin(null);
-        return next;
-      });
+      const state = latest.current;
+      const next = tick(clamp(state, slides), slides, system.settings, at);
+      if (state.pinned !== null && next.pinned === null) bridge.pin(null);
+      if (next !== state) set_show(next);
     }, 250);
     return () => clearInterval(timer);
   }, [bridge, slides, system.settings, now]);
@@ -54,7 +59,7 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
   }, [bridge, slide]);
 
   const move = (raw: Gesture) => {
-    const result = gesture(shown, slides, others, oriented(raw, system.settings.glass.reverse_swipes), now());
+    const result = gesture(clamp(latest.current, slides), slides, others, oriented(raw, system.settings.glass.reverse_swipes), now());
     set_show(result.state);
     if (result.open) {
       bridge.launch(result.open);

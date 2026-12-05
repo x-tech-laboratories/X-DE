@@ -238,3 +238,13 @@ pointer at a corner, are part of how the desktop is used, not an extra a mod add
 
 **Costs accepted.** Live thumbnails of every window need the compositor's window capture, which is checked on labwc
 first; without it, native windows show their icon and title in the overview.
+
+## The shell reaches the system through one bridge
+
+The shell's pages see the system only through `ShellBridge` (`shell/bridge.ts`): the apps, windows, workspaces,
+notifications, status and settings, and the calls that change them. A stand-in in memory answers it in the browser
+preview and in tests; X-DE's system process answers it on a device.
+
+**Why.** The shell could be built and tested before WPE-Node's host daemon existed, and when it lands only the bridge's
+real side is new. It also keeps each part's code free of how it is hosted, so the same page runs in one browser page in
+the preview and in its own layer surface on X-DE.

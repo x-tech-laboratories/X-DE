@@ -47,6 +47,17 @@ app.
 `npm test` runs the tests against a stand-in window host. `npm run smoke` runs two apps in a real window host on a
 private Xvfb display, and checks that both load in workers and keep their website data apart.
 
+## The shell
+
+```sh
+npm run shell
+```
+
+serves the shell's preview at `http://localhost:3990`: every part of the shell, drawn on a stand-in system that keeps
+made-up apps, windows and notifications in memory, with the desktop's two layouts, the overview, hot corners and
+Glass's slideshow to try. The shell sees the system only through `shell/bridge.ts`, so the same pages run on X-DE
+once WPE-Node's host daemon is in. See [Shell](docs/shell.md#the-code).
+
 ## Layer map
 
 ![X-DE layer map: apps, shell, frameworks, the app-facing API, runtime backends, engine, display, OS and hardware](docs/layer-map.png)

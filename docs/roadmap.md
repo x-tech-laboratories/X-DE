@@ -32,6 +32,9 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
 ## 2. Shell
 
 - The panel, launcher, notifications and window switcher as layer-shell pages, built with X-App's widgets and Halon.
+  Started on a stand-in system: Glass's slideshow, and the desktop's top bar, dock, sidebar, launcher, sheet,
+  overview, popups and hot corners (`npm run shell`). The phone's layout, the lock screen and the window switcher are
+  next.
 - The shell's parts written as bundled X-App plugins, with mods loaded from the user's folder, and safe mode.
 - Runs on phoc on the PinePhone and labwc on a desktop, through standard protocols only; see
   [Windows](architecture.md#windows).

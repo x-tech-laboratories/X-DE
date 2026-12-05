@@ -277,8 +277,9 @@ those home screens.
   forward or back moves between the things on the page, and a swipe down goes back a page.
 - **Back to the slideshow.** A swipe down on the app's home screen unpins it: the slideshow carries on from that app.
   An app left pinned with no touch for a while (a setting, 2 minutes by default) unpins itself.
-- **Other apps.** Apps placed in Other apps are listed in the Other apps slide, in the same style. A tap opens one,
-  pinned like any other, on its home screen.
+- **Other apps.** Apps placed in Other apps are listed in the Other apps slide, in the same style. A tap on the slide
+  stops the slideshow and gives the list the touchpad: swipes move through it, a tap opens the app picked, pinned like
+  any other, on its home screen, and a swipe down goes back to the slideshow.
 - **Slideshow settings**, in Settings, which sync from X-DE on another device through X-App's settings sync, since
   ordering a list with a touchpad is slow:
   - the order of the slides;
@@ -318,6 +319,26 @@ How it is built:
 Voice is not part of the first Glass layout: Linux has no hotword engine on Glass. When it comes, the set of commands
 stays fixed while an app is pinned, and commands that do not apply are refused rather than the set rebuilt, since
 rebuilding it made Glass listen without the wake phrase.
+
+## The code
+
+The shell is in `shell/`, written in TypeScript and React on X-App's widgets and Halon:
+
+| File                     | What it holds                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `bridge.ts`              | `ShellBridge`: everything the shell reads of the system and asks of it            |
+| `stand_in.ts`            | A system in memory with made-up apps, windows and notifications, for the preview and tests |
+| `settings.ts`            | The shell's settings and their defaults                                           |
+| `glass/slideshow.ts`     | Glass's slideshow as plain functions: the slides, moving on, pinning, Other apps  |
+| `glass/GlassShell.tsx`   | Glass's page                                                                      |
+| `desktop/parts.tsx`      | The top bar, dock, sidebar, launcher, sheet, overview and popups                  |
+| `desktop/hot_corners.ts` | When a corner's action runs                                                       |
+| `desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A and Escape               |
+| `preview/`               | The preview page `npm run shell` serves                                           |
+
+The shell never reaches the system around the bridge. The stand-in answers it today; X-DE's system process answers it
+once WPE-Node's host daemon and platform driver are in, and each part then moves into a surface of its own. The phone's
+layout is still to come.
 
 ## Mods
 
