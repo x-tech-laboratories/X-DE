@@ -14,6 +14,8 @@ export interface AppLaunch {
   app_path: string;
   // What the worker passes to wpe-node's run_app, as the wpe-node command would get them.
   args: string[];
+  /** The folder the app was launched from, such as a launcher's; X-DE's own when unset. */
+  cwd?: string;
   // Variables the worker sees on top of X-DE's own.
   environment: Record<string, string>;
 }

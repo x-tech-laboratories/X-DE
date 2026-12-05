@@ -53,7 +53,7 @@ describe("System", () => {
     shared.stop();
 
     for (const { name, launch } of apps) {
-      expect(JSON.parse(readFileSync(files.report(name), "utf8"))).toEqual({ name, in_worker: true, run_as_node: null, app_path: launch.app_path, daemon_runner: null, title: null, stored_before: null });
+      expect(JSON.parse(readFileSync(files.report(name), "utf8"))).toEqual({ name, in_worker: true, run_as_node: null, app_path: launch.app_path, daemon_runner: null, cwd: process.cwd(), title: null, stored_before: null });
     }
     const lines = host_lines(files.log);
     for (const name of ["app-one", "app-two"]) {

@@ -19,7 +19,7 @@ export interface LaunchRequest {
   cwd: string;
 }
 
-export type LaunchReply = { started: string } | { ended: number } | { running: true } | { error: string };
+export type LaunchReply = { started: string } | { ended: number } | { running: true } | { standalone: true } | { error: string };
 
 export interface LaunchRunner {
   /** The trusted app a target names, or null when the app should run itself. */
@@ -60,8 +60,12 @@ export function answer(socket: Socket, line: string, runner: LaunchRunner): void
     return;
   }
   const launch = runner.find(resolve(request.cwd, request.target));
-  // Closing before an answer leaves the app to the launcher, which runs it in a process of its own.
-  if (!launch) return void socket.end();
+  // An app it does not trust the launcher runs itself, in a process of its own.
+  if (!launch) {
+    reply({ standalone: true });
+    socket.end();
+    return;
+  }
   // A second launch reaches the running app through the app's own single-instance lock, as on any desktop.
   if (runner.running(launch.id)) {
     reply({ running: true });
@@ -70,7 +74,7 @@ export function answer(socket: Socket, line: string, runner: LaunchRunner): void
   }
   let app: RunningApp;
   try {
-    app = runner.open({ ...launch, args: [...launch.args, ...request.args] });
+    app = runner.open({ ...launch, args: [...launch.args, ...request.args], cwd: request.cwd });
   } catch (error) {
     reply({ error: error instanceof Error ? error.message : String(error) });
     socket.end();

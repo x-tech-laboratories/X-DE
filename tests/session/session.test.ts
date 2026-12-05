@@ -74,6 +74,8 @@ describe("run_session", () => {
       let replies: unknown[] = [];
       while (!replies.some((reply) => typeof reply === "object" && reply !== null && "started" in reply)) replies = await hand_over(join(runtime, "wpe-node", "launch.sock"), report_app);
       expect(replies).toEqual([{ started: "report-app" }, { ended: 0 }]);
+      // It ran in the launcher's folder.
+      expect((JSON.parse(readFileSync(join(folder, "report-app.json"), "utf8")) as { cwd: string }).cwd).toBe("/");
       process.emit("SIGTERM");
       expect(await ended).toBe(1);
     } finally {

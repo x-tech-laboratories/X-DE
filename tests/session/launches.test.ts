@@ -75,6 +75,7 @@ describe("serve_launches", () => {
     const replies = ask(path, request("notes", ["--new"], "/apps"));
     while (!endings.has("notes")) await new Promise((resolve) => setTimeout(resolve, 5));
     expect(opened[0]?.args).toEqual(["/apps/notes", "--new"]);
+    expect(opened[0]?.cwd).toBe("/apps");
     endings.get("notes")?.(3);
     expect(await replies).toEqual([{ started: "notes" }, { ended: 3 }]);
 
@@ -82,7 +83,7 @@ describe("serve_launches", () => {
     expect(await ask(path, request("/apps/quiet"), { leave_after_start: true })).toEqual([{ started: "quiet" }]);
     endings.get("quiet")?.(0);
 
-    expect(await ask(path, request("/elsewhere/app"))).toEqual([]);
+    expect(await ask(path, request("/elsewhere/app"))).toEqual([{ standalone: true }]);
     expect(await ask(path, request("/apps/busy"))).toEqual([{ running: true }]);
     expect(await ask(path, request("/apps/broken"))).toEqual([{ error: "broken would not start" }]);
     expect(await ask(path, "not json")).toEqual([{ error: "X-DE could not read the launch request." }]);

@@ -57,7 +57,7 @@ export class System {
     }
 
     const worker = new Worker(app_thread, {
-      workerData: { port: port2, driver_port: driver?.port2, args: launch.args },
+      workerData: { port: port2, driver_port: driver?.port2, args: launch.args, cwd: launch.cwd },
       transferList: driver ? [port2, driver.port2] : [port2],
       env: worker_environment(this.#environment, launch),
       name: launch.id,

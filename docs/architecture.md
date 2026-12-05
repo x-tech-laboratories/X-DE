@@ -46,9 +46,10 @@ both places, and nobody packages an app twice.
 
 Built: `x-de session` listens at the launch socket, unless another runner already answers there. Until apps can be
 marked trusted, the apps the session offers are the trusted ones, matched by where they are installed as well as by
-name, so an app of the same name elsewhere runs itself. An app handed over gets the launcher's arguments but X-DE's
-environment, and, since a worker cannot change its folder, reads relative paths in its arguments from X-DE's folder,
-not the launcher's.
+name, so an app of the same name elsewhere runs itself. An app handed over gets the launcher's arguments and its
+folder, which WPE-Node gives a worker as its own `process.cwd()`, so relative arguments resolve from where it was
+launched; a relative path handed straight to `fs` still reads from X-DE's folder, and the environment is X-DE's. An
+app X-DE does not trust is answered `standalone`, and the launcher runs it itself.
 
 ### The platform driver
 

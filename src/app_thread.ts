@@ -10,8 +10,9 @@ import { worker_backend } from "wpe-node/worker";
 
 import { port_driver } from "./driver/app_driver.ts";
 
-const { port, driver_port, args } = workerData as { port: MessagePort; driver_port?: MessagePort; args: string[] };
+const { port, driver_port, args, cwd } = workerData as { port: MessagePort; driver_port?: MessagePort; args: string[]; cwd?: string };
 
 use_backend(worker_backend(port));
 if (driver_port) use_driver(port_driver(driver_port));
-await run_app(args);
+// An app handed over from a launcher sees the launcher's folder as its own, for its relative arguments.
+await run_app(args, cwd ? { cwd } : {});
