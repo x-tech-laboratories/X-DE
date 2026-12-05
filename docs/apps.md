@@ -7,7 +7,7 @@ What runs on X-DE, how an app describes itself, and how to build one.
 | Kind                | What it is                                                         | What X-DE runs                                         |
 | ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
 | X-App app           | An app built on X-App to the Application Standard                 | Its daemon in the shared Node, its page in the window host |
-| Electron app        | Any Electron app's built main process, preload and page           | Its main code in the shared Node, through X-WebView    |
+| Electron app        | Any Electron app's built main process, preload and page           | Its main code in the shared Node, through WPE-Node     |
 | Web app             | A folder with a manifest and pages, with or without a background script | Its pages, and its script as main code           |
 | PWA                 | A site with a web app manifest                                     | Its pages, in a window of its own, with its own storage |
 | Native Linux app    | Any Wayland or X11 program                                         | Nothing: the compositor shows it beside X-DE apps      |
@@ -21,19 +21,18 @@ with `define_app`. X-DE runs both halves in its shared runtime:
 
 - the daemon runs as a worker in the system process, so it keeps running with every window closed, as the standard
   requires;
-- the desktop app's main process and preload run through X-WebView, as the standard's Linux phone target already does;
+- the desktop app's main process and preload run through WPE-Node, the runtime the standard's Linux target moves to;
 - the page draws with X-App's widgets and Halon's styles, so it matches the shell.
 
-Nothing in the app changes, and it is not packaged again: the X-WebView package its flake already makes with
-`wrap_app` runs standalone or on X-DE, as [One target, two backends](architecture.md#one-target-two-backends) sets
-out. `wrap_app` gains the X-DE manifest, written from the app's `define_app`.
+Nothing in the app changes, and it is not packaged again: the package its flake makes with `wrap_app` runs on an
+ordinary desktop or on X-DE, as [One target, two platforms](architecture.md#one-target-two-platforms) sets out. `wrap_app` gains the X-DE manifest, written from the app's `define_app`.
 
 Once X-DE runs an X-App app, the Application Standard gains an X-DE row in its Stack per target table. Until then the
 standard is unchanged.
 
 ### Electron apps
 
-Any Electron app whose calls X-WebView answers runs on X-DE. X-WebView's README lists which parts of Electron it covers
+Any Electron app whose calls WPE-Node answers runs on X-DE. WPE-Node's README lists which parts of Electron it covers
 and which it cannot, such as `safeStorage` and Chromium-only APIs like WebUSB. An app that needs those runs on real
 Electron instead, as an ordinary native window.
 

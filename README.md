@@ -14,14 +14,14 @@ and a browser's worth of processes in memory, per app. X-DE runs every app in on
 Gecko and webOS ran every app in one web engine. Each app ships only its own code, so it is small on disk and costs
 little more than a browser tab in memory.
 
-- **One runtime.** [X-WebView](https://github.com/x-tech-laboratories/X-WebView) on the system WebKitGTK runs every
-  app: one Node process holds the apps' background work, and one window host draws their windows.
-- **Build once, run anywhere.** An app built for X-WebView runs standalone on any Linux desktop, or on X-DE as part of
-  the shared runtime, from the same package. The `x-webview` launcher picks whichever is there.
+- **One runtime.** WPE-Node, a separate Electron replacement on WPE WebKit, runs every app: one host daemon draws
+  every app's windows, and X-DE's one Node process holds the apps' background work. X-DE is WPE-Node's platform driver.
+- **Build once, run anywhere.** An app built for WPE-Node runs on any Linux desktop, or on X-DE as part of the shared
+  runtime, from the same package. The `wpe-node` launcher hands it to whichever is running.
 - **Apps are X-App apps.** An app built on [X-App](https://github.com/x-tech-laboratories/X-App) to the
   [Application Standard](https://x-tech-laboratories.github.io/standards/application/) runs on X-DE unchanged: its
   daemon runs in the shared Node, and its page in the shared window host. Plain web apps and PWAs run too.
-- **Existing Electron apps drop in.** X-WebView already answers `import ... from "electron"` with its own module, so an
+- **Existing Electron apps drop in.** WPE-Node answers `import ... from "electron"` with its own module, so an
   Electron app's built main process, preload and page run without Electron.
 - **A web shell you can mod.** The panels, launcher, notifications and lock screen are web pages, styled by
   [Halon](https://github.com/x-tech-laboratories/X-Themes), and extended with plugins.
@@ -36,11 +36,13 @@ npm run build
 node dist/cli.js run <app>...
 ```
 
-`x-de run` starts one X-WebView window host and runs each app in it, its main code in a worker of X-DE's process, until
-every app has ended. An app is an Electron app's folder, or a packaged app's launcher as X-WebView's `wrap_app` builds
-it, such as `/run/current-system/sw/bin/x-tasks-desktop`. X-DE needs what X-WebView needs: `gjs` with the GTK 3 and
-WebKitGTK 4.1 typelibs, found through `X_WEBVIEW_GJS` and `GI_TYPELIB_PATH`; `X_WEBVIEW_RENDERING` picks the rendering
-mode for every app.
+X-DE runs on X-WebView until WPE-Node's core is ready; see [the
+decision](docs/decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver). `x-de run` starts one X-WebView window
+host and runs each app in it, its main code in a worker of X-DE's process, until every app has ended. An app is an
+Electron app's folder, or a packaged app's launcher as X-WebView's `wrap_app` builds it, such as
+`/run/current-system/sw/bin/x-tasks-desktop`. X-DE needs what X-WebView needs: `gjs` with the GTK 3 and WebKitGTK 4.1
+typelibs, found through `X_WEBVIEW_GJS` and `GI_TYPELIB_PATH`; `X_WEBVIEW_RENDERING` picks the rendering mode for every
+app.
 
 `npm test` runs the tests against a stand-in window host. `npm run smoke` runs two apps in a real window host on a
 private Xvfb display, and checks that both load in workers and keep their website data apart.
@@ -66,7 +68,8 @@ The source is [docs/layer-map.drawio](docs/layer-map.drawio), editable in draw.i
 
 | Project    | Role in X-DE                                                                  |
 | ---------- | ----------------------------------------------------------------------------- |
-| X-WebView  | The runtime: Electron's API on WebKitGTK, grown into a host for every app     |
+| WPE-Node   | The runtime: Electron's API on WPE WebKit, with X-DE as its platform driver   |
+| X-WebView  | WPE-Node's predecessor, which X-DE runs on until WPE-Node's core is ready      |
 | X-App      | The app base every X-DE app is built on, and the shell's widgets and plugins  |
 | Halon      | The system theme: tokens and widget styles for the shell and every app        |
 

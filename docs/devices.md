@@ -12,9 +12,10 @@ design, since what fits on them fits everywhere.
 ## OpenGL ES 2.0
 
 Chromium no longer draws through the GPU on OpenGL ES 2.0 drivers like the PinePhone's, and falls back to the CPU.
-WebKitGTK does use them: X-WebView measured, on a PinePhone, a CSS transform and opacity animation at 55 frames a second
-with pages drawn on the CPU and composited on the GPU, against 19 with everything on the CPU. That measurement is why
-X-DE runs on WebKit. See [Decisions](decisions.md#the-runtime-is-x-webview-on-webkit).
+WebKit does use them: X-WebView, on WebKitGTK, measured, on a PinePhone, a CSS transform and opacity animation at 55
+frames a second with pages drawn on the CPU and composited on the GPU, against 19 with everything on the CPU. That
+measurement is why X-DE runs on WebKit, now WPE WebKit through WPE-Node. See
+[Decisions](decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver).
 
 What OpenGL ES 2.0 rules out:
 
@@ -39,10 +40,9 @@ Three things limit it:
 
 - **Memory.** Only 1 GiB is usable until the upper 1 GiB works. After the system, the compositor and the shared
   runtime, a few apps fit at once, and [memory management](architecture.md#memory) matters most here.
-- **32-bit ARM.** X-WebView's Nix package is built for x86_64 and aarch64 today; Glass needs an armv7 build of it and of
-  Node 24. WebKitGTK and GJS build for armv7 in nixpkgs, but none of this has been tried yet.
-- **The GPU driver.** Whether WebKitGTK composites through the SGX540's driver is not known. If it cannot, X-WebView's
-  `software` mode draws everything on the CPU, which costs little at 640 by 360.
+- **32-bit ARM.** Glass needs armv7 builds of WPE WebKit, WPE-Node's host daemon and Node 24; that build is under way.
+- **The GPU driver.** Whether WPE WebKit composites through the SGX540's driver is not known. If it cannot, drawing
+  everything on the CPU costs little at 640 by 360.
 
 On Glass, the shell shows one card at a time and is driven by the touchpad's swipes and taps; apps declare the input
 they need, so ones that need a keyboard are not offered.
@@ -53,7 +53,7 @@ Before building more than the first milestone, measure on the PinePhone and on G
 
 1. The memory of the system process, the window host and the compositor with no apps running.
 2. The memory each further app adds, as a worker and as its own process.
-3. The frame rate of the shell and of one X-App app in each of X-WebView's rendering modes.
+3. The frame rate of the shell and of one X-App app in each of WPE WebKit's rendering modes.
 4. The time from tapping an app to its first frame.
 
 These numbers decide how many apps a device can hold, whether workers are worth their weaker isolation, and which

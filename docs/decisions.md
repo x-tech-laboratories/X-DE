@@ -24,6 +24,9 @@ runtime, as Boot to Gecko and webOS did, makes each app small and lets small dev
 
 ## The runtime is X-WebView on WebKit
 
+Replaced by [X-DE runs on WPE-Node through its platform driver](#x-de-runs-on-wpe-node-through-its-platform-driver):
+the engine stays WebKit, now WPE WebKit in place of WebKitGTK.
+
 X-DE's shared runtime is X-WebView, which runs Electron's API on the system WebKitGTK, grown from one app per process
 into one host for every app.
 
@@ -49,6 +52,9 @@ native windows.
 
 ## Apps build once for X-WebView and run standalone or on X-DE
 
+Replaced by [X-DE runs on WPE-Node through its platform driver](#x-de-runs-on-wpe-node-through-its-platform-driver):
+apps build once for WPE-Node, and the platform driver takes the place of X-WebView's two backends.
+
 X-WebView is split into the target and API apps build for, and the backend that runs them. An app built for X-WebView
 runs standalone, with its own Node and window host, or on X-DE, as a worker with its windows in the shared host, without
 being rebuilt. The `x-webview` launcher hands an app to X-DE when an X-DE session is running. See
@@ -59,6 +65,54 @@ X-DE a second backend of the same target, rather than a separate build target, m
 and without X-DE, and the `electron` module apps use is one piece of code in X-WebView.
 
 **Ruled out.** A separate X-DE build target: apps would be packaged twice, and the two `electron` modules would drift.
+
+## X-DE runs on WPE-Node through its platform driver
+
+X-DE runs on WPE-Node, a separate project that X-WebView becomes: a small Electron replacement for any Linux
+developer, under the MIT license, in a GitHub organisation of its own and with no X-Tech or X-DE code in it. X-DE
+uses WPE-Node's core and implements its platform driver; it does not use WPE-Node's desktop integration module.
+
+WPE-Node has two parts:
+
+- **Core**: the Electron compatibility module; one shared host daemon, written in C on WPE WebKit's WPEPlatform
+  (Wayland, DRM or headless, no WebKitGTK), that draws every app's windows and injects the page side of Electron's API;
+  each app's main code on the system's own Node; and the **platform driver API**, a TypeScript interface the core
+  calls for everything that depends on the system around it.
+- **Desktop integration module**: the driver for ordinary Linux desktops, through XDG desktop portals and
+  StatusNotifierItem.
+
+The driver covers surfaces (with a role hint the shell uses for its panels and overlays), dialogs, opening URLs and
+files, notifications, the status item, the clipboard, the theme, displays, lifecycle (single instance, autostart, an
+app's daemon, idle and power), the launcher's hand-off and the app runner. X-DE answers all of it from its system
+process and its shell. Its app runner runs trusted X-apps as worker threads in its own process, where core's default
+runner gives each app its own `node` process.
+
+**Why.**
+
+- X-WebView grew parts only X-DE needed (a window host for many apps, the worker backend, the launch hand-off), so every
+  X-DE step needed an X-WebView change, and the hand-off was one protocol split across two repositories. With a driver
+  API, WPE-Node knows nothing about X-DE, and X-DE depends only on WPE-Node's public API.
+- WPE WebKit draws straight into Wayland, DRM or an offscreen buffer without GTK, so the host is one small C daemon
+  rather than a GJS process with GTK and WebKitGTK, and it can later hand its buffers to a compositor directly.
+- A standalone Electron replacement is useful far beyond X-Tech, and a project of its own is the place for that.
+
+**Costs accepted.**
+
+- X-DE waits on WPE-Node for its runtime: the shared host daemon, the driver API and the generalised launcher hand-off
+  are built there first. Until then X-DE keeps running on X-WebView at a pinned commit.
+- Each app keeps a WebKit network process of its own (about 19 MB on the PinePhone), since each app needs its own
+  network session for separate cookies and storage.
+- WPE-Node draws on Wayland only. Native X11 apps still run through the compositor's XWayland, but no X-DE app gets
+  an X11 window.
+
+**Ruled out.**
+
+- Folding X-WebView into X-DE: tried and reverted, kept as tag `archive/runtime-fold`. It would have left every other
+  user of X-WebView with an X-DE-sized runtime, and X-DE with an Electron replacement to keep.
+- Keeping X-WebView's two backends (standalone and X-DE) inside X-WebView: X-DE's needs would keep landing in the
+  runtime.
+- X-DE using WPE-Node's desktop integration module: portals and StatusNotifierItem are what other desktops offer; X-DE
+  is the desktop, so it answers those calls itself.
 
 ## X-DE apps are X-App apps
 
@@ -87,9 +141,10 @@ saves about 20 MB an app with code X-Tech writes, rather than by sharing arbitra
 
 **What it rules out.** A V8 isolate shared by arbitrary apps: one app's code could reach another's.
 
-## The repository is local until published
+## The repository is published
 
-X-DE lives in a local repository until the decision to publish it at `github.com/x-tech-laboratories/X-DE`.
+X-DE lived in a local repository until December 2026, when it was published at
+[github.com/x-tech-laboratories/X-DE](https://github.com/x-tech-laboratories/X-DE).
 
 ## Capacitor apps are a kind of app
 

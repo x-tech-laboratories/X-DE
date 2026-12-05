@@ -2,92 +2,102 @@
 
 How X-DE is put together: which processes run, what each one holds, and how apps reach each other and the system.
 
-## From one app per runtime to one runtime for every app
+## The runtime: WPE-Node
 
-X-WebView today runs one app per launch. Each app gets:
+X-DE runs every app on [WPE-Node](decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver), a separate project
+that replaces Electron with WPE WebKit and the system's own Node. WPE-Node grew out of X-WebView, the runtime X-DE ran on
+first, and knows nothing about X-DE. It has two parts:
 
-- a Node process for its main process, with `electron` answered by X-WebView's module;
-- a GJS window host drawing its windows with GTK 3 and WebKitGTK 4.1, spoken to over JSON lines;
-- WebKit's own web and network processes for its pages.
+- **Core**: the `electron` module an app imports; one shared **host daemon**, written in C on WPE WebKit's
+  WPEPlatform, that draws every app's windows on Wayland, DRM or offscreen and injects the page side of Electron's API;
+  each app's main code on the system's `node`; and the **platform driver API**.
+- **Desktop integration module**: the platform driver for ordinary Linux desktops, through XDG desktop portals and
+  StatusNotifierItem.
 
-Run that way, every app brings its own Node and window host, which is the cost X-DE exists to remove. X-DE does not
-replace X-WebView to remove it: it splits X-WebView into the target apps build for and the backend that runs them.
+X-DE uses core only, and is itself the platform driver.
 
-## One target, two backends
+## One target, two platforms
 
-An app is built once, for X-WebView, and runs on either of two backends without being rebuilt. Capacitor works the
-same way: an app is written against one API, and each platform supplies its own implementation.
+An app is built once, for WPE-Node, and runs on an ordinary desktop or on X-DE without being rebuilt. Capacitor works
+the same way: an app is written against one API, and each platform supplies its own implementation.
 
-| Layer       | What it is                                                                          | Same on both backends |
-| ----------- | ----------------------------------------------------------------------------------- | --------------------- |
-| Target      | The built app folder: main code, preloads bundled at build time, pages and manifest  | Yes                   |
-| API         | The `electron` module in the main code, and its page side in the preload             | Yes                   |
-| Host link   | How the API reaches a window host: the messages of X-WebView's protocol              | Yes, the messages     |
-| Backend     | What answers those messages, and which processes the app gets                         | No                    |
+| Layer           | What it is                                                                        | Same on both |
+| --------------- | --------------------------------------------------------------------------------- | ------------ |
+| Target          | The built app folder: main code, preloads bundled at build time, pages and manifest | Yes          |
+| API             | The `electron` module in the main code, and its page side in the preload           | Yes          |
+| Host link       | WPE-Node's messages between an app's main code and the host daemon, tagged by app  | Yes          |
+| Platform driver | What answers the calls that depend on the system, and how an app's main code runs  | No           |
 
-The two backends:
+The two platforms:
 
-- **Standalone.** What X-WebView does today: the app gets its own Node process and its own GJS window host. It suits a
-  desktop without X-DE, such as Phosh or GNOME, and it is how an app is tested on its own.
-- **X-DE.** The app's main code runs as a worker in X-DE's system process, and its windows are drawn by X-DE's one
-  window host. Every message the app's `electron` module sends is tagged with the app's id, and the host keeps each
-  app's windows, WebKit context and URL schemes apart.
+- **An ordinary desktop**, such as GNOME, KDE or Phosh: core with the desktop integration module. Each app's main code
+  is its own `node` process, and every app shares the one host daemon.
+- **X-DE**: core with X-DE's driver. A trusted app's main code runs as a worker in X-DE's system process; any other
+  app's runs in its own `node` process. Dialogs, notifications, the status item and the rest are answered by X-DE's
+  system process and shell.
 
-The `x-webview` launcher chooses: when an X-DE session is running, it hands the app to X-DE through X-DE's socket,
-`$XDG_RUNTIME_DIR/x-de/apps.sock`, and exits; otherwise it starts the app standalone. The same package, the same command
-and the same desktop file therefore work in both places, and nobody packages an app twice.
+The `wpe-node` launcher hands an app to the host daemon that is already running, over
+`$XDG_RUNTIME_DIR/wpe-node/host.sock`, and the driver's launch hand-off hook decides how it runs; on X-DE that is X-DE's
+app runner. `WPE_NODE_STANDALONE` skips the hand-off. The same package, command and desktop file therefore work in both
+places, and nobody packages an app twice.
 
-### Where X-WebView splits
+### The platform driver
 
-X-WebView's `electron` module reaches the window host only through `host()` in `src/node/runtime.ts`. The split:
+The driver is one TypeScript interface that core calls. Each call returns a value or rejects as unsupported, and core
+falls back. What X-DE answers each part with:
 
-1. **Done:** `HostLink` is an interface. `ProtocolHostLink` speaks the protocol over any `HostConnection`, and
-   `spawn_host` starts a GJS host of the app's own over its standard input and output.
-2. **Done:** a `Backend` decides where an app's window host comes from (`start_host`) and how the app ends (`exit`).
-   `standalone_backend` is the default; a desktop that hosts many apps calls `use_backend` before the app's main code
-   runs.
-3. **Done:** the window host holds many apps, each attached as a session with its own windows, WebKit context, URL
-   schemes and theme choice. `SharedHost` starts it and links each app to its session, tagging every message with the
-   app's id.
-4. **Done:** `worker_backend` links an app's main code in a worker to its session through a `MessagePort`, which X-DE's
-   process serves with `serve_port`. X-DE's `x-de run` puts these together: see `src/system.ts`.
-5. The `x-webview` launcher looks for X-DE's socket before starting anything.
+| Driver part       | What it covers                                                   | X-DE answers it with                                     |
+| ----------------- | ---------------------------------------------------------------- | -------------------------------------------------------- |
+| Surfaces          | Each window's toplevel, title, size, state and focus, and a role hint (normal, panel, overlay) | App windows as toplevels; the shell's surfaces as layer-shell surfaces |
+| Dialogs           | Open, save, message box                                          | The shell's own dialog pages                             |
+| Shell             | Open a URL or path, show an item in its folder, trash            | Item links and the app that opens them                   |
+| Notifications     | An app's notices                                                 | The shell's notification centre                          |
+| Status item       | Tray rows, their menu and activation                             | The panel's status area                                  |
+| Clipboard, theme, displays | Copy and paste, dark mode and accent, screens            | The system process, Halon's tokens, output management    |
+| Lifecycle         | Single instance, autostart, an app's daemon, idle time, power    | The system process                                       |
+| Launch hand-off   | "Run this app" from the `wpe-node` launcher                      | The system process's app registry                        |
+| App runner        | Starting and stopping an app's main code                         | Workers for trusted apps, `node` processes for the rest  |
 
-What the runtime reads from `process.env` and `process` needs no change: a `worker_threads` worker gets its own copy
-of every module, its own `process.env` and `argv`, and `process.exit` in a worker ends only that worker. One exception:
-the single-instance lock writes and compares `process.pid`, which every worker in a process shares, so X-DE's backend
-handles single instances itself.
+X-App's own work with the system (starting its daemon, autostart, idle and the tray) goes through the same driver, so
+X-DE owns it too. `run_desktop` in X-App already takes `electron`, the environment, the arguments, the folder and these
+jobs as options, which is the seam X-DE's driver answers.
 
-These changes belong in X-WebView, not X-DE, so that a standalone app and an app on X-DE run the same `electron`
-module. X-DE adds the system process that hosts the workers, the shared window host's lifecycle, the socket, and
-everything else on this page.
+### Where X-DE stands today
 
-### What each backend costs
+X-DE still runs on X-WebView, pinned to a commit: a GJS window host with GTK 3 and WebKitGTK 4.1, a `Backend` that
+X-DE replaces with `worker_backend`, and a `SharedHost` that holds many apps. `src/system.ts` puts these together for
+`x-de run`. When WPE-Node's core has its host daemon and driver API, X-DE depends on core only, implements the driver,
+and drops the multi-app plumbing that core then owns. See the [Roadmap](roadmap.md).
 
-| Part                          | Standalone, per app      | X-DE                                                       |
-| ----------------------------- | ------------------------ | ---------------------------------------------------------- |
-| Node                          | one process per app      | one shared process, each app's main code in its own worker |
-| Window host (GJS, GTK)        | one per app              | one, drawing every app's windows                           |
-| WebKit network process        | one per app              | shared, with a separate data store per app                 |
-| WebKit web process            | per page                 | per app, so one app's page cannot take down another's      |
-| Daemon (X-App apps)           | its own Node process     | a worker in the shared Node, or its own process if untrusted |
+### What each platform costs
 
-Ten apps run standalone start ten Node processes, ten window hosts and ten network processes; on X-DE they start one of
-each.
+| Part                     | Ordinary desktop                          | X-DE                                                        |
+| ------------------------ | ----------------------------------------- | ----------------------------------------------------------- |
+| Node                     | one process per app                       | one shared process, each trusted app's main code in a worker |
+| Host daemon              | one, drawing every app's windows          | the same                                                    |
+| WebKit network process   | one per app, for its own network session  | the same                                                    |
+| WebKit web process       | per app                                   | per app, so one app's page cannot take down another's       |
+| Daemon (X-App apps)      | its own Node process                      | a worker in the shared Node, or its own process if untrusted |
+| Desktop services         | portals and StatusNotifierItem            | X-DE's system process and shell                             |
+
+Measured on the PinePhone with X-WebView's GJS host: three X-apps in one host save 114 MB against each running on its
+own, from sharing the window host; a worker costs about 27 MB, near what an app's own Node costs. See the
+[measurement](measurements/2026-12-04-pinephone-x-de.md).
 
 ## Processes
 
 ```
 compositor (phoc on phones and Glass, labwc on desktops; see "Windows")
+├── wpe-node host daemon (C, WPE WebKit)
+│   ├── shell surfaces: panel, launcher, notifications, lock screen
+│   ├── app A windows ── WebKit web process for A, network process for A
+│   └── app B windows ── WebKit web process for B, network process for B
 └── x-de system process (Node)
+    ├── platform driver: answers WPE-Node's calls
     ├── system services: app registry, permissions, lifecycle, memory
     ├── app A: main code in a worker, daemon in a worker
     ├── app B: main code in a worker
     └── untrusted app C: its own sandboxed Node process
-x-de window host (GJS, GTK 3, WebKitGTK)
-├── shell surfaces: panel, launcher, notifications, lock screen
-├── app A windows ── WebKit web process for A
-└── app B windows ── WebKit web process for B
 ```
 
 ### The system process
@@ -95,6 +105,7 @@ x-de window host (GJS, GTK 3, WebKitGTK)
 The system process is the Node process that hosts everything that is not drawing. It plays the part Android's
 `system_server` plays, and it holds no app's own code on its main thread:
 
+- the **platform driver**: every call WPE-Node's core makes about the system;
 - the **app registry**: which apps are installed, their manifests and where their files are;
 - **lifecycle**: starting, freezing and stopping apps, and restarting the shell if it fails;
 - **permissions**: checking every platform call against the app's manifest and the user's answers;
@@ -104,18 +115,22 @@ The system process is the Node process that hosts everything that is not drawing
 ### App main code and daemons
 
 An Electron-style app's main process, and an X-App app's daemon, run as `worker_threads` workers in the system
-process. A worker costs a few MB where a whole Node process costs tens. Each worker gets its own `electron` module,
-scoped to its app: `app.getPath` answers with the app's own folders, `BrowserWindow` makes windows owned by the app, and
-`ipcMain` hears only the app's own pages.
+process, through X-DE's app runner. Each worker gets its own `electron` module, scoped to its app: `app.getPath`
+answers with the app's own folders, `BrowserWindow` makes windows owned by the app, and `ipcMain` hears only the app's
+own pages. WPE-Node's core keeps what makes its `electron` module work inside a worker, but only the platform chooses
+workers.
 
 A worker shares the system process's memory and crashes, so only apps the user trusts run this way: apps shipped with
 X-DE and apps the user marks as trusted. Any other app's main code runs in its own Node process, confined as set out
 under [Permissions](#permissions). The app cannot tell which it got.
 
-To check in the first milestone: how X-WebView's `electron` module hook behaves per worker, and how much memory a
-worker really saves on the PinePhone. Measured: about 27 MB a worker, near what a Node process of the app's own costs,
-and V8's settings take off only 5 to 8 MB of it; see the
-[measurement](measurements/2026-12-04-pinephone-x-de.md).
+A worker gets its own copy of every module, its own `process.env` and `argv`, and `process.exit` in a worker ends only
+that worker. One thing does not carry over: X-WebView's single-instance lock writes and compares `process.pid`, which
+every worker in a process shares, so X-DE answers single instances itself through the driver's lifecycle calls, and
+refuses a second session of an app already running.
+
+Measured: about 27 MB a worker, near what a Node process of the app's own costs, and V8's settings take off only 5 to
+8 MB of it; see the [measurement](measurements/2026-12-04-pinephone-x-de.md).
 
 ### One X-App desktop side for every X-App app (planned)
 
@@ -128,10 +143,10 @@ call with its own `electron`, and X-DE can do that in place of a worker per app.
 
 It needs three changes:
 
-1. **X-WebView** makes its `electron` module something X-DE can make once per app on one thread. Today `app`,
+1. **WPE-Node core** makes its `electron` module something X-DE can make once per app on one thread. Today `app`,
    `BrowserWindow`, `ipcMain` and the link to the window host are made once per thread.
 2. **X-App apps** export their desktop definition (the app and its options to `run_desktop`) as well as running it. On
-   their own, as on Electron and standalone X-WebView, they run it as now; on X-DE, X-DE imports the definition and
+   their own, as on Electron and an ordinary desktop, they run it as now; on X-DE, X-DE imports the definition and
    runs it.
 3. **X-DE** runs every such app on one copy of X-App. Each app ships its own X-App today (X-Tasks and X-Fitness 0.132.1,
    X-Budget 0.135.0), so X-DE declares the range of X-App versions it serves, like an Android API level, and an app
@@ -141,19 +156,19 @@ The shared copy is X-App's own code, not the apps', so this is safer than puttin
 an app's own code still runs inside X-App's calls, but only X-apps that X-DE trusts run this way. Sharing happens only
 on X-DE, the one place where a process holds several apps; an app run on its own keeps its own copy.
 
-### The window host
+### The host daemon
 
-One GJS process draws every window, as X-WebView's host does now for one app. Each app gets its own
-`WebKitWebContext`, which gives it its own web process, cookies, storage and cache. The shell's surfaces are pages in
-the same host with a privileged context of their own.
+One WPE-Node host daemon draws every window. Each app gets its own WebKit network session, with its own data and cache
+folders, which gives it its own cookies, storage and network process, and its own web process. The shell's surfaces are
+pages in the same daemon, in a privileged session of their own.
 
-If the window host fails, every window closes but no app's state is lost: the apps' main code and daemons keep running
-in the system process, and their windows are reopened when the host restarts.
+If the host daemon fails, every window closes but no app's state is lost: the apps' main code and daemons keep running
+in the system process, and their windows are reopened when the daemon restarts.
 
 ## Windows
 
-Apps' windows are ordinary GTK windows, so they are ordinary Wayland windows to the compositor. X-DE writes no
-compositor of its own: see [the decision](decisions.md#existing-compositors-manage-windows).
+Apps' windows are ordinary Wayland toplevels drawn by WPE's Wayland backend, so the compositor treats them like any
+other window. X-DE writes no compositor of its own: see [the decision](decisions.md#existing-compositors-manage-windows).
 
 | Device             | Compositor | Why                                                                              |
 | ------------------ | ---------- | -------------------------------------------------------------------------------- |
@@ -163,7 +178,9 @@ compositor of its own: see [the decision](decisions.md#existing-compositors-mana
 - phoc runs without Phosh's shell; X-DE's shell takes its place. It brings apps full screen by default, scaling,
   rotation and the on-screen keyboard.
 - Both are built on wlroots and composite through OpenGL ES 2.0, which every target device has.
-- The shell's own parts are WebKit pages in layer-shell surfaces, through gtk-layer-shell, which GJS can use.
+- The shell's own parts are WebKit pages in layer-shell surfaces. The shell asks for them with the driver's role hint
+  (panel or overlay), and the host daemon's Wayland backend makes them layer-shell surfaces. If WPE's Wayland backend
+  cannot, X-DE supplies its own WPEPlatform display for the shell's surfaces.
 - The shell talks to the compositor only through standard protocols both implement, so the compositor can be
   swapped and the shell is the same code on every device:
 
@@ -179,18 +196,19 @@ compositor of its own: see [the decision](decisions.md#existing-compositors-mana
   placement only through what the compositor offers.
 - Native Linux apps, such as a terminal, appear beside X-DE apps with no extra work.
 
-Checked first, in milestone 1: phoc running without Phosh with X-DE's surfaces in its place, and gtk-layer-shell inside
-X-WebView's window host.
+Checked first, in milestone 1: phoc running without Phosh with X-DE's surfaces in its place, and layer-shell surfaces
+from the host daemon's Wayland backend.
 
 ## Messages
 
-| Between                                | How                                                                        |
-| -------------------------------------- | -------------------------------------------------------------------------- |
-| An app's page and its main code        | Electron's IPC (`ipcRenderer`, `ipcMain`, `contextBridge`) through X-WebView |
-| The window host and the system process | X-WebView's JSON-lines protocol, with every message tagged with its app    |
-| An X-App app's main code and its daemon | X-App's calls, as on the desktop, without a socket when both are workers  |
-| One app and another                    | Item links (`x-<app>://<kind>/<id>`) and the item calls of the standard     |
-| An app and the platform                | The `x-de` module, each call checked against the app's permissions          |
+| Between                                 | How                                                                          |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| An app's page and its main code         | Electron's IPC (`ipcRenderer`, `ipcMain`, `contextBridge`) through WPE-Node    |
+| The host daemon and apps' main code     | WPE-Node's JSON-lines protocol on its socket, every message tagged with its app |
+| WPE-Node's core and X-DE                | The platform driver's calls                                                  |
+| An X-App app's main code and its daemon | X-App's calls, as on the desktop, without a socket when both are workers     |
+| One app and another                     | Item links (`x-<app>://<kind>/<id>`) and the item calls of the standard       |
+| An app and the platform                 | The `x-de` module, each call checked against the app's permissions            |
 
 The [Application Standard](https://x-tech-laboratories.github.io/standards/application/#apis-and-mcp) already makes
 every X-app answer the same item calls and open its own item links. X-DE uses them for system-wide search, sharing and
