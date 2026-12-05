@@ -1,0 +1,6 @@
+{
+  "name": "x-de-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "X-DE's desktop shell, run by X-DE's system process; its name is the shell's id in the window host"
+}

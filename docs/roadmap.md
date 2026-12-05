@@ -41,7 +41,8 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
   Glass's slideshow; see [Windows](architecture.md#windows). Started: `x-de wm` with workspaces, tiling and floating
   per workspace, dialogs, fullscreen, maximise, pointer moves and keys, checked on river 0.5.2. Then: resizing with
   the pointer, the master's width, and the control socket the shell's bridge will use, with `show <app>` for Glass's
-  slideshow. Next: the shell's bridge on that socket, through the system process.
+  slideshow. Then: `x-de session`, the shell in the shared window host with each part a WPE-Node window of its
+  own, fed by that socket. Next: the parts as layer surfaces once WPE-Node's layer-shell build is in its cache.
 - Runs on river on the PinePhone, Glass and a desktop.
 
 ## 3. Permissions and lifecycle

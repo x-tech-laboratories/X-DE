@@ -69,8 +69,15 @@ npm run shell
 
 serves the shell's preview at `http://localhost:3990`: every part of the shell, drawn on a stand-in system that keeps
 made-up apps, windows and notifications in memory, with the desktop's two layouts, the overview, hot corners and
-Glass's slideshow to try. The shell sees the system only through `shell/bridge.ts`, so the same pages run on X-DE
-once WPE-Node's host daemon is in. See [Shell](docs/shell.md#the-code).
+Glass's slideshow to try. The shell sees the system only through its bridge, so the same pages run on X-DE:
+
+```sh
+npm run build && npm run build:shell
+scripts/river.sh nested --session
+```
+
+runs river with X-DE's window manager and the shell, each part of it a WPE-Node window of its own fed by the window
+manager. `X_DE_APPS` names app folders or launchers for the shell to offer. See [Shell](docs/shell.md#the-code).
 
 ## Layer map
 

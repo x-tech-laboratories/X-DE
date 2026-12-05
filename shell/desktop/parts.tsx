@@ -7,10 +7,10 @@ import { Icon, SearchIcon, SettingsIcon, CloseIcon, LockIcon, ChevronDownIcon, C
 import { open_context_menu, Popover } from "@x-tech-laboratories/x-app/web/react/menus";
 import { LayoutGrid, PanelLeftClose, PanelLeftOpen, Power, Wifi, WifiOff, Volume2, Battery, BatteryCharging } from "lucide-react";
 
-import type { AppInfo, Notice, SearchResult, ShellBridge, Status, SystemState, WindowInfo } from "../bridge.ts";
+import type { AppInfo, Notice, Panel, SearchResult, ShellBridge, Status, SystemState, WindowInfo } from "../bridge.ts";
 import { ago, clock_time, short_date } from "../format.ts";
 
-export type Panel = "none" | "launcher" | "sheet" | "overview";
+export type { Panel };
 
 export function AppMark({ app, size = 24 }: { app: AppInfo | undefined; size?: number }) {
   const colour = app?.system || !app?.home ? "var(--text-tertiary)" : "#0088ff";

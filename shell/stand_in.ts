@@ -7,6 +7,7 @@ import type {
   DeviceInfo,
   HomeSnapshot,
   Notice,
+  Panel,
   SearchResult,
   ShellBridge,
   Status,
@@ -122,6 +123,7 @@ export class StandInBridge implements ShellBridge {
       },
       settings: default_settings(),
       pinned: null,
+      panel: "none",
     };
   }
 
@@ -254,6 +256,10 @@ export class StandInBridge implements ShellBridge {
 
   pin(app_id: string | null): void {
     this.change({ pinned: app_id });
+  }
+
+  open_panel(panel: Panel): void {
+    this.change({ panel });
   }
 
   private active_workspace(): string {

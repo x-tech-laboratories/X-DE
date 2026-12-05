@@ -1,0 +1,115 @@
+import { mkdtempSync } from "node:fs";
+import { createServer, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+// A stand-in for WPE-Node's electron module: windows are recorded, not drawn.
+const fake = vi.hoisted(() => {
+  class FakeWindow {
+    static all: FakeWindow[] = [];
+    options: Record<string, unknown>;
+    listeners = new Map<string, (() => void)[]>();
+    destroyed = false;
+    sent: unknown[] = [];
+    loaded: [string, unknown] | null = null;
+    webContents = { send: (_channel: string, state: unknown) => this.sent.push(state) };
+    constructor(options: Record<string, unknown>) {
+      this.options = options;
+      FakeWindow.all.push(this);
+    }
+    on(event: string, listener: () => void) {
+      this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
+    }
+    emit(event: string) {
+      for (const listener of this.listeners.get(event) ?? []) listener();
+    }
+    close() {
+      this.destroyed = true;
+      this.emit("closed");
+    }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    loadFile(path: string, options: unknown) {
+      this.loaded = [path, options];
+      return Promise.resolve();
+    }
+  }
+  const handlers = new Map<string, (...args: unknown[]) => unknown>();
+  return { FakeWindow, handlers };
+});
+
+vi.mock("wpe-node/electron", () => ({
+  app: { on: () => undefined, whenReady: () => Promise.resolve() },
+  screen: { getPrimaryDisplay: () => ({ size: { width: 1600, height: 900 } }) },
+  ipcMain: { handle: (channel: string, handler: (...args: unknown[]) => unknown) => fake.handlers.set(channel, handler) },
+  BrowserWindow: fake.FakeWindow,
+}));
+
+const { run_shell, shell_files } = await import("../../src/session/shell_main.ts");
+
+const until = async (test: () => boolean) => {
+  while (!test()) await new Promise((resolve) => setTimeout(resolve, 5));
+};
+const open_names = () => fake.FakeWindow.all.filter((window) => !window.destroyed).map((window) => window.options.title);
+
+describe("run_shell", () => {
+  it("opens a window per surface, follows the window manager, and opens and closes panels", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "x-de-shell-")), "wm.sock");
+    const received: string[] = [];
+    let client: Socket | null = null;
+    const server = createServer((socket) => {
+      client = socket;
+      socket.on("data", (data) => received.push(...data.toString().split("\n").filter(Boolean)));
+      socket.write(`${JSON.stringify({ device: "desktop", workspace: 1, workspaces: [1, 2], tiling: [], focused: 1, windows: [{ id: 1, app_id: "foot", title: "Terminal", workspace: 1, floating: false, minimized: false, fullscreen: false, maximized: false }] })}\n`);
+    });
+    server.listen(path);
+
+    await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path });
+    expect(open_names()).toEqual(["X-DE bar", "X-DE dock", "X-DE corner_top_left"]);
+    const bar = fake.FakeWindow.all[0];
+    expect(bar?.options).toMatchObject({ width: 1600, height: 32, wpeNode: { layer: { anchor: ["top", "left", "right"] } }, webPreferences: { preload: "/preload.js" } });
+    expect(bar?.loaded).toEqual(["/pages/surface.html", { query: { surface: "bar" } }]);
+
+    // Every surface hears the window manager's view.
+    await until(() => (bar?.sent.length ?? 0) > 0);
+    const state = fake.handlers.get("x-de:state")?.() as { windows: { title: string }[] };
+    expect(state.windows.map((window) => window.title)).toEqual(["Terminal"]);
+
+    // A page's call opens the launcher, which closes when it loses focus.
+    const call = fake.handlers.get("x-de:call");
+    call?.({}, "open_panel", ["launcher"]);
+    expect(open_names()).toContain("X-DE launcher");
+    fake.FakeWindow.all.find((window) => window.options.title === "X-DE launcher" && !window.destroyed)?.emit("blur");
+    expect(open_names()).not.toContain("X-DE launcher");
+    call?.({}, "focus", "not a list");
+    call?.({}, "focus", ["1"]);
+    await until(() => received.includes("focus 1"));
+
+    // An app with no window is handed to the system process; run alone here, there is none to hand it to.
+    (client as Socket | null)?.write(`${JSON.stringify({ shell: "launch x-tasks" })}\n`);
+
+    // A key binding's command reaches the shell through the window manager.
+    const wm_client = client as Socket | null;
+    wm_client?.write(`${JSON.stringify({ shell: "overview" })}\n${JSON.stringify({ error: "no window 9" })}\n`);
+    await until(() => open_names().includes("X-DE overview"));
+    // A changed layout opens the sidebar in place of the dock; a closed surface opens again on the next change.
+    const read_state = fake.handlers.get("x-de:state");
+    if (!read_state) throw new Error("no state handler");
+    const settings = (read_state() as { settings: { desktop: object } }).settings;
+    call?.({}, "set_settings", [{ ...settings, desktop: { ...settings.desktop, layout: "sidebar" } }]);
+    expect(open_names()).toContain("X-DE sidebar");
+    expect(open_names()).not.toContain("X-DE dock");
+    fake.FakeWindow.all.find((window) => window.options.title === "X-DE bar" && !window.destroyed)?.close();
+    call?.({}, "open_panel", ["none"]);
+    expect(open_names()).toContain("X-DE bar");
+    server.close();
+  });
+
+  it("finds the built pages beside the code", () => {
+    const files = shell_files();
+    expect(files.pages.endsWith(join("dist", "pages"))).toBe(true);
+    expect(files.preload.endsWith(join("shell", "surface", "preload.js"))).toBe(true);
+  });
+});

@@ -44,7 +44,7 @@ describe("serve_control", () => {
     const path = join(mkdtempSync(join(tmpdir(), "x-de-wm-")), "x-de", "wm.sock");
     const server = serve_control(manager, path);
     await new Promise((resolve) => server.once("listening", resolve));
-    const views: (WmView | { error: string })[] = [];
+    const views: (WmView | { error: string } | { shell: string })[] = [];
     const client = createConnection(path);
     let pending = "";
     client.on("data", (data) => {
@@ -64,6 +64,10 @@ describe("serve_control", () => {
     await until(() => views.some((view) => "error" in view));
     expect(manager.snapshot.workspace).toBe(2);
     expect(views.find((view) => "error" in view)).toEqual({ error: "Unknown window manager command: nonsense" });
+    // A command meant for the shell, such as a key binding's, reaches every client as a line of its own.
+    client.write("shell launcher\nshow x-tasks\n");
+    await until(() => views.filter((view) => "shell" in view).length === 2);
+    expect(views.filter((view) => "shell" in view)).toEqual([{ shell: "launcher" }, { shell: "launch x-tasks" }]);
     client.destroy();
     await new Promise((resolve) => setTimeout(resolve, 10));
     fake.events?.opened(2);

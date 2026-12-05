@@ -10,7 +10,9 @@
   },
   "files": [
     "dist",
-    "protocols"
+    "protocols",
+    "shell/surface/package.json",
+    "shell/surface/preload.js"
   ],
   "bin": {
     "x-de": "dist/cli.js"

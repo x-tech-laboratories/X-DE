@@ -8,10 +8,11 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts", "shell/**/*.ts", "shell/**/*.tsx"],
-      exclude: ["shell/preview/**"],
+      // Worker and page entries only hand over to code tested on its own; the preview is a tool.
+      exclude: ["shell/preview/**", "shell/surface/main.tsx", "src/app_thread.ts", "src/session/shell_thread.ts"],
       thresholds: {
         autoUpdate: (new_threshold) => Math.floor(new_threshold),
-        lines: 97,
+        lines: 98,
         statements: 96,
         functions: 96,
         branches: 88,

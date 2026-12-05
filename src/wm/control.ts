@@ -1,6 +1,8 @@
 // The window manager's door for the shell: a Unix socket at $XDG_RUNTIME_DIR/x-de/wm.sock. Each client gets the
-// windows and workspaces as a JSON line at once and after every change, and may send commands, one per line, such as
-// `focus 3`, `send 3 2`, `workspace 2` or `show x-tasks`. X-DE's system process connects here for the shell's bridge.
+// windows and workspaces as a JSON line at once and after every change, and `{"shell": "launcher"}` lines for the
+// commands meant for the shell, such as a key binding's `launcher` or `launch <app>` for an app `show` found no window
+// of. Clients may send commands, one per line, such as `focus 3`, `send 3 2`, `workspace 2` or `show x-tasks`. X-DE's
+// system process connects here for the shell's bridge.
 
 import { mkdirSync, rmSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
@@ -46,6 +48,9 @@ export function serve_control(manager: WindowManager, path: string = control_pat
   const stop_listening = manager.subscribe(() => {
     for (const client of clients) send(client);
   });
+  const stop_hearing = manager.on_shell_command((command) => {
+    for (const client of clients) client.write(`${JSON.stringify({ shell: command })}\n`);
+  });
   const server = createServer((socket) => {
     clients.add(socket);
     send(socket);
@@ -65,7 +70,10 @@ export function serve_control(manager: WindowManager, path: string = control_pat
     socket.on("close", () => clients.delete(socket));
     socket.on("error", () => clients.delete(socket));
   });
-  server.on("close", stop_listening);
+  server.on("close", () => {
+    stop_listening();
+    stop_hearing();
+  });
   server.listen(path);
   return server;
 }

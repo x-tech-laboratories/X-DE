@@ -1,0 +1,78 @@
+// The desktop shell's layer surfaces: which ones the settings and the open panel call for, where each sits on the
+// screen, and what space it keeps clear of windows. Each surface is a WPE-Node window loading the shell's surface page.
+// The layouts follow docs/shell.md: a top bar always, then the dock or the sidebar, and one panel at a time.
+
+import type { DeviceInfo, Panel } from "../shell/bridge.ts";
+import { corners, type Corner, type ShellSettings } from "../shell/settings.ts";
+
+/** WPE-Node's layer settings for a shell window, as its BrowserWindow takes them under `wpeNode.layer`. */
+export interface LayerSettings {
+  layer: "background" | "bottom" | "top" | "overlay";
+  anchor?: ("top" | "bottom" | "left" | "right")[];
+  /** Space kept clear of windows along the anchored edge; -1 ignores other surfaces' space. */
+  exclusive_zone?: number;
+  keyboard?: "none" | "exclusive" | "on_demand";
+  /** From the top, right, bottom and left edges. */
+  margin?: [number, number, number, number];
+}
+
+export type SurfaceName = "bar" | "dock" | "sidebar" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
+
+export interface Surface {
+  name: SurfaceName;
+  /** The size asked for; a surface anchored to two opposite edges fills between them whatever is asked. */
+  width: number;
+  height: number;
+  layer: LayerSettings;
+}
+
+export const bar_height = 32;
+/** The dock's strip: its icons, their padding and the dot under a running app's icon. */
+export const dock_size = (icon_size: number) => icon_size + 40;
+const corner_size = 4;
+const panel_gap = 8;
+
+const corner_anchors: Record<Corner, LayerSettings["anchor"]> = {
+  top_left: ["top", "left"],
+  top_right: ["top", "right"],
+  bottom_left: ["bottom", "left"],
+  bottom_right: ["bottom", "right"],
+};
+
+/** The surfaces the desktop shows now, the panel's last so it opens over the others. */
+export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: DeviceInfo): Surface[] {
+  const desktop = settings.desktop;
+  const surfaces: Surface[] = [
+    { name: "bar", width: device.width, height: bar_height, layer: { layer: "top", anchor: ["top", "left", "right"], exclusive_zone: bar_height, keyboard: "none" } },
+  ];
+
+  let side_width = 0;
+  if (desktop.layout === "dock") {
+    const size = dock_size(desktop.dock.icon_size);
+    const edge = desktop.dock.edge;
+    const across: LayerSettings["anchor"] = edge === "bottom" ? ["bottom", "left", "right"] : [edge, "top", "bottom"];
+    const zone = desktop.dock.autohide ? 0 : size;
+    surfaces.push({ name: "dock", width: edge === "bottom" ? device.width : size, height: edge === "bottom" ? size : device.height, layer: { layer: "top", anchor: across, exclusive_zone: zone, keyboard: "none" } });
+  } else {
+    side_width = desktop.sidebar.collapsed ? 48 : desktop.sidebar.width;
+    const edge = desktop.sidebar.edge;
+    // The sidebar has a search field, so it takes the keyboard when clicked.
+    surfaces.push({ name: "sidebar", width: side_width, height: device.height, layer: { layer: "top", anchor: [edge, "top", "bottom"], exclusive_zone: side_width, keyboard: "on_demand" } });
+  }
+
+  for (const corner of corners) {
+    if (desktop.hot_corners[corner] === "none") continue;
+    surfaces.push({ name: `corner_${corner}`, width: corner_size, height: corner_size, layer: { layer: "overlay", anchor: corner_anchors[corner], exclusive_zone: -1, keyboard: "none" } });
+  }
+
+  const left = desktop.layout === "sidebar" && desktop.sidebar.edge === "left" ? side_width : 0;
+  if (panel === "launcher") {
+    surfaces.push({ name: "launcher", width: 640, height: 480, layer: { layer: "overlay", anchor: ["top", "left"], keyboard: "exclusive", margin: [panel_gap, 0, 0, left + panel_gap] } });
+  } else if (panel === "sheet") {
+    surfaces.push({ name: "sheet", width: 760, height: 560, layer: { layer: "overlay", anchor: ["top"], keyboard: "on_demand", margin: [panel_gap, 0, 0, 0] } });
+  } else if (panel === "overview") {
+    // The overview covers the windows but leaves the top bar and the dock or sidebar in view.
+    surfaces.push({ name: "overview", width: device.width, height: device.height, layer: { layer: "top", anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive" } });
+  }
+  return surfaces;
+}

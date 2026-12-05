@@ -325,23 +325,36 @@ rebuilding it made Glass listen without the wake phrase.
 
 ## The code
 
-The shell is in `shell/`, written in TypeScript and React on X-App's widgets and Halon:
+The shell's pages are in `shell/`, written in TypeScript and React on X-App's widgets and Halon; the parts the system
+process shares with them are in `src/shell/`, and the shell's main code in `src/session/`:
 
-| File                     | What it holds                                                                     |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| `bridge.ts`              | `ShellBridge`: everything the shell reads of the system and asks of it            |
-| `stand_in.ts`            | A system in memory with made-up apps, windows and notifications, for the preview and tests |
-| `settings.ts`            | The shell's settings and their defaults                                           |
-| `glass/slideshow.ts`     | Glass's slideshow as plain functions: the slides, moving on, pinning, Other apps  |
-| `glass/GlassShell.tsx`   | Glass's page                                                                      |
-| `desktop/parts.tsx`      | The top bar, dock, sidebar, launcher, sheet, overview and popups                  |
-| `desktop/hot_corners.ts` | When a corner's action runs                                                       |
-| `desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A and Escape               |
-| `preview/`               | The preview page `npm run shell` serves                                           |
+| File                          | What it holds                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `src/shell/bridge.ts`         | `ShellBridge`: everything the shell reads of the system and asks of it            |
+| `src/shell/settings.ts`       | The shell's settings and their defaults                                           |
+| `shell/stand_in.ts`           | A system in memory with made-up apps, windows and notifications, for the preview and tests |
+| `shell/remote.ts`             | The bridge on X-DE: the system process's state, handed over through the preload  |
+| `shell/glass/slideshow.ts`    | Glass's slideshow as plain functions: the slides, moving on, pinning, Other apps  |
+| `shell/glass/GlassShell.tsx`  | Glass's page                                                                      |
+| `shell/desktop/parts.tsx`     | The top bar, dock, sidebar, launcher, sheet, overview and popups                  |
+| `shell/desktop/hot_corners.ts` | When a corner's action runs                                                      |
+| `shell/desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A and Escape, for the preview |
+| `shell/surface/`              | The page each layer surface loads on X-DE, drawing one part, and its preload      |
+| `shell/preview/`              | The preview page `npm run shell` serves                                           |
+| `src/session/state.ts`        | The state every surface draws from, and the pages' calls as window manager commands |
+| `src/session/surfaces.ts`     | Which layer surfaces the layout and the open panel call for, and where each sits  |
+| `src/session/shell_main.ts`   | The shell's main code: one WPE-Node window per surface, opened and closed as they change |
+| `src/session/session.ts`      | `x-de session`: the shell and the apps it starts in one window host               |
 
-The shell never reaches the system around the bridge. The stand-in answers it today; X-DE's system process answers it
-once WPE-Node's host daemon and platform driver are in, and each part then moves into a surface of its own. The phone's
-layout is still to come.
+The shell never reaches the system around the bridge. In the preview the stand-in answers it. On X-DE, `x-de session`
+runs the shell like an app, in a worker of the system process with its own session in the shared window host. Its main
+code follows the window manager over its control socket and opens a WPE-Node window for each part, with WPE-Node's
+`wpeNode.layer` settings, so each part is a layer surface: the top bar and the dock or sidebar keep their space clear of
+windows, a hot corner is a 4-pixel surface over everything, and the open panel is a surface of its own that closes when
+it loses focus. The panel open is part of the system's state, since the top bar, a corner and a key binding all open
+one. A layout change opens the parts again, since a layer surface cannot move to another edge once shown. Until
+WPE-Node's layer-shell build is in its cache, the parts show as ordinary windows. The notification popups, the phone's
+layout and Glass on X-DE are still to come.
 
 ## Mods
 

@@ -1,0 +1,17 @@
+/* A shell part alone in its layer surface: it fills the surface, which the compositor has already put in its place, so
+   the positions DesktopShell gives the parts on one screen do not apply. */
+
+html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--surface-root); }
+
+.desk_surface .desk_dock,
+.desk_surface .desk_launcher,
+.desk_surface .desk_sheet,
+.desk_surface .desk_overview { position: static; transform: none; left: auto; top: auto; width: 100%; height: 100%; max-height: none; box-sizing: border-box; }
+
+.desk_surface_dock { justify-content: center; background: var(--surface-root); }
+.desk_surface .desk_dock { display: flex; align-items: center; justify-content: center; }
+.desk_surface .desk_dock_left ul, .desk_surface .desk_dock_right ul { flex-direction: column; }
+.desk_surface .desk_sidebar { height: 100%; width: 100%; }
+/* The overview sits under the top bar's own surface, so it starts at the top of its own. */
+.desk_surface .desk_overview { padding-bottom: var(--space-6); }
+.desk_surface_corner { width: 100%; height: 100%; }

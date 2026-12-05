@@ -1,0 +1,72 @@
+// One part of the desktop shell, as a layer surface of its own shows it: the top bar, the dock or sidebar, a panel, or
+// a hot corner. The parts are DesktopShell's; here each fills its surface, and the open panel is the system's.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { ContextMenus } from "@x-tech-laboratories/x-app/web/react/menus";
+
+import type { Panel, ShellBridge } from "../bridge.ts";
+import { corners, type Corner, type CornerAction } from "../settings.ts";
+import { use_system } from "../use_system.ts";
+import { CornerWatch } from "../desktop/hot_corners.ts";
+import { Dock, Launcher, Overview, Sheet, Sidebar, TopBar } from "../desktop/parts.tsx";
+import "../desktop/desktop.css";
+import "./surface.css";
+
+export type SurfaceName = "bar" | "dock" | "sidebar" | "launcher" | "sheet" | "overview" | `corner_${Corner}`;
+
+const names = new Set<string>(["bar", "dock", "sidebar", "launcher", "sheet", "overview", ...corners.map((corner) => `corner_${corner}`)]);
+
+export function surface_named(name: string | null): SurfaceName | null {
+  return name && names.has(name) ? (name as SurfaceName) : null;
+}
+
+export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; bridge: ShellBridge; now?: () => number }) {
+  const system = use_system(bridge);
+  const [clock, set_clock] = useState(now());
+  const settings = useRef(system.settings);
+  settings.current = system.settings;
+
+  useEffect(() => {
+    if (name !== "bar" && name !== "sheet") return;
+    const timer = setInterval(() => set_clock(now()), 1000);
+    return () => clearInterval(timer);
+  }, [name, now]);
+
+  // A panel's surface has the keyboard while it is open, so Escape here closes it.
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => event.key === "Escape" && bridge.open_panel("none");
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, [bridge]);
+
+  const open = (panel: Panel) => bridge.open_panel(system.panel === panel ? "none" : panel);
+  const close = () => bridge.open_panel("none");
+  const run_corner = (action: CornerAction) => {
+    if (action === "overview" || action === "launcher" || action === "sheet") open(action);
+    else if (action === "show_desktop") bridge.show_desktop();
+    else if (action === "lock") bridge.lock();
+  };
+  const run = useRef(run_corner);
+  run.current = run_corner;
+  const watch = useMemo(() => new CornerWatch(() => settings.current, (action) => run.current(action)), []);
+
+  let part;
+  if (name === "bar") part = <TopBar system={system} clock={clock} open={open} />;
+  else if (name === "dock") part = <Dock system={system} bridge={bridge} open={open} />;
+  else if (name === "sidebar") part = <Sidebar system={system} bridge={bridge} search={(query) => query.trim() && bridge.open_panel("launcher")} />;
+  else if (name === "launcher") part = <Launcher system={system} bridge={bridge} close={close} />;
+  else if (name === "sheet") part = <Sheet system={system} bridge={bridge} clock={clock} />;
+  else if (name === "overview") part = <Overview system={system} bridge={bridge} close={close} thumbnail={() => null} />;
+  else {
+    const corner = name.slice("corner_".length) as Corner;
+    part = <div className="desk_surface_corner" data-corner={corner} aria-hidden="true" onPointerEnter={() => watch.enter(corner)} onPointerLeave={() => watch.leave()} />;
+  }
+
+  return (
+    <div className={`desk desk_layout_${system.settings.desktop.layout} desk_surface desk_surface_${name}`}>
+      {part}
+      <ContextMenus />
+    </div>
+  );
+}

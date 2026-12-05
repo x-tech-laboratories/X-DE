@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The x-de command. `x-de run <app>...` starts one window host and runs each app in it, its main code in a worker,
-// until every app has ended. An app is an app folder or a packaged app's launcher.
+// until every app has ended. An app is an app folder or a packaged app's launcher. `x-de session [<app>...]` runs the
+// desktop shell in that host, offering those apps, and `x-de wm` is the window manager river runs.
 
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -8,10 +9,15 @@ import { fileURLToPath } from "node:url";
 import { host_environment, rendering_mode, SharedHost, type SpawnHostOptions } from "wpe-node/host";
 
 import { resolve_app } from "./apps.ts";
+import { run_session } from "./session/session.ts";
 import { System } from "./system.ts";
 import { parse_wm_arguments, start_window_manager, wm_usage } from "./wm/command.ts";
 
-export const usage = `usage: x-de run <app folder or packaged app launcher>...\n       ${wm_usage.replace("usage: ", "")}`;
+export const usage = [
+  "usage: x-de run <app folder or packaged app launcher>...",
+  "       x-de session [<app folder or packaged app launcher>...]",
+  `       ${wm_usage.replace("usage: ", "")}`,
+].join("\n");
 
 // The shared host's own options: X-DE's environment, set up for the rendering mode WPE_NODE_RENDERING asks for.
 export function host_options(environment: NodeJS.ProcessEnv): SpawnHostOptions {
@@ -56,6 +62,7 @@ export async function main(arguments_given: string[]): Promise<number> {
     // The window manager runs until river ends the session and closes its connection.
     return new Promise<number>(() => {});
   }
+  if (command === "session") return run_session(rest, host_options(process.env));
   if (command !== "run") throw new Error(usage);
   return run(rest);
 }
