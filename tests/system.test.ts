@@ -69,11 +69,16 @@ describe("System", () => {
     const app = system.open(launch);
     expect(() => system.open(launch)).toThrow("app-staying is already running.");
     while (!existsSync(files.report("app-staying"))) await new Promise((resolve) => setTimeout(resolve, 20));
-    await system.stop();
+    await app.stop();
 
     expect(await app.ended).toBe(1);
     expect(system.running).toEqual([]);
-    expect(host_lines(files.log)).toContainEqual({ detach: "app-staying" });
+    // The detach is written to the host as the app ends; the host logs it a moment later, so wait for it before the
+    // host stops, which otherwise races it.
+    const detached = () => host_lines(files.log).some((line) => JSON.stringify(line) === JSON.stringify({ detach: "app-staying" }));
+    for (let tries = 0; tries < 100 && !detached(); tries++) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(detached()).toBe(true);
+    await system.stop();
   });
 });
 
