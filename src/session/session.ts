@@ -10,6 +10,7 @@ import { SharedHost, type SpawnHostOptions } from "wpe-node/host";
 import { resolve_app, type AppLaunch } from "../apps.ts";
 import type { AppInfo } from "../shell/bridge.ts";
 import { System } from "../system.ts";
+import { launch_socket_path, serve_launches, type LaunchServer } from "./launches.ts";
 import { shell_files, type ShellOptions, type ShellRequest } from "./shell_main.ts";
 
 const shell_thread = new URL(import.meta.url.endsWith(".ts") ? "./shell_thread.ts" : "./shell_thread.js", import.meta.url);
@@ -26,7 +27,20 @@ export function session_apps(targets: string[]): { launches: Map<string, AppLaun
   return { launches, apps };
 }
 
-/** Runs the shell and the apps it starts until the shell ends. */
+/** The trusted app a launcher's target names: one the session offers, at the same place, so an app of the same name
+ *  elsewhere runs itself. */
+export function trusted_launch(launches: Map<string, AppLaunch>, target: string): AppLaunch | null {
+  let launch: AppLaunch;
+  try {
+    launch = resolve_app(target);
+  } catch {
+    return null;
+  }
+  const trusted = launches.get(launch.id);
+  return trusted && trusted.app_path === launch.app_path ? trusted : null;
+}
+
+/** Runs the shell and the apps it or a launcher starts until the shell ends. */
 export async function run_session(targets: string[], host: SpawnHostOptions): Promise<number> {
   const { launches, apps } = session_apps(targets);
   const shared = new SharedHost(host);
@@ -50,6 +64,13 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
     system.open(launch);
   });
 
+  // The apps the session offers are the ones the user trusts to run as workers, until apps can be marked trusted.
+  const socket = launch_socket_path(process.env);
+  const launch_server: LaunchServer | null = socket
+    ? await serve_launches(socket, { find: (target) => trusted_launch(launches, target), running: (id) => system.running.includes(id), open: (launch) => system.open(launch) })
+    : null;
+  if (socket && !launch_server) console.error(`[x-de] another app runner answers at ${socket}; launchers will not reach this session`);
+
   const ended = new Promise<number>((resolve) => shell.once("exit", resolve));
   const stop = () => void shell.terminate();
   process.once("SIGINT", stop);
@@ -59,6 +80,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
   } finally {
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
+    launch_server?.close();
     connection.end();
     port1.close();
     await system.stop();

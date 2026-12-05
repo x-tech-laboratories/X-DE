@@ -36,10 +36,19 @@ The two platforms:
   app's runs in its own `node` process. Dialogs, notifications, the status item and the rest are answered by X-DE's
   system process and shell.
 
-The `wpe-node` launcher hands an app to the host daemon that is already running, over
-`$XDG_RUNTIME_DIR/wpe-node/host.sock`, and the driver's launch hand-off hook decides how it runs; on X-DE that is X-DE's
-app runner. `WPE_NODE_STANDALONE` skips the hand-off. The same package, command and desktop file therefore work in both
-places, and nobody packages an app twice.
+The `wpe-node` launcher first asks a platform's app runner, at `$XDG_RUNTIME_DIR/wpe-node/launch.sock`, to run the app;
+on X-DE that is X-DE's app runner, and the launcher stands for the app until it ends there, so a desktop file, autostart
+or a terminal still sees it run and exit. X-DE runs an app it trusts as a worker and leaves any other to run itself,
+in a `node` process of its own that joins the host daemon at `$XDG_RUNTIME_DIR/wpe-node/wpe.sock`. A second launch of
+an app already running is left to run too, and reaches the running app through the app's own single-instance lock, as
+on any desktop. `WPE_NODE_STANDALONE` skips the hand-off. The same package, command and desktop file therefore work in
+both places, and nobody packages an app twice.
+
+Built: `x-de session` listens at the launch socket, unless another runner already answers there. Until apps can be
+marked trusted, the apps the session offers are the trusted ones, matched by where they are installed as well as by
+name, so an app of the same name elsewhere runs itself. An app handed over gets the launcher's arguments but X-DE's
+environment, and, since a worker cannot change its folder, reads relative paths in its arguments from X-DE's folder,
+not the launcher's.
 
 ### The platform driver
 
@@ -128,8 +137,9 @@ under [Permissions](#permissions). The app cannot tell which it got.
 
 A worker gets its own copy of every module, its own `process.env` and `argv`, and `process.exit` in a worker ends only
 that worker. One thing does not carry over: X-WebView's single-instance lock writes and compares `process.pid`, which
-every worker in a process shares, so X-DE answers single instances itself through the driver's lifecycle calls, and
-refuses a second session of an app already running.
+every worker in a process shares, so X-DE refuses a second session of an app already running. A second launch from
+outside still works: X-DE leaves it to run in its own process, where the lock finds X-DE's process holding it and hands
+the launch to the running app.
 
 Measured: about 27 MB a worker, near what a Node process of the app's own costs, and V8's settings take off only 5 to
 8 MB of it; see the [measurement](measurements/2026-12-04-pinephone-x-de.md).

@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,16 @@ const fake_host = fileURLToPath(new URL("../support/fake_host.mjs", import.meta.
 const until = async (test: () => boolean) => {
   while (!test()) await new Promise((resolve) => setTimeout(resolve, 10));
 };
+/** Hands an app to the session's launch socket as the wpe-node command would, and collects the replies. */
+const hand_over = (path: string, target: string) =>
+  new Promise<unknown[]>((done) => {
+    const socket = connect(path);
+    const replies: unknown[] = [];
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => replies.push(...chunk.trim().split("\n").map((line) => JSON.parse(line) as unknown)));
+    socket.on("close", () => done(replies));
+    socket.write(`${JSON.stringify({ v: 1, target, args: [], cwd: "/" })}\n`);
+  });
 const host_lines = (log: string) => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>) : []);
 
 describe("session_apps", () => {
@@ -45,6 +55,10 @@ describe("run_session", () => {
       expect(lines).toContainEqual({ attach: { app: "x-de-shell", name: "X-DE shell" } });
       expect(lines).toContainEqual({ attach: { app: "report-app", name: "report-app" } });
       await until(() => host_lines(log).some((line) => line.app === "x-de-shell" && (line.message as { type?: string }).type === "create_window"));
+      // Once it has quit, the wpe-node command hands it over again and stands for it until it ends.
+      let replies: unknown[] = [];
+      while (!replies.some((reply) => typeof reply === "object" && reply !== null && "started" in reply)) replies = await hand_over(join(runtime, "wpe-node", "launch.sock"), report_app);
+      expect(replies).toEqual([{ started: "report-app" }, { ended: 0 }]);
       process.emit("SIGTERM");
       expect(await ended).toBe(1);
     } finally {
