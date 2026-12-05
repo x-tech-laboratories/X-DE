@@ -24,7 +24,7 @@ Prove that sharing one runtime works and saves what it should.
   the saving is measured.
 - The app registry reads each app's manifest, and the `x-de` command runs apps with `dev` and `run`.
 - One X-App app, such as X-Tasks, runs with its daemon as a worker. X-DE runs trusted apps' daemons as workers when
-  X-App asks it to (X-App's daemon runner, not yet released); checked with X-Tasks on a local X-App build.
+  X-App asks it to (X-App 0.138.0's daemon runner); checked with X-Tasks on a local X-App build.
 - Runs under river on the PinePhone, with a first window manager in X-DE's system process and layer-shell surfaces
   checked from the host daemon's Wayland backend.
 - Measured as set out in [Devices](devices.md#what-to-measure-first), against the same two apps launched with
