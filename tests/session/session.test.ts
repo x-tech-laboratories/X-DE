@@ -51,6 +51,20 @@ describe("run_session", () => {
     try {
       const ended = run_session([report_app], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: log } });
       await until(() => existsSync(join(folder, "report-app.json")));
+      // A daemon outside the trusted apps' folders is left to the window that asked, sent here in two pieces.
+      const daemon_reply = await new Promise<string>((done) => {
+        const socket = connect(join(runtime, "x-de", "daemons.sock"));
+        let text = "";
+        socket.setEncoding("utf8");
+        socket.on("data", (chunk: string) => (text += chunk));
+        socket.on("close", () => done(text.trim()));
+        const line = JSON.stringify({ v: 1, script: fake_host, args: [], env: {}, socket_path: join(folder, "d.sock"), log_file: join(folder, "d.log"), replace_other_build: false });
+        socket.write(line.slice(0, 10));
+        setTimeout(() => socket.write(`${line.slice(10)}\n`), 20);
+      });
+      expect(JSON.parse(daemon_reply)).toEqual({ standalone: true });
+      // A trusted app's window is told where to ask for its daemon to run.
+      expect((JSON.parse(readFileSync(join(folder, "report-app.json"), "utf8")) as { daemon_runner: string }).daemon_runner).toBe(join(runtime, "x-de", "daemons.sock"));
       const lines = host_lines(log);
       expect(lines).toContainEqual({ attach: { app: "x-de-shell", name: "X-DE shell" } });
       expect(lines).toContainEqual({ attach: { app: "report-app", name: "report-app" } });
@@ -66,6 +80,35 @@ describe("run_session", () => {
       if (saved.report === undefined) delete process.env.REPORT_FILE;
       else process.env.REPORT_FILE = saved.report;
       server.close();
+    }
+  });
+
+  it("leaves the launch and daemon sockets to runners already answering there", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const runtime = join(folder, "runtime");
+    mkdirSync(join(runtime, "x-de"), { recursive: true });
+    mkdirSync(join(runtime, "wpe-node"), { recursive: true });
+    const others = [join(runtime, "wpe-node", "launch.sock"), join(runtime, "x-de", "daemons.sock")].map((path) => {
+      const other = createServer((socket) => socket.end());
+      other.listen(path);
+      return other;
+    });
+    const saved = process.env.XDG_RUNTIME_DIR;
+    process.env.XDG_RUNTIME_DIR = runtime;
+    const errors: string[] = [];
+    const error = console.error;
+    console.error = (...parts: unknown[]) => void errors.push(parts.join(" "));
+    try {
+      const ended = run_session([report_app], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: join(folder, "host.log") } });
+      await until(() => errors.length >= 2);
+      expect(errors.join("\n")).toContain("another app runner answers");
+      expect(errors.join("\n")).toContain("another daemon runner answers");
+      process.emit("SIGTERM");
+      await ended;
+    } finally {
+      console.error = error;
+      process.env.XDG_RUNTIME_DIR = saved;
+      for (const other of others) other.close();
     }
   });
 });

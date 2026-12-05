@@ -13,6 +13,7 @@ app.whenReady().then(() => {
       in_worker: !isMainThread,
       run_as_node: process.env.ELECTRON_RUN_AS_NODE ?? null,
       app_path: process.env.WPE_NODE_APP_PATH,
+      daemon_runner: process.env.X_APP_DAEMON_RUNNER ?? null,
       title: await run("document.title"),
       // Each app has a WebKit context of its own, so none sees what another stored.
       stored_before: await run(`const before = localStorage.getItem("owner"); localStorage.setItem("owner", ${JSON.stringify(app.getName())}); before`),

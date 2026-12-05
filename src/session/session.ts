@@ -10,7 +10,9 @@ import { SharedHost, type SpawnHostOptions } from "wpe-node/host";
 import { resolve_app, type AppLaunch } from "../apps.ts";
 import type { AppInfo } from "../shell/bridge.ts";
 import { System } from "../system.ts";
-import { launch_socket_path, serve_launches, type LaunchServer } from "./launches.ts";
+import { launch_socket_path, serve_launches } from "./launches.ts";
+import { serve_lines, type LineServer } from "./line_server.ts";
+import { answer_daemon_request, DAEMON_RUNNER_VARIABLE, daemon_runner_path, DaemonRunner } from "../daemons.ts";
 import { shell_files, type ShellOptions, type ShellRequest } from "./shell_main.ts";
 
 const shell_thread = new URL(import.meta.url.endsWith(".ts") ? "./shell_thread.ts" : "./shell_thread.js", import.meta.url);
@@ -44,7 +46,12 @@ export function trusted_launch(launches: Map<string, AppLaunch>, target: string)
 export async function run_session(targets: string[], host: SpawnHostOptions): Promise<number> {
   const { launches, apps } = session_apps(targets);
   const shared = new SharedHost(host);
-  const system = new System(shared);
+  // The trusted apps' daemons run as workers too, when their windows ask through X-App's start_daemon.
+  const daemons = new DaemonRunner(() => [...launches.values()].map((launch) => launch.app_path));
+  const daemon_socket = daemon_runner_path(process.env);
+  const daemon_server = daemon_socket ? await serve_lines(daemon_socket, (socket, line) => answer_daemon_request(socket, line, daemons)) : null;
+  if (daemon_socket && !daemon_server) console.error(`[x-de] another daemon runner answers at ${daemon_socket}; apps start their own daemons`);
+  const system = new System(shared, daemon_server && daemon_socket ? { ...process.env, [DAEMON_RUNNER_VARIABLE]: daemon_socket } : process.env);
 
   const connection = shared.connect("x-de-shell", "X-DE shell");
   const { port1, port2 } = new MessageChannel();
@@ -66,7 +73,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
 
   // The apps the session offers are the ones the user trusts to run as workers, until apps can be marked trusted.
   const socket = launch_socket_path(process.env);
-  const launch_server: LaunchServer | null = socket
+  const launch_server: LineServer | null = socket
     ? await serve_launches(socket, { find: (target) => trusted_launch(launches, target), running: (id) => system.running.includes(id), open: (launch) => system.open(launch) })
     : null;
   if (socket && !launch_server) console.error(`[x-de] another app runner answers at ${socket}; launchers will not reach this session`);
@@ -81,8 +88,10 @@ export async function run_session(targets: string[], host: SpawnHostOptions): Pr
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
     launch_server?.close();
+    daemon_server?.close();
     connection.end();
     port1.close();
     await system.stop();
+    await daemons.stop();
   }
 }

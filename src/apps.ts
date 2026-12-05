@@ -48,7 +48,7 @@ export function resolve_app(target: string): AppLaunch {
 }
 
 // What a worker's process.env starts as: X-DE's own, less what only X-DE should see, plus the app's.
-export function worker_environment(base: NodeJS.ProcessEnv, launch: AppLaunch): Record<string, string> {
+export function worker_environment(base: NodeJS.ProcessEnv, launch: Pick<AppLaunch, "environment">): Record<string, string> {
   const environment: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) if (value !== undefined) environment[key] = value;
   // X-DE runs as plain Node through the wpe-node command; an app seeing this would take itself for its own daemon.

@@ -144,6 +144,14 @@ the launch to the running app.
 Measured: about 27 MB a worker, near what a Node process of the app's own costs, and V8's settings take off only 5 to
 8 MB of it; see the [measurement](measurements/2026-12-04-pinephone-x-de.md).
 
+An X-App app's daemon runs as a worker the same way. X-App's `start_daemon` asks a desktop's daemon runner first when
+`X_APP_DAEMON_RUNNER` names one, and X-DE sets it, to `$XDG_RUNTIME_DIR/x-de/daemons.sock`, for the apps it trusts. X-DE
+runs the daemon's script as a worker with the window's additions to its environment and its output in the daemon's
+log, keeps it running when the window closes, and ends it with the session. Asked again, it answers that the daemon
+runs, and replaces it only when the window asks and the script is another build. A script outside a trusted app's
+folder, or a daemon X-DE did not start, is left to the window, which starts or replaces its daemon as on any desktop.
+X-App never stops by signal a daemon that recorded the window's own process, since in a worker that would end X-DE.
+
 ### One X-App desktop side for every X-App app (planned)
 
 Most of a worker's cost is a second copy of the same code. Six of the eight X-apps with a window have a main of 9 to 17

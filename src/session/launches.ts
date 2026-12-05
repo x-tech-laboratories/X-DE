@@ -3,12 +3,12 @@
 // while the command stands for it until it ends. Only apps the user trusts run as workers; any other app is left to run
 // itself, as it would with no runner listening.
 
-import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { connect, createServer, type Server, type Socket } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import type { Socket } from "node:net";
+import { join, resolve } from "node:path";
 
 import type { AppLaunch } from "../apps.ts";
 import type { RunningApp } from "../system.ts";
+import { serve_lines, type LineServer } from "./line_server.ts";
 
 /** One request per connection, one JSON line each way, as WPE-Node's README sets out. */
 export interface LaunchRequest {
@@ -84,51 +84,7 @@ export function answer(socket: Socket, line: string, runner: LaunchRunner): void
   });
 }
 
-/** Whether another app runner already answers at the path; a socket file it left behind refuses the connection. */
-function answered(path: string): Promise<boolean> {
-  return new Promise((done) => {
-    const socket = connect(path);
-    socket.once("connect", () => {
-      socket.destroy();
-      done(true);
-    });
-    socket.once("error", () => done(false));
-  });
-}
-
-export interface LaunchServer {
-  /** Stops taking launches; launchers already answered keep waiting for their apps to end. */
-  close(): void;
-}
-
 /** Listens for launchers at the path, unless another app runner already does; then it resolves to null. */
-export async function serve_launches(path: string, runner: LaunchRunner): Promise<LaunchServer | null> {
-  if (existsSync(path)) {
-    if (await answered(path)) return null;
-    rmSync(path, { force: true });
-  }
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const server: Server = createServer((socket) => {
-    socket.setEncoding("utf8");
-    socket.on("error", () => undefined);
-    let buffer = "";
-    const read = (chunk: string) => {
-      buffer += chunk;
-      const newline = buffer.indexOf("\n");
-      if (newline < 0) return;
-      socket.off("data", read);
-      answer(socket, buffer.slice(0, newline), runner);
-    };
-    socket.on("data", read);
-  });
-  await new Promise<void>((listening, failed) => {
-    server.once("error", failed);
-    server.listen(path, () => listening());
-  });
-  return {
-    close: () => {
-      server.close();
-      rmSync(path, { force: true });
-    },
-  };
+export function serve_launches(path: string, runner: LaunchRunner): Promise<LineServer | null> {
+  return serve_lines(path, (socket, line) => answer(socket, line, runner));
 }
