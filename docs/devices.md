@@ -40,7 +40,10 @@ Three things limit it:
 
 - **Memory.** Only 1 GiB is usable until the upper 1 GiB works. After the system, the compositor and the shared
   runtime, a few apps fit at once, and [memory management](architecture.md#memory) matters most here.
-- **32-bit ARM.** Glass needs armv7 builds of WPE WebKit, WPE-Node's host daemon and Node 24; that build is under way.
+- **32-bit ARM.** Glass needs armv7 builds of WPE WebKit, WPE-Node's host daemon and Node 24. WPE-Node's CI
+  cross-builds them and publishes them to its armv7l binary cache, named by the `aarch64-linux` attributes
+  (`packages.aarch64-linux.wpe-node-armv7l`, `host-armv7l`, `wpewebkit-armv7l`), so Glass's image substitutes them
+  rather than building WebKit.
 - **The GPU driver.** Whether WPE WebKit composites through the SGX540's driver is not known. If it cannot, drawing
   everything on the CPU costs little at 640 by 360.
 
