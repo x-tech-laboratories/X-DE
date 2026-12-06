@@ -313,9 +313,13 @@ those home screens.
   rest.
 - **Notifications** chime, and show as a strip at the foot of whatever is showing for a few seconds; a tap on the strip
   opens its app, pinned, on the page the notification links to. The display wakes for one only on a tap or a head-up
-  nod, and while Glass is not worn they wait. The app's own home screen shows what changed, so the slideshow is up to
+  nod, read from the IMU, and while Glass is not worn they wait. The app's own home screen shows what changed, so the slideshow is up to
   date by itself. The history is the Notifications app's home screen.
-- **Quick settings** are the Settings app's home screen: the network, the battery, brightness and volume.
+- **Quick settings** are the Settings app's home screen: the network, the battery, brightness and volume, and
+  automatic brightness from the light sensor.
+- **Worn or not.** Taken off, Glass's display goes off and the slideshow pauses where it was; put back on, it carries
+  on. The camera button is home: it unpins the app showing and returns to the slideshow, as a swipe down on the app's
+  home screen does.
 - **Style.** Large text and short footers, no emoji or special glyphs, and sounds for tap, disallowed, dismissed,
   success and error, since there is little else to give feedback.
 - **Last data first.** A home screen shows what it last had at once and then refreshes, so the slideshow never waits

@@ -44,6 +44,35 @@ Three things limit it:
 - **The GPU driver.** Whether WPE WebKit composites through the SGX540's driver is not known. If it cannot, drawing
   everything on the CPU costs little at 640 by 360.
 
+What the hardware layer (the glass-xe-nixos port) gives the shell, and what the shell does with it:
+
+| Hardware | On mainline Linux | What X-DE uses it for |
+| --- | --- | --- |
+| Touchpad | Synaptics RMI4, three fingers | The slideshow's swipes and taps; apps' touchpad layout |
+| Camera button | A key event | Home: unpins the app showing and returns to the slideshow |
+| Head detection | The glasshub controller, `glass-display worn` | Taken off: the display goes off, the slideshow pauses and notifications wait; put on: they show |
+| IMU | MPU9150 as an IIO device, with Glass's mounting matrix | A head-up nod wakes the display for a waiting notification |
+| Light sensor | LTR-506 as an IIO device | Automatic brightness, a setting, off by default |
+| Speaker | The bone-conduction speaker on the TWL6040 card | The sounds for tap, disallowed, dismissed, success and error, and the notification chime |
+| Microphone | Weak: speech is only about 9 dB over the noise without the DSP stock used | Not used for voice yet |
+| Battery | bq27520 gauge, charging over USB | The status line and the Settings home screen, through X-App's desktop controls |
+| Wi-Fi and Bluetooth | BCM4330, brcmfmac and BlueZ | The network, and a phone link |
+
+Winks show in the eye sensor's raw reading but the controller's own detector stays silent; a wink to select is a later
+option. The display blanks itself after a minute idle, which the slideshow keeps from happening while it moves on.
+
+What Glass lacks, which on Android the phone supplied:
+
+- **No GPS.** Location comes from the phone over the phone link, or not at all; apps that need it, such as weather,
+  ask the phone's position through the link.
+- **No cellular radio,** so nothing sets the time zone. The phone link sends the phone's zone, an IANA id checked
+  against the zones Glass has before it is set.
+- **The clock drifts** off Wi-Fi. Network time sets it whenever Glass is on Wi-Fi; the phone link can send the phone's
+  time when it is not.
+- **Bluetooth is slow.** On Android, Glass managed about 5 KB/s over RFCOMM and sustained large frames crashed its
+  stack. Mainline BlueZ may do better, but the link keeps Bluetooth for small messages, one phone at a time, and moves
+  anything large over Wi-Fi.
+
 On Glass, the shell shows one app's home screen at a time, as a slideshow, and is driven by the touchpad's swipes and
 taps; apps declare the input they need, so ones that need a keyboard are not offered.
 
