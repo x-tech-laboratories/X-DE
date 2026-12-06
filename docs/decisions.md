@@ -435,3 +435,19 @@ desktop ships, which keeps X-DE free of native code.
 **Costs accepted.** Each reading runs a few short programs, so the battery and the backlight are read every half minute
 rather than followed. X-DE needs X-App 0.139.0 or later.
 
+
+## X-Glass retires; its features move to X-DE and X-Control
+
+X-Glass, the Android launcher and phone companion for Glass, is retired now that Glass runs Linux and X-DE's shell is
+its launcher. Its specification stays as [reference](reference/x-glass-spec.md). Glass's phone link is X-Control on
+Glass, over the KDE Connect protocol, with new X-Control plugins for what KDE Connect lacks (time zone, location, Wi-Fi
+setup, Glass's screen on the phone). Glass's apps are X-apps with touchpad home screens: X-DE's own system apps where
+they are the desktop's (Weather), and the X-app a feature belongs to otherwise (recipes in X-Fitness).
+[Glass features](glass-features.md) says where each feature goes.
+
+**Why.** X-Control already mirrors notifications with replies, controls media, shares files and sends the battery
+over KDE Connect, which is most of X-Glass's planned link, and it is an X-App app that runs inside X-DE. A second phone
+link would be built and kept for one device. Apps made for the touchpad work on every device as well.
+
+**Costs accepted.** X-Control's memory on Glass's 1 GiB is not measured yet. Time zone, location and the screen need
+X-Control's Android app, since the KDE Connect app has no plugins for them.

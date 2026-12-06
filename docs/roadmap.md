@@ -65,7 +65,8 @@ Done when both apps run side by side on the PinePhone and the memory saved is kn
 - The hardware the shell reads: worn or not, the camera button as home, a head-up nod from the IMU, automatic
   brightness from the light sensor, and the sounds on the bone-conduction speaker; see [Devices](devices.md#google-glass).
 - The time zone, the time off Wi-Fi and the location, which Glass cannot find for itself, from the phone.
-- Apps worth having on Glass, from X-Glass's specification: the phone's notifications with reply and dismiss,
+- Apps worth having on Glass, from X-Glass's specification (see [Glass features](glass-features.md) for where each
+  goes): the phone's notifications with reply and dismiss,
   navigation steps from the phone, Now Playing, weather, recipes read step by step, airports and METARs, Glass's photos
   and videos, and Glass's screen shown on the phone. Each is an X-app with a touchpad layout and a home screen; what
   needs the phone comes over the phone link, the rest from the app's own daemon.
