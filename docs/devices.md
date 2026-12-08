@@ -55,6 +55,11 @@ for 32-bit Arm, made in [nix/river-glass.nix](../nix/river-glass.nix) and worth 
 need an alignment cast, a millisecond timestamp overflows 32 bits, and Zig has to be told the target, glibc version,
 loader and run path.
 
+X-DE's flake packages the session for Glass (`x-de-armv7l`: X-DE's JavaScript on armv7l Node, with WPE-Node's armv7l
+window host), and its NixOS module runs it: `services.x-de = { enable = true; user = "<account>"; }` starts
+`x-de session --device glass` on the first virtual terminal as that user, in the video, input and audio groups, with
+WPE's DRM backend and Noto fonts. Glass takes the `aarch64-linux` packages, which CI publishes to X-DE's armv7l cache.
+
 Before the session runs there, `scripts/glass-demo.sh` builds the Glass shell alone, on the stand-in system, as an app
 WPE-Node runs by itself (`WPE_DISPLAY=wpe-display-drm wpe-node glass-demo` on Glass), to see it and measure it on the
 device.

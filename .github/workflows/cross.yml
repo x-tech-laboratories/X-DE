@@ -6,7 +6,7 @@ name: cross
 on:
   push:
     branches: [main]
-    paths: [flake.nix, flake.lock, "nix/**", .github/workflows/cross.yml, "scripts/publish_*.sh"]
+    paths: [flake.nix, flake.lock, "nix/**", .github/workflows/cross.yml, "scripts/publish_*.sh", package.json, package-lock.json, "src/**", "shell/**"]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
     env:
-      TARGETS: packages.aarch64-linux.river-armv7l
+      TARGETS: packages.aarch64-linux.river-armv7l packages.aarch64-linux.x-de-armv7l
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0

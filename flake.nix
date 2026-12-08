@@ -24,6 +24,9 @@
       for_each = f: builtins.listToAttrs (map (system: { name = system; value = f system; }) systems);
     in
     {
+      # services.x-de, X-DE's session on the first virtual terminal (Glass so far).
+      nixosModules.default = import ./nix/module.nix self;
+
       packages = for_each (system:
         let
           pkgs = wpe-node.inputs.nixpkgs.legacyPackages.${system};
@@ -35,6 +38,14 @@
           # X-DE's shell module, built against that host's module SDK; it gives the shell's windows their roles.
           shell-module = pkgs.callPackage ./module/package.nix { wpe-node-host = host; };
           river-armv7l = import ./nix/river-glass.nix { pkgs = wpe-node.legacyPackages.${system}.armv7l; };
+          # X-DE's JavaScript, built here and the same on every machine.
+          x-de-js = pkgs.callPackage ./nix/package.nix { };
+          # X-DE for Glass: that JavaScript on armv7l Node, with WPE-Node's armv7l window host.
+          x-de-armv7l = import ./nix/wrapped.nix {
+            pkgs = wpe-node.legacyPackages.${system}.armv7l;
+            js = self.packages.${system}.x-de-js;
+            host = wpe-node.packages.${system}.host-armv7l;
+          };
         });
     };
 }
