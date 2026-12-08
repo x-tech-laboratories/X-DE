@@ -1,0 +1,72 @@
+# Cross-builds X-DE's packages for Glass (32-bit Arm) on an aarch64 runner, since GitHub has no 32-bit Arm runners and
+# its Arm runners cannot run 32-bit code, and publishes what no cache has yet to the nix-cache-armv7l release, signed
+# with the NIX_CACHE_PRIVATE_KEY secret, whether the build finished or not. The next run carries on from there.
+name: cross
+
+on:
+  push:
+    branches: [main]
+    paths: [flake.nix, flake.lock, "nix/**", .github/workflows/cross.yml, "scripts/publish_*.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cross
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    env:
+      TARGETS: packages.aarch64-linux.river-armv7l
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
+        with:
+          extra_nix_config: accept-flake-config = true
+      - name: Build
+        id: build
+        run: |
+          targets=()
+          for target in $TARGETS; do targets+=(".#$target"); done
+          plan=$(nix build --dry-run "${targets[@]}" 2>&1 || true)
+          if ! grep -q "will be built" <<< "$plan"; then
+            echo "Everything is in a cache already."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sed -n '/will be built/,/will be fetched/p' <<< "$plan" | head -80
+          status=0
+          timeout 300m nix build -L --keep-going --max-jobs 2 --no-link "${targets[@]}" > build.log 2>&1 || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          if [ "$status" -ne 0 ]; then
+            grep -E "error:|FAILED|failed with exit code" build.log | head -60 || true
+            tail -n 60 build.log
+          fi
+      - name: Keep the build log
+        if: always() && steps.build.outputs.skip != 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-log
+          path: build.log
+      - name: Publish what was built
+        if: always() && steps.build.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIGNING_KEY: ${{ secrets.NIX_CACHE_PRIVATE_KEY }}
+          NIX_CACHE_ZSTD_LEVEL: "12"
+        run: |
+          targets=()
+          for target in $TARGETS; do targets+=(".#$target"); done
+          umask 077
+          key_file="$RUNNER_TEMP/cache.key"
+          printf '%s\n' "$SIGNING_KEY" > "$key_file"
+          NIX_CACHE_KEY_FILE="$key_file" scripts/publish_new_paths.sh nix-cache-armv7l "${targets[@]}"
+          rm -f "$key_file"
+      - name: Fail on a failed build
+        if: steps.build.outputs.status != '' && steps.build.outputs.status != '0'
+        run: exit 1

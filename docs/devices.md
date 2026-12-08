@@ -47,6 +47,14 @@ Three things limit it:
 - **The GPU driver.** Whether WPE WebKit composites through the SGX540's driver is not known. If it cannot, drawing
   everything on the CPU costs little at 640 by 360.
 
+X-DE starts on Glass with no compositor ([decision](decisions.md#glass-starts-without-a-compositor-river-follows)):
+WPE-Node draws straight to the display through WPE's DRM backend, which allows one fullscreen window at a time. river is
+prepared for Glass meanwhile. `nix build .#river-armv7l` builds it for 32-bit Arm with only DRM, libinput and OpenGL
+ES 2 (or pixman) in wlroots, and CI's cross workflow publishes it to X-DE's armv7l cache. river 0.5.2 needs three fixes
+for 32-bit Arm, made in [nix/river-glass.nix](../nix/river-glass.nix) and worth sending upstream: listener pointers
+need an alignment cast, a millisecond timestamp overflows 32 bits, and Zig has to be told the target, glibc version,
+loader and run path.
+
 What the hardware layer (the glass-xe-nixos port) gives the shell, and what the shell does with it:
 
 | Hardware | On mainline Linux | What X-DE uses it for |

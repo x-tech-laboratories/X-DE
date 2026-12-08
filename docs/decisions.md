@@ -451,3 +451,20 @@ link would be built and kept for one device. Apps made for the touchpad work on 
 
 **Costs accepted.** X-Control's memory on Glass's 1 GiB is not measured yet. Time zone, location and the screen need
 X-Control's Android app, since the KDE Connect app has no plugins for them.
+
+## Glass starts without a compositor; river follows
+
+On Glass, X-DE first runs with no compositor. WPE-Node draws straight to the display through WPE's DRM backend, which
+allows one fullscreen window, so the Glass shell is that window and apps' home screens are slides inside it. A pinned
+app shows its own window in the shell's place: the shell hides its window, then the app's is shown. X-DE itself reads
+the camera button and the swipe home while an app's window holds the display. river is prepared alongside: X-DE's flake
+builds it for 32-bit Arm without Xwayland, X11 or Vulkan, and CI publishes it to X-DE's armv7l cache.
+
+**Why.** WPE-Node already draws on Glass this way, with its window host, page and network processes in about 94 MB, so
+X-DE reaches the device soonest on a stack proven there, and the numbers from it decide whether river is worth its
+memory on 1 GiB. Glass's design fits one thing on screen at a time: alerts chime and wait for a look or a tap.
+
+**Costs accepted.** Nothing draws over a pinned app, so a notification or the status line takes the app's place for a
+moment rather than sitting over it. Switching between the slideshow and an app is a cut, not an animation. Glass's path
+differs from the phone's and the desktop's until river runs there, which this does not replace: river on every device
+stays the plan.
