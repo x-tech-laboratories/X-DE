@@ -16,20 +16,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # wpe-node is not on npm yet, so X-DE depends on a WPE-Node checkout beside it, pinned here.
-      - name: WPE-Node beside X-DE
-        run: |
-          git clone --quiet https://github.com/WPE-Node/wpe-node ../X-WebView
-          git -C ../X-WebView checkout --quiet ea3aca502b5427ff5db4c8fe38551c59695c123d
-          (cd ../X-WebView && npm ci && npm run build -w packages/core)
       - run: npm ci
       - run: npm run build
       - run: npm run coverage
       - run: git diff --exit-code vitest.config.ts
       - run: npm run lint
 
-  # X-DE's shell module, built with Nix against the pinned WPE-Node host's module SDK. WPE WebKit comes from
-  # WPE-Node's signed binary cache, which its flake offers.
+  # X-DE's shell module, built with Nix against the WPE-Node host X-DE's flake pins. WPE WebKit comes from WPE-Node's
+  # signed binary cache, which the flake offers.
   module:
     runs-on: ubuntu-latest
     steps:
@@ -39,8 +33,4 @@ jobs:
           extra_nix_config: |
             extra-substituters = https://github.com/WPE-Node/wpe-node/releases/download/nix-cache
             extra-trusted-public-keys = wpe-node-1:pF0NnI4/p/bLlYNRqxS3brafH5XasCEh8PA/WUTjO7c=
-      - name: WPE-Node beside X-DE
-        run: |
-          git clone --quiet https://github.com/WPE-Node/wpe-node ../X-WebView
-          git -C ../X-WebView checkout --quiet ea3aca502b5427ff5db4c8fe38551c59695c123d
-      - run: nix build --impure -f module/build.nix --print-build-logs
+      - run: nix build --accept-flake-config .#shell-module --print-build-logs

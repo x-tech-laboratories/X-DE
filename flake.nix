@@ -24,8 +24,17 @@
       for_each = f: builtins.listToAttrs (map (system: { name = system; value = f system; }) systems);
     in
     {
-      packages = for_each (system: {
-        river-armv7l = import ./nix/river-glass.nix { pkgs = wpe-node.legacyPackages.${system}.armv7l; };
-      });
+      packages = for_each (system:
+        let
+          pkgs = wpe-node.inputs.nixpkgs.legacyPackages.${system};
+          host = wpe-node.packages.${system}.host;
+        in
+        {
+          # WPE-Node's window host at the pinned commit, which X-DE's session runs (WPE_NODE_HOST).
+          wpe-node-host = host;
+          # X-DE's shell module, built against that host's module SDK; it gives the shell's windows their roles.
+          shell-module = pkgs.callPackage ./module/package.nix { wpe-node-host = host; };
+          river-armv7l = import ./nix/river-glass.nix { pkgs = wpe-node.legacyPackages.${system}.armv7l; };
+        });
     };
 }

@@ -37,13 +37,13 @@ node dist/cli.js run <app>...
 ```
 
 X-DE runs on [WPE-Node](https://github.com/WPE-Node/wpe-node); see [the
-decision](docs/decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver). `wpe-node` is not on npm yet, so X-DE
-depends on a WPE-Node checkout beside it, at `../X-WebView` (the folder keeps its old name): run `npm ci` and
-`npm run build -w packages/core` there before `npm install` here. `x-de run` starts one WPE-Node window host
+decision](docs/decisions.md#x-de-runs-on-wpe-node-through-its-platform-driver), and takes `wpe-node` from npm; its
+flake pins the matching window host (`nix build .#wpe-node-host`) and builds X-DE's shell module against it
+(`nix build .#shell-module`). `x-de run` starts one WPE-Node window host
 (`wpe-node-host`) and runs each app in it, its main code in a worker of X-DE's process, until every app has ended. An
 app is an Electron app's folder, or a packaged app's launcher as WPE-Node's `wrap_app` builds it, such as
 `/run/current-system/sw/bin/x-tasks-desktop`. `WPE_NODE_HOST` names the host program (`nix build
-github:WPE-Node/wpe-node#host`), `WPE_NODE_RENDERING` picks the rendering mode for every app, and `WPE_DISPLAY` picks
+.#wpe-node-host`), `WPE_NODE_RENDERING` picks the rendering mode for every app, and `WPE_DISPLAY` picks
 WPE's display: Wayland by default, so run X-DE under a Wayland compositor, such as river nested.
 
 `npm test` runs the tests against a stand-in window host. `npm run smoke` runs two apps in a real WPE-Node host on WPE's

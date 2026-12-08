@@ -134,7 +134,7 @@ host's Wayland connection.
 
 - Native code in X-DE, an exception to its rule that everything is web code. It is kept to the one module, which
   only gives surfaces their roles; everything drawn in them is still a web page.
-- The module is built per architecture with Nix (`module/build.nix`, against the WPE-Node checkout beside X-DE), and
+- The module is built per architecture with Nix (the flake's `shell-module`, against the WPE-Node host it pins), and
   its SDK version has to match the host's. Glass's armv7 build is not set up yet.
 
 **Ruled out.** Keeping the roles in WPE-Node's core, which tied WPE-Node's releases to X-DE's shell, and patching

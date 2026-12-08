@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs two apps with `x-de run` in one real WPE-Node window host, on WPE's headless display and a private D-Bus so
 # nothing reaches the desktop, and prints whether both loaded in workers with their website data kept apart. Run after
-# `npm run build`. The host comes from WPE-Node's flake unless WPE_NODE_HOST names one.
+# `npm run build`. The host is the one X-DE's flake pins unless WPE_NODE_HOST names one.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -14,7 +14,7 @@ for name in smoke-one smoke-two; do
     printf '{ "name": "%s", "version": "1.0.0", "main": "main.mjs", "type": "module" }\n' "$name" > "$scratch/$name/package.json"
 done
 
-host=${WPE_NODE_HOST:-$(nix build --no-link --print-out-paths --accept-flake-config github:WPE-Node/wpe-node#host)/bin/wpe-node-host}
+host=${WPE_NODE_HOST:-$(nix build --no-link --print-out-paths --accept-flake-config "$(dirname "$0")/..#wpe-node-host")/bin/wpe-node-host}
 
 WPE_DISPLAY=wpe-display-headless XDG_DATA_HOME="$scratch/data" XDG_CACHE_HOME="$scratch/cache" GIO_USE_VFS=local \
     WPE_NODE_HOST="$host" REPORT_FILE="$scratch/%name.json" \
