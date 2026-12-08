@@ -115,16 +115,37 @@ describe("GlassShell", () => {
 describe("GlassShell on Glass's touchpad", () => {
   it("moves on with two fingers scrolling and unpins with one finger and no button, once each stroke stops", () => {
     const bridge = new StandInBridge({ device: "glass", now });
-    render(<GlassShell bridge={bridge} now={now} />);
+    const lines: string[] = [];
+    render(<GlassShell bridge={bridge} now={now} log={(line) => lines.push(line)} />);
     const glass = screen.getByRole("application");
-    fireEvent.wheel(glass, { deltaX: -50, deltaY: 0 });
-    fireEvent.wheel(glass, { deltaX: -30, deltaY: 0 });
+    const locked = vi.fn(() => Promise.reject(new Error("no lock")));
+    glass.requestPointerLock = locked;
+    fireEvent.wheel(glass, { deltaX: 50, deltaY: 0 });
+    fireEvent.wheel(glass, { deltaX: 30, deltaY: 0 });
     pass(200);
     expect(screen.getByLabelText("X-Tasks home screen")).toBeTruthy();
     fireEvent.keyDown(window, { key: "Enter" });
     expect(bridge.state().pinned).toBe("x-tasks");
-    fireEvent.pointerMove(glass, { buttons: 0, pointerType: "mouse", movementX: 4, movementY: 70 });
+    fireEvent.pointerMove(glass, { buttons: 0, pointerType: "mouse", movementX: -4, movementY: -70 });
     pass(200);
     expect(bridge.state().pinned).toBeNull();
+    expect(locked).toHaveBeenCalled();
+    expect(lines).toContain("wheel 50 0");
+    expect(lines).toContain("stroke forward");
+    expect(lines).toContain("stroke down");
+  });
+
+  it("goes on reading swipes when the pointer cannot be locked", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    const lines: string[] = [];
+    render(<GlassShell bridge={bridge} now={now} log={(line) => lines.push(line)} />);
+    const glass = screen.getByRole("application");
+    glass.requestPointerLock = () => {
+      throw new Error("not here");
+    };
+    fireEvent.pointerMove(glass, { buttons: 0, pointerType: "mouse", movementX: 80, movementY: 0 });
+    pass(200);
+    expect(lines).toContain("pointer lock refused: Error: not here");
+    expect(screen.getByLabelText("X-Tasks home screen")).toBeTruthy();
   });
 });

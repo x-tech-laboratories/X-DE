@@ -25,7 +25,8 @@ import "./glass.css";
 /** How long a new notification's strip stays at the foot of the screen. */
 const strip_ms = 5000;
 
-export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; now?: () => number }) {
+/** `log`, when given, hears the touchpad's movement and the swipes read from it, for checking on a Glass. */
+export function GlassShell({ bridge, now = Date.now, log }: { bridge: ShellBridge; now?: () => number; log?: (line: string) => void }) {
   const system = use_system(bridge);
   const slides = useMemo(() => build_slides(system.apps, system.settings), [system.apps, system.settings]);
   const others = useMemo(() => other_apps(system.apps, system.settings), [system.apps, system.settings]);
@@ -85,12 +86,15 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
   // On Glass the touchpad has no button: a swipe is pointer movement with none pressed, or two fingers scrolling.
   const strokes = useRef(new Strokes());
   const stroke_end = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const stroke = (dx: number, dy: number) => {
-    const ended = strokes.current.add(dx, dy, performance.now());
+  // Glass's touchpad reports a finger moving towards the front as moving right, the opposite of a drag on a screen.
+  const stroke = (source: string, dx: number, dy: number) => {
+    log?.(`${source} ${dx} ${dy}`);
+    const ended = strokes.current.add(-dx, -dy, performance.now());
     if (ended) move(ended);
     clearTimeout(stroke_end.current);
     stroke_end.current = setTimeout(() => {
       const found = strokes.current.finish();
+      log?.(`stroke ${found ?? "none"}`);
       if (found) keys.current(found);
     }, stroke_gap_ms);
   };
@@ -111,9 +115,13 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
         if (found) move(found);
       }}
       onPointerMove={(event) => {
-        if (event.buttons === 0 && event.pointerType === "mouse") stroke(event.movementX, event.movementY);
+        if (event.buttons !== 0 || event.pointerType !== "mouse") return;
+        // The pointer stops at the display's edge, and with it the movement, so the next swipe the same way would read
+        // as nothing. Locked, the pointer stays put and the movement keeps coming.
+        if (!document.pointerLockElement) lock_pointer(event.currentTarget, log);
+        stroke("pointer", event.movementX, event.movementY);
       }}
-      onWheel={(event) => stroke(event.deltaX, event.deltaY)}
+      onWheel={(event) => stroke("wheel", event.deltaX, event.deltaY)}
     >
       {shown.pinned !== null ? (
         <PinnedApp app={system.apps.find((app) => app.id === shown.pinned)} bridge={bridge} system={system} clock={clock} />
@@ -124,6 +132,15 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
       {strip && <Strip notice={strip} app={system.apps.find((app) => app.id === strip.app_id)} />}
     </div>
   );
+}
+
+function lock_pointer(element: HTMLElement, log?: (line: string) => void) {
+  try {
+    const asked = element.requestPointerLock?.() as Promise<void> | undefined;
+    asked?.catch((error: unknown) => log?.(`pointer lock refused: ${String(error)}`));
+  } catch (error) {
+    log?.(`pointer lock refused: ${String(error)}`);
+  }
 }
 
 function SlideView(props: { slide: Slide | undefined; system: SystemState; bridge: ShellBridge; others: AppInfo[]; show: SlideshowState; clock: number }) {

@@ -9,4 +9,6 @@ import { GlassShell } from "../glass/GlassShell.tsx";
 import { StandInBridge } from "../stand_in.ts";
 
 const root = document.getElementById("app");
-if (root) createRoot(root).render(<GlassShell bridge={new StandInBridge({ device: "glass" })} />);
+// With ?log, the touchpad is logged to the console (WPE_NODE_CONSOLE=1 shows it).
+const log = new URLSearchParams(location.search).has("log") ? (line: string) => console.log(`glass: ${line}`) : undefined;
+if (root) createRoot(root).render(<GlassShell bridge={new StandInBridge({ device: "glass" })} log={log} />);

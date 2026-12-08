@@ -17,7 +17,8 @@ import { app, BrowserWindow } from "electron";
 
 app.whenReady().then(() => {
   const window = new BrowserWindow({ width: 640, height: 360, fullscreen: true, backgroundColor: "#000000" });
-  void window.loadFile("pages/glass.html");
+  // X_DE_GLASS_LOG=1 logs the touchpad to the console.
+  void window.loadFile("pages/glass.html", process.env.X_DE_GLASS_LOG ? { search: "log" } : {});
 });
 JS
 echo "built $out"
