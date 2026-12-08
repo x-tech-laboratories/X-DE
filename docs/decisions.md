@@ -468,3 +468,17 @@ memory on 1 GiB. Glass's design fits one thing on screen at a time: alerts chime
 moment rather than sitting over it. Switching between the slideshow and an app is a cut, not an animation. Glass's path
 differs from the phone's and the desktop's until river runs there, which this does not replace: river on every device
 stays the plan.
+
+## X-DE replaces Phosh on the PinePhone, before it has every Phosh feature
+
+The PinePhone moves from Phosh to X-DE now, as river with X-DE's window manager and session, drawn on the phone's GPU.
+What Phosh does is listed in [Phosh features](phosh-features.md), with where each feature goes in X-DE and which are
+needed before X-DE is a phone's only shell. The phone keeps Phosh installed, so going back is one setting.
+
+**Why.** A real phone in daily hands tests what the preview cannot: river and WPE WebKit on the Mali-400 through Lima,
+touch, the phone's memory, and the platform-independent parts of X-DE (the session, the window manager, the platform
+driver, quick settings and installed apps) on a second device beside the desktop.
+
+**Costs accepted.** Until the list's daily rows are done, the phone lacks some of what Phosh gave it: the on-screen
+keyboard, the PIN pad, locking on idle and the power button, the call in the status bar and answering while locked, and
+the system prompts. The keyboard case and SSH cover the gaps meanwhile.

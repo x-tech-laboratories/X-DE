@@ -86,6 +86,23 @@ See [Capacitor apps](apps.md#capacitor-apps).
 - Capacitor's common plugins are implemented on the `x-de` module and its permission checks.
 - One Ionic or Capacitor phone app, and one X-App app's Android build, run on X-DE.
 
+## 7. The PinePhone without Phosh
+
+X-DE replaces Phosh on the PinePhone; see [the decision](decisions.md#x-de-replaces-phosh-on-the-pinephone-before-it-has-every-phosh-feature)
+and [Phosh features](phosh-features.md), which lists every Phosh feature, where it goes in X-DE and which are needed
+for daily use.
+
+- A NixOS module that runs river with X-DE's window manager and session on the phone, on its GPU, with an aarch64
+  package of X-DE and WPE-Node's window host in X-DE's cache.
+- The phone's surfaces in the session: status bar, sheet, launcher as home, gesture handle and window switcher.
+- Locking on idle and on the power button, with the phone's PIN pad.
+- The on-screen keyboard.
+- Prompts: polkit, Wi-Fi and VPN passwords, the SIM's PIN.
+- Calls: in the status bar, answered while locked, the proximity sensor, and feedback for rings and messages.
+- Mobile data and signal, and the rest of Phosh's quick settings.
+
+Done when the phone runs X-DE every day with Phosh no longer needed.
+
 ## Changes outside this repository
 
 | Where     | Change                                                                       | Milestone |
