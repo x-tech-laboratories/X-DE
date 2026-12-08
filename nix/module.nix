@@ -17,6 +17,7 @@ let
   river_init = pkgs.writeShellScript "x-de-river-init" ''
     ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
     ${lib.getExe cfg.package} wm --device ${cfg.device} &
+    ${cfg.initExtra}
     sleep 0.5
     exec ${lib.escapeShellArgs ([ (lib.getExe cfg.package) "session" "--device" cfg.device ] ++ cfg.apps)}
   '';
@@ -34,6 +35,12 @@ in
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.river or pkgs.river;
       defaultText = lib.literalExpression "the river X-DE's window manager is checked on";
       description = "The compositor a phone or a desktop runs.";
+    };
+    initExtra = mkOption {
+      type = types.lines;
+      default = "";
+      example = "swayidle -w timeout 300 'wlopm --off \\*' resume 'wlopm --on \\*' &";
+      description = "Commands river's start script runs before the session, in the background if they keep running; under river only.";
     };
     package = mkOption {
       type = types.package;
