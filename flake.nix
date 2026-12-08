@@ -46,6 +46,8 @@
             pkgs = wpe-node.legacyPackages.${system}.armv7l;
             js = self.packages.${system}.x-de-js;
             host = wpe-node.packages.${system}.host-armv7l;
+            # WPE-Node's armv7l Node, which its cache holds.
+            node = wpe-node.packages.${system}.nodejs-armv7l;
           };
         } // pkgs.lib.optionalAttrs (system == "aarch64-linux") {
           # X-DE for the PinePhone: the same JavaScript on aarch64 Node, with the window host and the shell module, under
