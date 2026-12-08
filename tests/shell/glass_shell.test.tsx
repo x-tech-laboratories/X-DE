@@ -111,3 +111,20 @@ describe("GlassShell", () => {
     expect(screen.getByLabelText("Quick settings").textContent).toContain("87%");
   });
 });
+
+describe("GlassShell on Glass's touchpad", () => {
+  it("moves on with two fingers scrolling and unpins with one finger and no button, once each stroke stops", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    render(<GlassShell bridge={bridge} now={now} />);
+    const glass = screen.getByRole("application");
+    fireEvent.wheel(glass, { deltaX: -50, deltaY: 0 });
+    fireEvent.wheel(glass, { deltaX: -30, deltaY: 0 });
+    pass(200);
+    expect(screen.getByLabelText("X-Tasks home screen")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(bridge.state().pinned).toBe("x-tasks");
+    fireEvent.pointerMove(glass, { buttons: 0, pointerType: "mouse", movementX: 4, movementY: 70 });
+    pass(200);
+    expect(bridge.state().pinned).toBeNull();
+  });
+});

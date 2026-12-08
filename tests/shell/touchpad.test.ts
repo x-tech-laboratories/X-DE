@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classify_drag, key_gesture } from "../../shell/glass/touchpad.ts";
+import { classify_drag, key_gesture, stroke_gap_ms, Strokes } from "../../shell/glass/touchpad.ts";
 
 describe("classify_drag", () => {
   it("reads a short drag as a tap", () => expect(classify_drag(3, -4)).toBe("tap"));
@@ -23,5 +23,30 @@ describe("key_gesture", () => {
     expect(key_gesture("ArrowDown")).toBe("down");
     expect(key_gesture("Backspace")).toBe("down");
     expect(key_gesture("a")).toBeNull();
+  });
+});
+
+describe("Strokes", () => {
+  it("sums a quick run of movement into a swipe once the touchpad is still", () => {
+    const strokes = new Strokes();
+    expect(strokes.add(-30, 2, 0)).toBeNull();
+    expect(strokes.add(-30, 2, 40)).toBeNull();
+    expect(strokes.finish()).toBe("forward");
+  });
+
+  it("gives a finished stroke's swipe when the next movement starts after a pause", () => {
+    const strokes = new Strokes();
+    strokes.add(10, 60, 0);
+    expect(strokes.add(-50, 0, stroke_gap_ms + 10)).toBe("down");
+    expect(strokes.finish()).toBe("forward");
+  });
+
+  it("ignores a slow drift, a twitch and an empty finish", () => {
+    const strokes = new Strokes();
+    for (let at = 0; at <= 1_000; at += 100) strokes.add(8, 0, at);
+    expect(strokes.finish()).toBeNull();
+    strokes.add(3, 2, 2_000);
+    expect(strokes.finish()).toBeNull();
+    expect(strokes.finish()).toBeNull();
   });
 });

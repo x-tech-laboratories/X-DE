@@ -19,7 +19,7 @@ import {
   type Slide,
   type SlideshowState,
 } from "./slideshow.ts";
-import { classify_drag, key_gesture } from "./touchpad.ts";
+import { classify_drag, key_gesture, stroke_gap_ms, Strokes } from "./touchpad.ts";
 import "./glass.css";
 
 /** How long a new notification's strip stays at the foot of the screen. */
@@ -82,6 +82,19 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
   }, []);
 
   const drag = useRef<{ x: number; y: number } | null>(null);
+  // On Glass the touchpad has no button: a swipe is pointer movement with none pressed, or two fingers scrolling.
+  const strokes = useRef(new Strokes());
+  const stroke_end = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stroke = (dx: number, dy: number) => {
+    const ended = strokes.current.add(dx, dy, performance.now());
+    if (ended) move(ended);
+    clearTimeout(stroke_end.current);
+    stroke_end.current = setTimeout(() => {
+      const found = strokes.current.finish();
+      if (found) keys.current(found);
+    }, stroke_gap_ms);
+  };
+  useEffect(() => () => clearTimeout(stroke_end.current), []);
   const strip = system.notices.find((notice) => !notice.read && clock - notice.at < strip_ms);
 
   return (
@@ -97,6 +110,10 @@ export function GlassShell({ bridge, now = Date.now }: { bridge: ShellBridge; no
         drag.current = null;
         if (found) move(found);
       }}
+      onPointerMove={(event) => {
+        if (event.buttons === 0 && event.pointerType === "mouse") stroke(event.movementX, event.movementY);
+      }}
+      onWheel={(event) => stroke(event.deltaX, event.deltaY)}
     >
       {shown.pinned !== null ? (
         <PinnedApp app={system.apps.find((app) => app.id === shown.pinned)} bridge={bridge} system={system} clock={clock} />
