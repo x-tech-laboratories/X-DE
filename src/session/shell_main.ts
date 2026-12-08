@@ -9,7 +9,7 @@ import { app, BrowserWindow, dialog, ipcMain, screen, wpeNode } from "wpe-node/e
 
 import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
-import type { AppInfo, TrustedAppInfo } from "../shell/bridge.ts";
+import type { AppInfo, DeviceClass, TrustedAppInfo } from "../shell/bridge.ts";
 import { check_password } from "./password.ts";
 import { linux_desktop_controls, type DesktopControls } from "@x-tech-laboratories/x-app/agent/desktop_controls";
 import { desktop_entries, icon_file, launch_entry, type DesktopEntry } from "@x-tech-laboratories/x-app/agent/desktop_entries";
@@ -22,6 +22,9 @@ import { link_window_manager } from "./wm_link.ts";
 
 export interface ShellOptions {
   apps: AppInfo[];
+  /** The kind of device, which picks the layout; by default a desktop. Glass runs with no compositor: its shell is the
+   *  one window WPE's DRM display allows, and there is no window manager to follow. */
+  device?: DeviceClass;
   /** The folder of the shell's built pages, holding surface.html. */
   pages: string;
   preload: string;
@@ -58,9 +61,10 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   await app.whenReady();
 
   const display = screen.getPrimaryDisplay();
-  const device = { class: "desktop" as const, width: display.size.width, height: display.size.height };
+  const device = { class: options.device ?? "desktop", width: display.size.width, height: display.size.height };
+  const glass = device.class === "glass";
   const ask = (request: ShellRequest) => parentPort?.postMessage(request);
-  const wm = link_window_manager(options.wm_socket ?? control_path(), {
+  const wm: Pick<ReturnType<typeof link_window_manager>, "send"> = glass ? { send: () => undefined } : link_window_manager(options.wm_socket ?? control_path(), {
     view: (view) => state.set_view(view),
     shell: (command) => state.shell_command(command),
     // A window manager just reached knows no reservations yet.
@@ -162,7 +166,19 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     }
   };
 
+  // Glass's shell is one window filling the display, with no layer role: WPE's DRM display has no compositor.
+  const glass_window = () => {
+    if (open.has("glass")) return;
+    const window = new BrowserWindow({ title: "X-DE glass", width: device.width, height: device.height, fullscreen: true, backgroundColor: "#000000", webPreferences: { preload: options.preload } });
+    open.set("glass", { window, key: "" });
+    window.on("closed", () => {
+      if (open.get("glass")?.window === window) open.delete("glass");
+    });
+    void window.loadFile(page, { query: { surface: "glass" } });
+  };
+
   const arrange = () => {
+    if (glass) return glass_window();
     reserve();
     const wanted = wanted_surfaces();
     const names = new Set(wanted.map((surface) => surface.name));

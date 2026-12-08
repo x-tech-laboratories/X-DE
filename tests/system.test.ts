@@ -7,7 +7,7 @@ import { SharedHost } from "wpe-node/host";
 import { describe, expect, it } from "vitest";
 
 import { resolve_app } from "../src/apps.ts";
-import { host_options, main, run, usage } from "../src/cli.ts";
+import { host_options, main, run, session_arguments, usage } from "../src/cli.ts";
 import type { DriverEvent, DriverRequest } from "../src/driver/protocol.ts";
 import { System, type DesktopServices } from "../src/system.ts";
 
@@ -180,5 +180,14 @@ describe("x-de run's start", () => {
     expect(requests[0]).toMatchObject({ notification: "show", spec: { title: "Review X-DE docs", body: "Due at 22:00", actions: ["Snooze"] } });
     expect(requests).toContainEqual(expect.objectContaining({ tray: "update", spec: expect.objectContaining({ tooltip: "Notify app", menu: [expect.objectContaining({ label: "Quit" })] }) }));
     expect(ended).toEqual(["notify-app"]);
+  });
+});
+
+describe("session_arguments", () => {
+  it("takes the device's kind out of the apps", () => {
+    expect(session_arguments(["/apps/one"])).toEqual({ targets: ["/apps/one"] });
+    expect(session_arguments(["/apps/one", "--device", "glass", "/apps/two"])).toEqual({ device: "glass", targets: ["/apps/one", "/apps/two"] });
+    expect(() => session_arguments(["--device", "watch"])).toThrow("--device takes desktop, phone or glass, not watch");
+    expect(() => session_arguments(["--device"])).toThrow("not nothing");
   });
 });

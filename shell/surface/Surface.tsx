@@ -13,13 +13,14 @@ import { Dock, Launcher, Overview, Popups, Sheet, Sidebar, Switcher, toggle_widg
 import { WidgetSidebar } from "../desktop/widget_sidebar.tsx";
 import { Background } from "../desktop/background.tsx";
 import { LockScreen } from "../lock/LockScreen.tsx";
+import { GlassShell } from "../glass/GlassShell.tsx";
 import { SettingsApp } from "../settings/SettingsApp.tsx";
 import "../desktop/desktop.css";
 import "./surface.css";
 
-export type SurfaceName = "background" | "settings" | "lock" | "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
+export type SurfaceName = "background" | "glass" | "settings" | "lock" | "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
 
-const names = new Set<string>(["background", "settings", "lock", "bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", "tray", "popups", ...corners.map((corner) => `corner_${corner}`)]);
+const names = new Set<string>(["background", "glass", "settings", "lock", "bar", "dock", "sidebar", "widgets", "switcher", "launcher", "sheet", "overview", "tray", "popups", ...corners.map((corner) => `corner_${corner}`)]);
 
 export function surface_named(name: string | null): SurfaceName | null {
   return name && names.has(name) ? (name as SurfaceName) : null;
@@ -61,6 +62,7 @@ export function Surface({ name, bridge, now = Date.now }: { name: SurfaceName; b
   const watch = useMemo(() => new CornerWatch(() => settings.current, (action) => run.current(action)), []);
 
   // Settings is an ordinary window of the shell's, a page of its own.
+  if (name === "glass") return <GlassShell bridge={bridge} />;
   if (name === "settings") return <SettingsApp bridge={bridge} />;
 
   // A lock screen fills a session-lock surface, with nothing of the desktop around it.

@@ -32,6 +32,12 @@ describe("surface_named", () => {
 });
 
 describe("Surface", () => {
+  it("draws Glass's whole shell as the glass surface", () => {
+    expect(surface_named("glass")).toBe("glass");
+    render(<Surface name="glass" bridge={new StandInBridge({ device: "glass", now })} now={now} />);
+    expect(screen.getByRole("application", { name: "Glass" })).toBeTruthy();
+  });
+
   it("draws the wallpaper, with its picture as a file address, and follows the dark theme", () => {
     const bridge = show("background");
     const ground = document.querySelector(".desk_background") as HTMLElement;

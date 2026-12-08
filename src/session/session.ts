@@ -10,7 +10,7 @@ import { serve_port } from "wpe-node/worker";
 import { SharedHost, type SpawnHostOptions } from "wpe-node/host";
 
 import { resolve_app, type AppLaunch } from "../apps.ts";
-import type { AppInfo } from "../shell/bridge.ts";
+import type { AppInfo, DeviceClass } from "../shell/bridge.ts";
 import { System, type DesktopServices } from "../system.ts";
 import { serve_notify_bus } from "../notify_bus.ts";
 import type { DriverEvent } from "../driver/protocol.ts";
@@ -68,7 +68,7 @@ function refused(error: unknown): undefined {
 }
 
 /** Runs the shell and the apps it or a launcher starts until the shell ends. */
-export async function run_session(targets: string[], host: SpawnHostOptions, store = new TrustStore(trust_path(process.env))): Promise<number> {
+export async function run_session(targets: string[], host: SpawnHostOptions, store = new TrustStore(trust_path(process.env)), device?: DeviceClass): Promise<number> {
   // The trusted apps are read again each time they matter, so an app trusted with `x-de trust` counts at once.
   const current = () => session_apps(targets, store.launches());
   const { apps } = current();
@@ -97,7 +97,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
   const connection = shared.connect("x-de-shell", "X-DE shell");
   const { port1, port2 } = new MessageChannel();
   serve_port(connection, port1);
-  const options: ShellOptions = { apps, ...shell_files() };
+  const options: ShellOptions = { apps, ...shell_files(), ...(device ? { device } : {}) };
   const shell = new Worker(shell_thread, {
     workerData: { port: port2, options },
     transferList: [port2],

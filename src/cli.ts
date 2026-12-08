@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { host_environment, rendering_mode, SharedHost, type SpawnHostOptions } from "wpe-node/host";
 
 import { resolve_app } from "./apps.ts";
+import type { DeviceClass } from "./shell/bridge.ts";
 import { run_session } from "./session/session.ts";
 import { trust_path, TrustStore } from "./session/trust.ts";
 import { System } from "./system.ts";
@@ -16,7 +17,7 @@ import { parse_wm_arguments, start_window_manager, wm_usage } from "./wm/command
 
 export const usage = [
   "usage: x-de run <app folder or packaged app launcher>...",
-  "       x-de session [<app folder or packaged app launcher>...]",
+  "       x-de session [--device desktop|phone|glass] [<app folder or packaged app launcher>...]",
   "       x-de trust <app folder or packaged app launcher>",
   "       x-de untrust <app id>",
   "       x-de trusted",
@@ -93,7 +94,10 @@ export async function main(arguments_given: string[]): Promise<number> {
     // The window manager runs until river ends the session and closes its connection.
     return new Promise<number>(() => {});
   }
-  if (command === "session") return run_session(rest, host_options(process.env));
+  if (command === "session") {
+    const { device, targets } = session_arguments(rest);
+    return run_session(targets, host_options(process.env), undefined, device);
+  }
   if (command === "trust" || command === "untrust" || command === "trusted") return trust_command(command, rest, new TrustStore(trust_path(process.env)));
   if (command !== "run") throw new Error(usage);
   return run(rest);
@@ -107,4 +111,13 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
       process.exit(1);
     },
   );
+}
+
+/** `x-de session`'s arguments: the device's kind, given with --device, and the apps to offer. */
+export function session_arguments(rest: string[]): { device?: DeviceClass; targets: string[] } {
+  const at = rest.indexOf("--device");
+  if (at < 0) return { targets: rest };
+  const device = rest[at + 1];
+  if (device !== "desktop" && device !== "phone" && device !== "glass") throw new Error(`--device takes desktop, phone or glass, not ${device ?? "nothing"}`);
+  return { device, targets: [...rest.slice(0, at), ...rest.slice(at + 2)] };
 }

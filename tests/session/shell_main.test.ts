@@ -378,3 +378,28 @@ describe("run_shell", () => {
     server.close();
   });
 });
+
+describe("run_shell on Glass", () => {
+  it("opens one window filling the display for Glass's shell, with no layer role and no window manager", async () => {
+    const before = fake.FakeWindow.all.length;
+    await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", device: "glass", wm_socket: "/nowhere/wm.sock" });
+    const opened = fake.FakeWindow.all.slice(before).filter((window) => !window.destroyed);
+    expect(opened.map((window) => window.options.title)).toEqual(["X-DE glass"]);
+    const glass = opened[0];
+    expect(glass?.options).toMatchObject({ fullscreen: true, backgroundColor: "#000000", webPreferences: { preload: "/preload.js" } });
+    expect(glass?.options).not.toHaveProperty("wpeNode");
+    expect(glass?.loaded).toEqual(["/pages/surface.html", { query: { surface: "glass" } }]);
+    const state = fake.handlers.get("x-de:state")?.() as { device: { class: string } };
+    expect(state.device.class).toBe("glass");
+
+    // With no window manager, what would go to it goes nowhere.
+    fake.handlers.get("x-de:call")?.({}, "focus", ["1"]);
+    // A change to the state reaches the window, and leaves it the only one, opened once.
+    fake.handlers.get("x-de:call")?.({}, "open_panel", ["launcher"]);
+    await until(() => (glass?.sent.length ?? 0) > 0);
+    expect(fake.FakeWindow.all.slice(before).filter((window) => !window.destroyed)).toHaveLength(1);
+    glass?.close();
+    fake.handlers.get("x-de:call")?.({}, "open_panel", ["none"]);
+    await until(() => fake.FakeWindow.all.slice(before).filter((window) => !window.destroyed).length === 1);
+  });
+});
