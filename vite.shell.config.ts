@@ -11,7 +11,7 @@ export default defineConfig({
   build: {
     outDir: "../dist/pages",
     emptyOutDir: true,
-    rollupOptions: { input: { preview: "shell/index.html", surface: "shell/surface.html" } },
+    rollupOptions: { input: { preview: "shell/index.html", surface: "shell/surface.html", glass: "shell/glass.html" } },
   },
   server: { port: 3990 },
 });
