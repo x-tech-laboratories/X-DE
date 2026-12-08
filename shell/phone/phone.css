@@ -38,3 +38,11 @@
 .phone_handle { flex: none; height: 20px; display: flex; align-items: center; justify-content: center; background: var(--surface-root); touch-action: none; cursor: grab; }
 .phone_buttons { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-around; background: var(--surface-shell, var(--surface-secondary)); }
 .phone_buttons button { width: 64px; height: 40px; border: 0; background: none; color: var(--text-secondary) !important; }
+
+/* The phone's parts in their own layer surfaces (surfaces.tsx): the windows are transparent, so only a part's own
+   background shows, and the sheet's shade lets the status bar show through above it. */
+.phone.phone_surface { background: transparent; }
+.phone_surface_home, .phone_surface_switcher { background: var(--surface-root) !important; }
+.phone_surface_home .phone_home { flex: 1; min-height: 0; overflow: auto; }
+.phone_surface_switcher .phone_switcher { flex: 1; }
+.phone_sheet_shade { position: absolute; inset: 0; touch-action: none; }

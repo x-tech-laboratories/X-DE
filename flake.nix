@@ -4,12 +4,13 @@
   # WPE-Node's package set, so X-DE's builds share its nixpkgs and its caches.
   inputs.wpe-node.url = "github:WPE-Node/wpe-node";
 
-  # What no public cache has: WPE-Node's builds, and X-DE's own armv7l builds (.github/workflows/cross.yml).
+  # What no public cache has: WPE-Node's builds, and X-DE's own armv7l and aarch64 builds (.github/workflows/cross.yml).
   nixConfig = {
     extra-substituters = [
       "https://github.com/WPE-Node/wpe-node/releases/download/nix-cache"
       "https://github.com/WPE-Node/wpe-node/releases/download/nix-cache-armv7l"
       "https://github.com/x-tech-laboratories/X-DE/releases/download/nix-cache-armv7l"
+      "https://github.com/x-tech-laboratories/X-DE/releases/download/nix-cache-aarch64"
     ];
     extra-trusted-public-keys = [
       "wpe-node-1:pF0NnI4/p/bLlYNRqxS3brafH5XasCEh8PA/WUTjO7c="
@@ -46,6 +47,16 @@
             js = self.packages.${system}.x-de-js;
             host = wpe-node.packages.${system}.host-armv7l;
           };
+        } // pkgs.lib.optionalAttrs (system == "aarch64-linux") {
+          # X-DE for the PinePhone: the same JavaScript on aarch64 Node, with the window host and the shell module, under
+          # river. CI builds it on an Arm runner and publishes it to X-DE's aarch64 cache.
+          x-de-aarch64 = import ./nix/wrapped.nix {
+            inherit pkgs host;
+            js = self.packages.${system}.x-de-js;
+            shell_module = self.packages.${system}.shell-module;
+          };
+          # The river X-DE's window manager is checked on, from WPE-Node's nixpkgs.
+          river = pkgs.river;
         });
     };
 }

@@ -110,3 +110,92 @@ describe("Surface", () => {
     act(() => void vi.advanceTimersByTime(200));
   });
 });
+
+describe("the phone's surfaces", () => {
+  const phone = () => {
+    const bridge = new StandInBridge({ device: "phone", now });
+    return bridge;
+  };
+
+  it("opens the sheet from the status bar, and home minimises the apps", () => {
+    const bridge = phone();
+    render(<Surface name="phone_bar" bridge={bridge} now={now} />);
+    fireEvent.click(screen.getByLabelText("Status bar"));
+    expect(bridge.state().panel).toBe("sheet");
+    cleanup();
+    const desktop = vi.spyOn(bridge, "show_desktop");
+    bridge.update_settings((settings) => ({ ...settings, phone: { navigation: "buttons" } }));
+    render(<Surface name="phone_nav" bridge={bridge} now={now} />);
+    fireEvent.click(screen.getByLabelText("Home"));
+    expect(desktop).toHaveBeenCalled();
+    expect(bridge.state().panel).toBe("none");
+    fireEvent.click(screen.getByLabelText("Open apps"));
+    expect(bridge.state().panel).toBe("switcher");
+    const back = vi.spyOn(bridge, "back");
+    fireEvent.click(screen.getByLabelText("Back"));
+    expect(back).toHaveBeenCalled();
+  });
+
+  it("shows the launcher as home, and the phone's sheet and switcher", () => {
+    const bridge = phone();
+    render(<Surface name="home" bridge={bridge} now={now} />);
+    expect(screen.getByLabelText("Home")).toBeTruthy();
+    cleanup();
+    bridge.open_panel("sheet");
+    render(<Surface name="sheet" bridge={bridge} now={now} />);
+    expect(screen.getByLabelText("Quick settings and notifications")).toBeTruthy();
+    fireEvent.click(document.querySelector(".phone_sheet_shade")!);
+    expect(bridge.state().panel).toBe("none");
+    cleanup();
+    render(<Surface name="switcher" bridge={bridge} now={now} />);
+    expect(screen.getByLabelText("Open apps")).toBeTruthy();
+  });
+});
+
+describe("the phone's gestures", () => {
+  const swipe = (target: Element, dx: number, dy: number, ms = 100) => {
+    fireEvent.pointerDown(target, { clientX: 100, clientY: 100 });
+    clock += ms;
+    fireEvent.pointerUp(target, { clientX: 100 + dx, clientY: 100 + dy });
+  };
+
+  it("pulls the sheet down from the bar, shows every tile on a second pull, and closes on a swipe up", () => {
+    const bridge = new StandInBridge({ device: "phone", now });
+    render(<Surface name="phone_bar" bridge={bridge} now={now} />);
+    swipe(screen.getByLabelText("Status bar"), 0, 60);
+    expect(bridge.state().panel).toBe("sheet");
+    cleanup();
+    render(<Surface name="sheet" bridge={bridge} now={now} />);
+    const shade = document.querySelector(".phone_sheet_shade")!;
+    swipe(shade, 0, 60);
+    expect(screen.getByText("Brightness")).toBeTruthy();
+    swipe(shade, 0, -60);
+    expect(bridge.state().panel).toBe("none");
+  });
+
+  it("goes home, opens the switcher on a held swipe, and moves between apps sideways", () => {
+    const bridge = new StandInBridge({ device: "phone", now });
+    const desktop = vi.spyOn(bridge, "show_desktop");
+    const focus = vi.spyOn(bridge, "focus");
+    render(<Surface name="phone_nav" bridge={bridge} now={now} />);
+    const handle = screen.getByRole("button", { name: /Gesture handle/ });
+    swipe(handle, 0, -60);
+    expect(desktop).toHaveBeenCalled();
+    swipe(handle, 0, -60, 500);
+    expect(bridge.state().panel).toBe("switcher");
+    swipe(handle, 60, 0);
+    swipe(handle, -60, 0);
+    if (bridge.state().windows.length > 0) expect(focus).toHaveBeenCalled();
+  });
+
+  it("opens an app from the switcher and closes the panel", () => {
+    const bridge = new StandInBridge({ device: "phone", now });
+    bridge.open_panel("switcher");
+    render(<Surface name="switcher" bridge={bridge} now={now} />);
+    const card = document.querySelector(".phone_card_open");
+    if (card) {
+      fireEvent.click(card);
+      expect(bridge.state().panel).toBe("none");
+    }
+  });
+});

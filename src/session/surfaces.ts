@@ -16,7 +16,7 @@ export interface LayerSettings {
   margin?: [number, number, number, number];
 }
 
-export type SurfaceName = "background" | "glass" | "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
+export type SurfaceName = "background" | "glass" | "phone_bar" | "phone_nav" | "home" | "bar" | "dock" | "sidebar" | "widgets" | "switcher" | "launcher" | "sheet" | "overview" | "tray" | "popups" | `corner_${Corner}`;
 
 export interface Surface {
   name: SurfaceName;
@@ -128,6 +128,35 @@ export function desktop_surfaces(settings: ShellSettings, panel: Panel, device: 
     // The overview covers the windows but leaves the top bar and the dock or sidebar in view.
     const beside: [number, number, number, number] = [0, reserve.edge === "right" ? reserve.width : 0, 0, reserve.edge === "left" ? reserve.width : 0];
     surfaces.push({ name: "overview", width: device.width - reserve.width, height: device.height, layer: { layer: "top", anchor: ["top", "bottom", "left", "right"], keyboard: "exclusive", ...(reserve.width > 0 ? { margin: beside } : {}) } });
+  }
+  return surfaces;
+}
+
+/** The phone's status bar, and its navigation at the foot: a gesture handle or a bar of buttons. */
+export const phone_bar_height = 28;
+export const phone_nav_height = (navigation: ShellSettings["phone"]["navigation"]) => (navigation === "buttons" ? 44 : 20);
+
+/** The surfaces the phone shows now, after docs/shell.md#phone: the status bar and the navigation keep their space, the
+ *  launcher is the home screen on the layer under the apps, filling what the bars leave, and an app shown full screen
+ *  covers it. The sheet drops over everything; the window switcher covers the apps between the bars. */
+export function phone_surfaces(settings: ShellSettings, panel: Panel, device: DeviceInfo, popups = 0): Surface[] {
+  const nav = phone_nav_height(settings.phone.navigation);
+  const between = device.height - phone_bar_height - nav;
+  const surfaces: Surface[] = [
+    { name: "phone_bar", width: device.width, height: phone_bar_height, layer: { layer: "top", anchor: ["top", "left", "right"], exclusive_zone: phone_bar_height, keyboard: "none" } },
+    { name: "phone_nav", width: device.width, height: nav, layer: { layer: "top", anchor: ["bottom", "left", "right"], exclusive_zone: nav, keyboard: "none" } },
+    { name: "background", width: device.width, height: device.height, layer: { layer: "background", anchor: ["top", "bottom", "left", "right"], exclusive_zone: -1, keyboard: "none" } },
+    // Its search field takes the keyboard when tapped.
+    { name: "home", width: device.width, height: between, layer: { layer: "bottom", anchor: ["top", "bottom", "left", "right"], keyboard: "on_demand" } },
+  ];
+  const shown = Math.min(popups, 2);
+  if (shown > 0) {
+    surfaces.push({ name: "popups", width: device.width - 2 * panel_gap, height: shown * popup_height + (shown - 1) * panel_gap, layer: { layer: "overlay", anchor: ["top", "left", "right"], keyboard: "none", margin: [panel_gap, panel_gap, 0, panel_gap] } });
+  }
+  if (panel === "sheet") {
+    surfaces.push({ name: "sheet", width: device.width, height: device.height, layer: { layer: "overlay", anchor: ["top", "bottom", "left", "right"], exclusive_zone: -1, keyboard: "on_demand" } });
+  } else if (panel === "switcher") {
+    surfaces.push({ name: "switcher", width: device.width, height: between, layer: { layer: "top", anchor: ["top", "bottom", "left", "right"], keyboard: "on_demand" } });
   }
   return surfaces;
 }

@@ -30,7 +30,7 @@ interface DragStart {
   at: number;
 }
 
-function use_drag(on_end: (dx: number, dy: number, ms: number) => void, now: () => number) {
+export function use_drag(on_end: (dx: number, dy: number, ms: number) => void, now: () => number) {
   const start = useRef<DragStart | null>(null);
   return {
     onPointerDown: (event: ReactPointerEvent) => {
@@ -119,7 +119,7 @@ export function PhoneShell({ bridge, now = Date.now, window_view = () => null }:
 }
 
 /** The home screen is the launcher: search at the top, every app under it. */
-function PhoneHome({ system, bridge, opened }: { system: SystemState; bridge: ShellBridge; opened: () => void }) {
+export function PhoneHome({ system, bridge, opened }: { system: SystemState; bridge: ShellBridge; opened: () => void }) {
   const [query, set_query] = useState("");
   const results = use_search(bridge, query);
   const first = results[0];
@@ -151,7 +151,7 @@ function PhoneHome({ system, bridge, opened }: { system: SystemState; bridge: Sh
 }
 
 /** The open apps as cards side by side; a tap opens one, and a swipe up on it, or its close button, closes it. */
-function PhoneSwitcher({ system, bridge, windows, open }: { system: SystemState; bridge: ShellBridge; windows: WindowInfo[]; open: (window: WindowInfo) => void }) {
+export function PhoneSwitcher({ system, bridge, windows, open }: { system: SystemState; bridge: ShellBridge; windows: WindowInfo[]; open: (window: WindowInfo) => void }) {
   return (
     <section className="phone_switcher" aria-label="Open apps">
       {windows.length === 0 ? (
@@ -187,7 +187,7 @@ function SwitcherCard({ window, system, open, close }: { window: WindowInfo; sys
 }
 
 /** Quick settings and the notifications, pulled down over the app. Four tiles show at first; a second pull shows all. */
-function PhoneSheet({ system, bridge, full, close, clock }: { system: SystemState; bridge: ShellBridge; full: boolean; close: () => void; clock: number }) {
+export function PhoneSheet({ system, bridge, full, close, clock }: { system: SystemState; bridge: ShellBridge; full: boolean; close: () => void; clock: number }) {
   const status = system.status;
   const tiles = [
     { label: "Wi-Fi", icon: status.network.kind === "none" ? WifiOff : Wifi, on: status.network.wifi ?? status.network.kind !== "none", toggle: status.network.wifi === null ? undefined : () => bridge.set_status({ wifi: !status.network.wifi }) },

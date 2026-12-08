@@ -93,8 +93,8 @@ and [Phosh features](phosh-features.md), which lists every Phosh feature, where 
 for daily use.
 
 - A NixOS module that runs river with X-DE's window manager and session on the phone, on its GPU, with an aarch64
-  package of X-DE and WPE-Node's window host in X-DE's cache.
-- The phone's surfaces in the session: status bar, sheet, launcher as home, gesture handle and window switcher.
+  package of X-DE and WPE-Node's window host in X-DE's cache. Built: `services.x-de.device = "phone"`.
+- The phone's surfaces in the session: status bar, sheet, launcher as home, gesture handle and window switcher (done).
 - Locking on idle and on the power button, with the phone's PIN pad.
 - The on-screen keyboard.
 - Prompts: polkit, Wi-Fi and VPN passwords, the SIM's PIN.

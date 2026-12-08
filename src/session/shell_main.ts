@@ -17,7 +17,7 @@ import { desktop_entries, icon_file, launch_entry, type DesktopEntry } from "@x-
 import { SettingsFile, settings_path } from "./settings_file.ts";
 import { follow_system_status } from "./system_status.ts";
 import { SessionState } from "./state.ts";
-import { desktop_surfaces, tray_menu_rows, widget_reserve, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
+import { desktop_surfaces, phone_surfaces, tray_menu_rows, widget_reserve, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
 import { link_window_manager } from "./wm_link.ts";
 
 export interface ShellOptions {
@@ -129,6 +129,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   const wanted_surfaces = () => {
     const current = state.state();
     const tray = current.tray.find((item) => item.id === current.tray_open);
+    if (device.class === "phone") return phone_surfaces(current.settings, current.panel, device, current.popups.length);
     return desktop_surfaces(current.settings, current.panel, device, current.widgets_peek, { popups: current.popups.length, tray_rows: tray ? tray_menu_rows(tray.menu) : 0 });
   };
 
@@ -157,7 +158,8 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   // The window manager keeps the widget sidebar's strip clear of windows, told whenever it changes.
   const reserved = { left: 0, right: 0 };
   const reserve = () => {
-    const { edge, width } = widget_reserve(state.state().settings);
+    // A phone has no widget sidebar; its bars keep their space as layer surfaces.
+    const { edge, width } = device.class === "phone" ? { edge: "left", width: 0 } : widget_reserve(state.state().settings);
     for (const side of ["left", "right"] as const) {
       const wanted = side === edge ? width : 0;
       if (reserved[side] === wanted) continue;

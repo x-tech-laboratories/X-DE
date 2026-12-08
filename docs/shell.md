@@ -249,8 +249,11 @@ Built so far, in the preview (`npm run shell`, or `?device=phone`): the status b
 four tiles and the notifications and every tile with the sliders on a second pull, the launcher as home with search,
 apps full screen, the gesture handle (a swipe up home, a held swipe the open apps, sideways the app used before or
 after), the buttons with Back, Home and the open apps, and the switcher's cards closing on a swipe up. Back reaches the
-system as the bridge's `back`, which waits on WPE-Node's driver to ask a page to go back. Still to come: the
-notification banner, the on-screen keyboard, the lock screen, and the phone's surfaces on X-DE.
+system as the bridge's `back`, which waits on WPE-Node's driver to ask a page to go back. In `x-de session --device
+phone` each part is a layer surface of its own: the status bar and the navigation keep their space at the top and the
+foot, the launcher is home on the layer under the apps, so going home minimises every app, the sheet drops over
+everything and the switcher covers the apps, and notifications drop across the top. Still to come: the on-screen
+keyboard, the phone's lock screen, and the rest of [Phosh's features](phosh-features.md).
 
 ### Glass
 

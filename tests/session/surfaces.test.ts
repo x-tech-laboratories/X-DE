@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { desktop_surfaces, dock_size, tray_menu_rows, widget_reserve } from "../../src/session/surfaces.ts";
+import { desktop_surfaces, dock_size, phone_surfaces, tray_menu_rows, widget_reserve } from "../../src/session/surfaces.ts";
 import { default_settings } from "../../src/shell/settings.ts";
 
 const screen = { class: "desktop" as const, width: 1920, height: 1080 };
@@ -82,5 +82,29 @@ describe("desktop_surfaces", () => {
     expect(named("tray", { popups: 0, tray_rows: 3 }, "tray")).toMatchObject({ width: 260, height: 112, layer: { layer: "overlay", anchor: ["top", "right"], keyboard: "on_demand" } });
     const entry = (id: number, type: "normal" | "separator" | "submenu", submenu: never[] | ReturnType<typeof Object>[] = []) => ({ id, type, label: "", enabled: true, checked: false, submenu });
     expect(tray_menu_rows([entry(1, "normal"), entry(2, "separator"), entry(3, "separator"), entry(4, "separator"), entry(5, "submenu", [entry(6, "normal")])])).toBe(4);
+  });
+});
+
+describe("phone_surfaces", () => {
+  const phone = { class: "phone" as const, width: 360, height: 720 };
+
+  it("keeps the status bar's and the handle's space, with home under the apps between them", () => {
+    const surfaces = phone_surfaces(default_settings(), "none", phone);
+    expect(surfaces.map((surface) => surface.name)).toEqual(["phone_bar", "phone_nav", "background", "home"]);
+    expect(surfaces[0]?.layer).toMatchObject({ layer: "top", anchor: ["top", "left", "right"], exclusive_zone: 28 });
+    expect(surfaces[1]?.layer).toMatchObject({ layer: "top", anchor: ["bottom", "left", "right"], exclusive_zone: 20 });
+    expect(surfaces[3]).toMatchObject({ height: 672, layer: { layer: "bottom", keyboard: "on_demand" } });
+  });
+
+  it("gives the buttons 44 px, and opens the sheet over everything and the switcher over the apps", () => {
+    const settings = default_settings();
+    settings.phone.navigation = "buttons";
+    expect(phone_surfaces(settings, "none", phone)[1]?.height).toBe(44);
+    expect(phone_surfaces(settings, "sheet", phone).at(-1)).toMatchObject({ name: "sheet", layer: { layer: "overlay", exclusive_zone: -1 } });
+    expect(phone_surfaces(settings, "switcher", phone).at(-1)).toMatchObject({ name: "switcher", height: 648, layer: { layer: "top" } });
+  });
+
+  it("drops at most two notifications across the top", () => {
+    expect(phone_surfaces(default_settings(), "none", phone, 5).at(-1)).toMatchObject({ name: "popups", width: 344, layer: { anchor: ["top", "left", "right"] } });
   });
 });

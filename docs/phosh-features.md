@@ -13,8 +13,8 @@ X-DE is a phone's only shell.
 
 | Phosh feature | In X-DE | State |
 | --- | --- | --- |
-| Clock | The phone's status bar | Preview |
-| Battery level and charging, with the percentage | Status bar, from X-App's `desktop_controls` | Session (desktop bar); Preview (phone) |
+| Clock | The phone's status bar | Session |
+| Battery level and charging, with the percentage | Status bar, from X-App's `desktop_controls` | Session |
 | Wi-Fi, mobile signal and technology (4G, 3G), Bluetooth and VPN icons | Status bar; mobile signal through ModemManager in `desktop_controls` | Wi-Fi and Bluetooth in Session; mobile and VPN to do (**daily**) |
 | Location, camera and microphone in use | Status bar privacy icons, from geoclue and PipeWire | To do |
 | An ongoing call shown in the bar, tapping back to it | Status bar, from the dialer's call state | To do (**daily**) |
@@ -42,19 +42,19 @@ X-DE is a phone's only shell.
 | Brightness slider, with automatic brightness | Sheet slider; automatic from the light sensor | Slider in Session; automatic to do |
 | Volume slider, and picking the output | Sheet slider; the output from PipeWire | Slider in Session; output to do |
 | Media player controls (MPRIS) | Sheet and lock screen, through the session bus | To do |
-| Notifications in the sheet, swiped away | The sheet's list | Session (desktop); Preview (phone) |
+| Notifications in the sheet, swiped away | The sheet's list | Session |
 | Power menu: lock, log out, restart, power off | Sheet's Power button, through logind | Session |
 
 ## Home and switching apps
 
 | Phosh feature | In X-DE | State |
 | --- | --- | --- |
-| App grid with search | Launcher as the home screen | Preview (**daily**) |
+| App grid with search | Launcher as the home screen | Session |
 | Favourites | Pinned apps at the top of the launcher | To do |
 | App folders | Launcher folders | To do |
 | Only apps marked adaptive shown, with a switch for all | Launcher filter, from the desktop entry's `X-Purism-FormFactor` | To do |
-| Home bar: a swipe up opens home | Gesture handle | Preview (**daily**) |
-| Overview of running apps as cards, swiped up to close | Window switcher | Preview (**daily**) |
+| Home bar: a swipe up opens home | Gesture handle | Session |
+| Overview of running apps as cards, swiped up to close | Window switcher | Session |
 | Apps open full screen | The window manager's phone layout | Session |
 | A splash while an app starts | The launcher's own feedback until the window maps | To do |
 | Run a command | Launcher search | To do |
@@ -77,7 +77,7 @@ X-DE is a phone's only shell.
 
 | Phosh feature | In X-DE | State |
 | --- | --- | --- |
-| Banners as they arrive | Notification banner under the status bar | Session (desktop popups); phone banner to do |
+| Banners as they arrive | Notification banner under the status bar | Session |
 | Actions and default action | Notification buttons | Session |
 | Urgency and do not disturb | The shell's notifications | Session |
 | Sound, vibration and the notification LED | Through feedbackd, by event | To do (**daily**) |

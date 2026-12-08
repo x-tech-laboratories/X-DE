@@ -1,6 +1,6 @@
-# services.x-de: X-DE's session as the machine's screen, on the first virtual terminal, as one user. Only Glass runs it
-# this way so far: with no compositor, WPE-Node draws straight to the display. Desktops and phones run river with X-DE
-# as its window manager, which this module does not start yet.
+# services.x-de: X-DE's session as the machine's screen, on the first virtual terminal, as one user. On Glass, with no
+# compositor, WPE-Node draws straight to the display. A phone or a desktop runs river on the GPU, with X-DE's window
+# manager and session started in it.
 self:
 { config, lib, pkgs, ... }:
 let
@@ -9,15 +9,31 @@ let
   # A 32-bit Arm machine takes the aarch64 build machine's packages, which X-DE's and WPE-Node's caches hold.
   default_package =
     if pkgs.stdenv.hostPlatform.isAarch32 then self.packages.aarch64-linux.x-de-armv7l
-    else throw "services.x-de: set services.x-de.package; X-DE packages only Glass (armv7l) so far";
+    else if pkgs.stdenv.hostPlatform.isAarch64 then self.packages.aarch64-linux.x-de-aarch64
+    else throw "services.x-de: set services.x-de.package; X-DE packages Glass (armv7l) and phones (aarch64) so far";
+  glass = cfg.device == "glass";
+  # river's start command: the window manager, then the session, whose output river passes to the journal. Apps that
+  # D-Bus or systemd start learn the display too.
+  river_init = pkgs.writeShellScript "x-de-river-init" ''
+    ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+    ${lib.getExe cfg.package} wm --device ${cfg.device} &
+    sleep 0.5
+    exec ${lib.escapeShellArgs ([ (lib.getExe cfg.package) "session" "--device" cfg.device ] ++ cfg.apps)}
+  '';
 in
 {
   options.services.x-de = {
     enable = mkEnableOption "X-DE's session on the first virtual terminal";
     device = mkOption {
-      type = types.enum [ "glass" ];
+      type = types.enum [ "glass" "phone" "desktop" ];
       default = "glass";
-      description = "The kind of device, which picks the shell's layout.";
+      description = "The kind of device, which picks the shell's layout; a phone or a desktop runs under river.";
+    };
+    river = mkOption {
+      type = types.package;
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.river or pkgs.river;
+      defaultText = lib.literalExpression "the river X-DE's window manager is checked on";
+      description = "The compositor a phone or a desktop runs.";
     };
     package = mkOption {
       type = types.package;
@@ -48,8 +64,8 @@ in
       after = [ "systemd-user-sessions.service" "systemd-logind.service" ];
       conflicts = [ "getty@tty1.service" ];
       wantedBy = [ "multi-user.target" ];
-      # WPE's DRM backend draws on the display itself, as the session's seat lets it.
-      environment = lib.optionalAttrs (cfg.device == "glass") { WPE_DISPLAY = "wpe-display-drm"; };
+      # On Glass WPE's DRM backend draws on the display itself, as the session's seat lets it; elsewhere river does.
+      environment = if glass then { WPE_DISPLAY = "wpe-display-drm"; } else { XDG_CURRENT_DESKTOP = "X-DE"; XDG_SESSION_TYPE = "wayland"; };
       serviceConfig = {
         User = cfg.user;
         PAMName = "login";
@@ -60,7 +76,9 @@ in
         StandardOutput = "journal";
         StandardError = "journal";
         UtmpIdentifier = "tty1";
-        ExecStart = lib.escapeShellArgs ([ (lib.getExe cfg.package) "session" "--device" cfg.device ] ++ cfg.apps);
+        ExecStart =
+          if glass then lib.escapeShellArgs ([ (lib.getExe cfg.package) "session" "--device" cfg.device ] ++ cfg.apps)
+          else lib.escapeShellArgs [ (lib.getExe cfg.river) "-no-xwayland" "-log-level" "warning" "-c" river_init ];
         Restart = "on-failure";
         RestartSec = 2;
       };
