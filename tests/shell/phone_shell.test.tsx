@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@x-tech-laboratories/x-app/web/react/test_stubs";
 
@@ -63,11 +63,13 @@ describe("PhoneShell", () => {
     expect(screen.getByLabelText("Status bar").textContent).toContain("09:01");
   });
 
-  it("goes home on a swipe up the handle, where the launcher searches and opens apps", async () => {
+  it("brings the overview on a swipe up the handle: the open apps over the launcher, which searches and opens apps", async () => {
     const bridge = setup();
     drag(screen.getByLabelText(/Gesture handle/), [180, 710], [180, 600]);
+    expect(screen.getByLabelText("Overview")).toBeTruthy();
+    expect(screen.getByLabelText("Open apps", { selector: "section" })).toBeTruthy();
     expect(screen.getByLabelText("Home")).toBeTruthy();
-    fireEvent.click(screen.getByText("X-Budget"));
+    fireEvent.click(within(screen.getByLabelText("Apps")).getByText("X-Budget"));
     expect(screen.getByText("Window December")).toBeTruthy();
     drag(screen.getByLabelText(/Gesture handle/), [180, 710], [180, 600]);
     fireEvent.change(screen.getByLabelText("Search apps and items"), { target: { value: "fit" } });
@@ -134,10 +136,10 @@ describe("PhoneShell", () => {
     expect(bridge.backs).toBe(1);
     fireEvent.click(screen.getByLabelText("Home"));
     expect(screen.getByLabelText("Home", { selector: "section" })).toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Open apps"));
-    expect(screen.getByLabelText("Open apps", { selector: "section" })).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Open apps", { selector: "button" }));
     expect(screen.getByText("Window Today")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Open apps", { selector: "button" }));
+    expect(screen.getByLabelText("Open apps", { selector: "section" })).toBeTruthy();
   });
 
   it("says so when no app is open, and starts on the home screen", () => {

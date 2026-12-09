@@ -173,18 +173,19 @@ describe("the phone's gestures", () => {
     expect(bridge.state().panel).toBe("none");
   });
 
-  it("goes home, opens the switcher on a held swipe, and moves between apps sideways", () => {
+  it("brings the overview over the apps on a swipe up and puts it away on the next, and moves between apps sideways", () => {
     const bridge = new StandInBridge({ device: "phone", now });
-    const desktop = vi.spyOn(bridge, "show_desktop");
     const focus = vi.spyOn(bridge, "focus");
-    render(<Surface name="phone_nav" bridge={bridge} now={now} />);
-    const handle = screen.getByRole("button", { name: /Gesture handle/ });
-    swipe(handle, 0, -60);
-    expect(desktop).toHaveBeenCalled();
-    swipe(handle, 0, -60, 500);
+    const { rerender } = render(<Surface name="phone_nav" bridge={bridge} now={now} />);
+    const handle = () => screen.getByRole("button", { name: /Gesture handle/ });
+    swipe(handle(), 0, -60);
     expect(bridge.state().panel).toBe("switcher");
-    swipe(handle, 60, 0);
-    swipe(handle, -60, 0);
+    rerender(<Surface name="phone_nav" bridge={bridge} now={now} />);
+    swipe(handle(), 0, -60, 500);
+    expect(bridge.state().panel).toBe("none");
+    const handle_now = handle();
+    swipe(handle_now, 60, 0);
+    swipe(handle_now, -60, 0);
     if (bridge.state().windows.length > 0) expect(focus).toHaveBeenCalled();
   });
 

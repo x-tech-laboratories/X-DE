@@ -1,6 +1,7 @@
 // The phone's parts as X-DE's session shows them, each alone in its layer surface: the status bar, the navigation, the
-// launcher as home, the sheet and the window switcher. The parts are PhoneShell's; here the apps are the compositor's
-// windows, home is every app minimised, and the open panel is the system's. See docs/shell.md#phone.
+// overview (the open apps over the app grid) as home and again over the apps, and the sheet. The parts are
+// PhoneShell's; here the apps are the compositor's windows, home is every app minimised, and the open panel is the
+// system's. See docs/shell.md#phone.
 
 import { useState } from "react";
 
@@ -11,7 +12,7 @@ import type { ShellBridge, SystemState, WindowInfo } from "../bridge.ts";
 import { recent_windows } from "../desktop/parts.tsx";
 import { clock_time } from "../format.ts";
 import { handle_gesture, pulled_down, swipe_distance } from "./gestures.ts";
-import { PhoneHome, PhoneSheet, PhoneSwitcher, use_drag } from "./PhoneShell.tsx";
+import { PhoneOverview, PhoneSheet, use_drag } from "./PhoneShell.tsx";
 import "./phone.css";
 
 export type PhoneSurfaceName = "phone_bar" | "phone_nav" | "home" | "sheet" | "switcher";
@@ -33,8 +34,8 @@ export function PhoneSurface({ name, system, bridge, clock, now = Date.now }: Pa
   let part;
   if (name === "phone_bar") part = <StatusBar system={system} bridge={bridge} clock={clock} now={now} />;
   else if (name === "phone_nav") part = <Navigation system={system} bridge={bridge} open_app={open_app} now={now} />;
-  else if (name === "home") part = <PhoneHome system={system} bridge={bridge} opened={close} />;
-  else if (name === "switcher") part = <PhoneSwitcher system={system} bridge={bridge} windows={recent_windows(system)} open={open_app} />;
+  // Home and the overview over the apps are the same page: the open apps across the top, the app grid under them.
+  else if (name === "home" || name === "switcher") part = <PhoneOverview system={system} bridge={bridge} windows={recent_windows(system)} open={open_app} opened={close} />;
   else part = <SheetSurface system={system} bridge={bridge} clock={clock} now={now} />;
   return <div className={`desk phone phone_nav_${system.settings.phone.navigation} phone_surface phone_surface_${name}`}>{part}</div>;
 }
@@ -66,14 +67,14 @@ function Navigation({ system, bridge, open_app, now }: Omit<PartProps, "clock"> 
   const recent = recent_windows(system);
   const drag = use_drag((dx, dy, ms) => {
     const gesture = handle_gesture(dx, dy, ms);
-    if (gesture === "home") go_home(bridge);
-    else if (gesture === "switcher") bridge.open_panel("switcher");
+    // A swipe up brings the overview over the app, or puts it away again, as on Phosh.
+    if (gesture === "home" || gesture === "switcher") bridge.open_panel(system.panel === "switcher" ? "none" : "switcher");
     else if (gesture === "previous") open_app(recent[1]);
     else if (gesture === "next") open_app(recent.at(-1));
   }, now ?? Date.now);
   if (system.settings.phone.navigation === "gestures") {
     return (
-      <div className="phone_handle" role="button" aria-label="Gesture handle: swipe up for home, hold for the switcher, sideways to change app" tabIndex={0} {...drag}>
+      <div className="phone_handle" role="button" aria-label="Gesture handle: swipe up for the open apps and the app grid, sideways to change app" tabIndex={0} {...drag}>
         <span />
       </div>
     );

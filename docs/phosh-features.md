@@ -53,8 +53,8 @@ X-DE is a phone's only shell.
 | Favourites | Pinned apps at the top of the launcher | To do |
 | App folders | Launcher folders | To do |
 | Only apps marked adaptive shown, with a switch for all | Launcher filter, from the desktop entry's `X-Purism-FormFactor` | To do |
-| Home bar: a swipe up opens home | Gesture handle | Session |
-| Overview of running apps as cards, swiped up to close | Window switcher | Session |
+| Home bar: a swipe up opens the overview | Gesture handle | Session |
+| Overview: running apps as cards, swiped up to close, over the app grid | The phone's overview, home and over the apps | Session |
 | Apps open full screen | The window manager's phone layout | Session |
 | A splash while an app starts | The launcher's own feedback until the window maps | To do |
 | Run a command | Launcher search | To do |

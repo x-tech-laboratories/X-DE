@@ -14,7 +14,7 @@ import { handle_gesture, pulled_down } from "./gestures.ts";
 import "../desktop/desktop.css";
 import "./phone.css";
 
-type View = "home" | "app" | "switcher";
+type View = "home" | "app";
 
 interface PhoneShellProps {
   bridge: ShellBridge;
@@ -64,8 +64,7 @@ export function PhoneShell({ bridge, now = Date.now, window_view = () => null }:
     set_view("app");
   };
   const go = (gesture: ReturnType<typeof handle_gesture>) => {
-    if (gesture === "home") set_view("home");
-    else if (gesture === "switcher") set_view("switcher");
+    if (gesture === "home" || gesture === "switcher") set_view((was) => (was === "app" ? "home" : focused ? "app" : "home"));
     else if (gesture === "previous") open_app(recent[1]);
     else if (gesture === "next") open_app(recent.at(-1));
   };
@@ -90,15 +89,17 @@ export function PhoneShell({ bridge, now = Date.now, window_view = () => null }:
       </header>
 
       <main className="phone_body">
-        {view === "home" && <PhoneHome system={system} bridge={bridge} opened={() => set_view("app")} />}
-        {view === "app" && (focused ? <div className="phone_app">{window_view(focused)}</div> : <PhoneHome system={system} bridge={bridge} opened={() => set_view("app")} />)}
-        {view === "switcher" && <PhoneSwitcher system={system} bridge={bridge} windows={recent} open={open_app} />}
+        {view === "app" && focused ? (
+          <div className="phone_app">{window_view(focused)}</div>
+        ) : (
+          <PhoneOverview system={system} bridge={bridge} windows={recent} open={open_app} opened={() => set_view("app")} />
+        )}
       </main>
 
       {sheet !== "closed" && <PhoneSheet system={system} bridge={bridge} full={sheet === "full"} close={() => set_sheet("closed")} clock={clock} />}
 
       {navigation === "gestures" ? (
-        <div className="phone_handle" role="button" aria-label="Gesture handle: swipe up for home, hold for the switcher, sideways to change app" tabIndex={0} {...handle_drag}>
+        <div className="phone_handle" role="button" aria-label="Gesture handle: swipe up for the open apps and the app grid, sideways to change app" tabIndex={0} {...handle_drag}>
           <span />
         </div>
       ) : (
@@ -109,7 +110,7 @@ export function PhoneShell({ bridge, now = Date.now, window_view = () => null }:
           <button type="button" aria-label="Home" onClick={() => set_view("home")}>
             <Icon icon={Circle} />
           </button>
-          <button type="button" aria-label="Open apps" onClick={() => set_view((was) => (was === "switcher" ? "app" : "switcher"))}>
+          <button type="button" aria-label="Open apps" onClick={() => set_view((was) => (was === "app" ? "home" : "app"))}>
             <Icon icon={Square} />
           </button>
         </nav>
@@ -118,7 +119,18 @@ export function PhoneShell({ bridge, now = Date.now, window_view = () => null }:
   );
 }
 
-/** The home screen is the launcher: search at the top, every app under it. */
+/** The overview, as on Phosh: the open apps as cards across the top, to tap or swipe away, and the launcher under them.
+ *  It is the home screen, and a swipe up on the handle brings it over the app. */
+export function PhoneOverview({ system, bridge, windows, open, opened }: { system: SystemState; bridge: ShellBridge; windows: WindowInfo[]; open: (window: WindowInfo) => void; opened: () => void }) {
+  return (
+    <section className="phone_overview" aria-label="Overview">
+      {windows.length > 0 && <PhoneSwitcher system={system} bridge={bridge} windows={windows} open={open} />}
+      <PhoneHome system={system} bridge={bridge} opened={opened} />
+    </section>
+  );
+}
+
+/** The launcher: search at the top, every app under it. */
 export function PhoneHome({ system, bridge, opened }: { system: SystemState; bridge: ShellBridge; opened: () => void }) {
   const [query, set_query] = useState("");
   const results = use_search(bridge, query);

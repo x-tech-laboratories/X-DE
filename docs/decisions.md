@@ -482,3 +482,12 @@ driver, quick settings and installed apps) on a second device beside the desktop
 **Costs accepted.** Until the list's daily rows are done, the phone lacks some of what Phosh gave it: the on-screen
 keyboard, the PIN pad, locking on idle and the power button, the call in the status bar and answering while locked, and
 the system prompts. The keyboard case and SSH cover the gaps meanwhile.
+
+## The phone's swipe up brings Phosh's overview: the open apps over the app grid
+
+On the phone a swipe up on the handle used to go home, and a held swipe opened a separate window switcher. Phosh, which
+X-DE replaces on the PinePhone, has one overview instead: the open apps as cards across the top and the app grid
+under them, brought up by a swipe up from the bottom. X-DE's phone now works the same way. Home is that overview, under
+the apps, and a swipe up brings it over the app showing; the next swipe puts it away. The held swipe no longer means
+anything different, so the handle has one gesture up and two sideways. The buttons keep Home (every app minimised,
+showing the overview) and the open apps button, which brings the overview over the app.

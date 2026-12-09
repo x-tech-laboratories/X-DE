@@ -17,9 +17,10 @@
 .phone_grid button { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); border: 0; background: none; padding: var(--space-3) 0; font-size: var(--text-caption); }
 .phone_grid span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.phone_switcher { height: 100%; display: flex; align-items: center; }
-.phone_switcher ul { display: flex; gap: var(--space-5); padding: var(--space-6); overflow-x: auto; scroll-snap-type: x mandatory; }
-.phone_card { flex: none; width: 220px; height: 380px; position: relative; scroll-snap-align: center; border-radius: 16px; background: var(--surface-default); box-shadow: 0 12px 32px var(--shadow-floating); touch-action: pan-x; }
+.phone_overview { display: flex; flex-direction: column; min-height: 100%; }
+.phone_switcher { flex: none; display: flex; align-items: center; }
+.phone_switcher ul { display: flex; gap: var(--space-4); padding: var(--space-5); overflow-x: auto; scroll-snap-type: x mandatory; }
+.phone_card { flex: none; width: 132px; height: 220px; position: relative; scroll-snap-align: center; border-radius: 16px; background: var(--surface-default); box-shadow: 0 12px 32px var(--shadow-floating); touch-action: pan-x; }
 .phone_card_open { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); border: 0; background: none; }
 .phone_card .desk_row_close { position: absolute; top: var(--space-3); right: var(--space-3); border: 0; background: none; }
 
@@ -43,6 +44,5 @@
    background shows, and the sheet's shade lets the status bar show through above it. */
 .phone.phone_surface { background: transparent; }
 .phone_surface_home, .phone_surface_switcher { background: var(--surface-root) !important; }
-.phone_surface_home .phone_home { flex: 1; min-height: 0; overflow: auto; }
-.phone_surface_switcher .phone_switcher { flex: 1; }
+.phone_surface_home .phone_overview, .phone_surface_switcher .phone_overview { flex: 1; min-height: 0; overflow: auto; }
 .phone_sheet_shade { position: absolute; inset: 0; touch-action: none; }

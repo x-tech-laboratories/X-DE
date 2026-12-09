@@ -232,14 +232,14 @@ For river on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, 
   Bluetooth, do-not-disturb, rotation, the theme, a torch where there is one), brightness and volume sliders, then the
   notifications, newest first, each dismissed with a sideways swipe. A second pull opens every tile.
 - **Navigation at the bottom**, gestures or buttons, picked in Settings:
-  - **Gestures** (the default): a 20 px handle. A short swipe up goes home, to the launcher; a swipe up that holds
-    opens the window switcher; a sideways swipe along it moves to the previous or next app.
+  - **Gestures** (the default): a 20 px handle. A swipe up brings the overview over the app, as on Phosh, and the
+    next one puts it away; a sideways swipe along it moves to the previous or next app.
   - **Buttons**: a 44 px bar with Back, Home and the window switcher. Back asks the focused app to go back a page
     through the `x-de` module's `windows`; X-App's pages answer it with their own history, and a page with nowhere to
     go back to closes. Native apps get no Back.
-- **Launcher** is the home screen: search at the top, the apps grid under it, filling the screen between the bars.
-  Apps open full screen, as the window manager places them on a phone.
-- **Window switcher** shows the open apps as cards, side by side, to swipe through; a swipe up on a card closes it.
+- **Overview**, as on Phosh: the open apps as cards across the top, side by side to swipe through, a tap opening one
+  and a swipe up on one closing it; under them the launcher, search and the apps grid. It is the home screen, and a
+  swipe up on the handle brings it over the app. Apps open full screen, as the window manager places them on a phone.
 - **Notification popups** drop as a banner under the status bar, and a swipe up puts one away.
 - **Keyboard**: the on-screen keyboard rises from the bottom when a text field is focused, over the navigation.
 - **Lock screen**: the clock large, the [widgets](#widgets) the user put there, the notifications the user allows
@@ -247,12 +247,12 @@ For river on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, 
 
 Built so far, in the preview (`npm run shell`, or `?device=phone`): the status bar, the sheet pulled down from it with
 four tiles and the notifications and every tile with the sliders on a second pull, the launcher as home with search,
-apps full screen, the gesture handle (a swipe up home, a held swipe the open apps, sideways the app used before or
-after), the buttons with Back, Home and the open apps, and the switcher's cards closing on a swipe up. Back reaches the
+apps full screen, the gesture handle (a swipe up the overview, sideways the app used before or after), the buttons
+with Back, Home and the open apps, and the overview's cards closing on a swipe up. Back reaches the
 system as the bridge's `back`, which waits on WPE-Node's driver to ask a page to go back. In `x-de session --device
 phone` each part is a layer surface of its own: the status bar and the navigation keep their space at the top and the
-foot, the launcher is home on the layer under the apps, so going home minimises every app, the sheet drops over
-everything and the switcher covers the apps, and notifications drop across the top. Still to come: the on-screen
+foot, the overview is home on the layer under the apps, so going home minimises every app, the sheet drops over
+everything and the overview comes over the apps on a swipe up, and notifications drop across the top. Still to come: the on-screen
 keyboard, the phone's lock screen, and the rest of [Phosh's features](phosh-features.md).
 
 ### Glass
