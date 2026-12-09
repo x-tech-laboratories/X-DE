@@ -511,3 +511,8 @@ with WebKit drawing on the CPU or the GPU. The phone shell has none: the overvie
 a border, and a rule in the phone's styles turns off any shadow a shared part brings with it. The desktop keeps its
 shadows, on GPUs that draw them cheaply.
 
+Cheaper ways to draw a shadow were measured too, under X-DE's own session on the phone, scrolling the same grid: a
+blurred shadow 3 frames a second, each card with a blurred shadow on a layer of its own (drawn once, then moved) 10,
+a hard shadow with no blur 16, a shadow painted as a gradient in the card's background 18, and no shadow 32. None
+comes near none at all, so the phone stays flat; a gradient is the one to reach for if a part ever needs depth.
+
