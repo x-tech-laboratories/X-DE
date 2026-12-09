@@ -86,7 +86,9 @@ in
         ExecStart =
           if glass then lib.escapeShellArgs ([ (lib.getExe cfg.package) "session" "--device" cfg.device ] ++ cfg.apps)
           else lib.escapeShellArgs [ (lib.getExe cfg.river) "-no-xwayland" "-log-level" "warning" "-c" river_init ];
-        Restart = "on-failure";
+        # river ends with success when it cannot take the screen yet, as while the shell before it still lets go of the
+        # seat, and when the user logs out; either way the device's only shell comes back.
+        Restart = if glass then "on-failure" else "always";
         RestartSec = 2;
       };
     };
