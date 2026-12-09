@@ -14,7 +14,13 @@ let
   glass = cfg.device == "glass";
   # river's start command: the window manager, then the session, whose output river passes to the journal. Apps that
   # D-Bus or systemd start learn the display too.
+  # The service's PAM session holds river and everything it starts, outside the service's own cgroup, so systemd does
+  # not end them with river. A watcher ends this script's process group, the window manager, the session and its window
+  # host among them, once river is gone; otherwise each restart left the last session running without a display.
   river_init = pkgs.writeShellScript "x-de-river-init" ''
+    river=$PPID
+    group=$(cut -d' ' -f5 /proc/$$/stat)
+    (while kill -0 "$river" 2>/dev/null; do sleep 2; done; kill -TERM -- "-$group") &
     ${pkgs.dbus}/bin/dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
     ${lib.getExe cfg.package} wm --device ${cfg.device} &
     ${cfg.initExtra}
