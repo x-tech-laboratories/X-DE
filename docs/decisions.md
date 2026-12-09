@@ -504,3 +504,10 @@ GPU) on the PinePhone's Mali-400, scrolling a grid of 120 cards: about 9 to 10 f
 on the CPU with a shadow on each card, and 59 either way without. The GPU gains nothing there, so X-DE stays on the
 hybrid mode. The shadows are what cost: drawn on the CPU each frame, they took the grid from 59 frames a second to 11.
 
+## No shadows on the phone
+
+Measured on the PinePhone (see the entry above), shadows took a scrolling grid from 59 frames a second to about 11,
+with WebKit drawing on the CPU or the GPU. The phone shell has none: the overview's cards and the sheet are edged with
+a border, and a rule in the phone's styles turns off any shadow a shared part brings with it. The desktop keeps its
+shadows, on GPUs that draw them cheaply.
+

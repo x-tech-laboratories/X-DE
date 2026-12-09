@@ -1,7 +1,11 @@
-/* The phone shell on Halon's tokens: a 28 px status bar, the app or the home screen, and the navigation at the foot. */
+/* The phone shell on Halon's tokens: a 28 px status bar, the app or the home screen, and the navigation at the foot.
+   No shadows anywhere on the phone: each is a blur WebKit draws again wherever the page repaints, on the CPU or the
+   Mali-400 alike, and on the PinePhone they took a scrolling grid from 59 frames a second to 11. Edges are borders and
+   tints instead. See docs/decisions.md. */
 
 .phone { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; background: var(--surface-root); color: var(--text-body); font-family: var(--font-family-interface); font-size: var(--text-control); }
 .phone button { font: inherit; color: inherit; cursor: pointer; }
+.phone, .phone * { box-shadow: none !important; text-shadow: none !important; }
 :where(.phone) button { height: auto; }
 .phone ul { margin: 0; padding: 0; list-style: none; }
 
@@ -20,11 +24,11 @@
 .phone_overview { display: flex; flex-direction: column; min-height: 100%; }
 .phone_switcher { flex: none; display: flex; align-items: center; }
 .phone_switcher ul { display: flex; gap: var(--space-4); padding: var(--space-5); overflow-x: auto; scroll-snap-type: x mandatory; }
-.phone_card { flex: none; width: 132px; height: 220px; position: relative; scroll-snap-align: center; border-radius: 16px; background: var(--surface-default); box-shadow: 0 12px 32px var(--shadow-floating); touch-action: pan-x; }
+.phone_card { flex: none; width: 132px; height: 220px; position: relative; scroll-snap-align: center; border-radius: 16px; background: var(--surface-default); border: 1px solid var(--border-default); touch-action: pan-x; }
 .phone_card_open { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); border: 0; background: none; }
 .phone_card .desk_row_close { position: absolute; top: var(--space-3); right: var(--space-3); border: 0; background: none; }
 
-.phone_sheet { position: absolute; z-index: 5; top: 28px; left: 0; right: 0; max-height: calc(100% - 28px); box-sizing: border-box; overflow: auto; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); background: var(--surface-shell, var(--surface-secondary)); border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; box-shadow: 0 12px 32px var(--shadow-floating); }
+.phone_sheet { position: absolute; z-index: 5; top: 28px; left: 0; right: 0; max-height: calc(100% - 28px); box-sizing: border-box; overflow: auto; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); background: var(--surface-shell, var(--surface-secondary)); border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; border-bottom: 1px solid var(--border-default); }
 .phone_tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .phone_tiles .desk_tile { width: 100%; flex-direction: row; justify-content: flex-start; align-items: center; gap: var(--space-4); }
 .phone_tiles .desk_tile_on { background: var(--accent); color: var(--text-on-accent, #fff) !important; }
