@@ -324,10 +324,33 @@ function GlassSettings({ system, set }: { system: SystemState; set: (change: Cha
 }
 
 function TrustedApps({ system, bridge }: { system: SystemState; bridge: ShellBridge }) {
+  const waiting = system.trust_offers.length > 0 && (
+    <ul className="x_de_settings_list" aria-label="Waiting to be trusted">
+      {system.trust_offers.map((offer) => (
+        <li key={offer.id}>
+          <span className="x_de_settings_app">
+            <span>{offer.name}</span>
+            <span className="muted small">Ran on its own from {offer.target}</span>
+          </span>
+          <span className="x_de_settings_buttons">
+            <button type="button" className="primary" onClick={() => bridge.answer_trust(offer.id, true)}>Trust</button>
+            <button type="button" onClick={() => bridge.answer_trust(offer.id, false)}>Reject</button>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
   if (system.trusted.length === 0) {
-    return <p className="muted">None yet. X-DE asks whether to trust an app the first time a launcher runs it on its own, and x-de trust adds one from a terminal.</p>;
+    return (
+      <>
+        {waiting}
+        <p className="muted">None yet. X-DE asks whether to trust an app the first time a launcher runs it on its own, and x-de trust adds one from a terminal.</p>
+      </>
+    );
   }
   return (
+    <>
+    {waiting}
     <ul className="x_de_settings_list">
       {system.trusted.map((app) => (
         <li key={app.id}>
@@ -342,5 +365,6 @@ function TrustedApps({ system, bridge }: { system: SystemState; bridge: ShellBri
         </li>
       ))}
     </ul>
+    </>
   );
 }

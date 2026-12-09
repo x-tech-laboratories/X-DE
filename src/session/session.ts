@@ -110,6 +110,10 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
       replies.get(request.app_event.app_id)?.(request.app_event.event);
       return;
     }
+    if ("trust_answer" in request) {
+      offers.answer(request.trust_answer.offer, request.trust_answer.trust);
+      return;
+    }
     if ("untrust" in request) {
       // A running app keeps running in its worker until it ends; its next launch runs it on its own.
       if (store.remove(request.untrust)) trust_changed();

@@ -9,7 +9,7 @@ import { app, BrowserWindow, dialog, ipcMain, screen, wpeNode } from "wpe-node/e
 
 import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
-import type { AppInfo, DeviceClass, TrustedAppInfo } from "../shell/bridge.ts";
+import type { AppInfo, DeviceClass, TrustedAppInfo, TrustOffer } from "../shell/bridge.ts";
 import { check_password } from "./password.ts";
 import { linux_desktop_controls, type DesktopControls } from "@x-tech-laboratories/x-app/agent/desktop_controls";
 import { desktop_entries, icon_file, launch_entry, type DesktopEntry } from "@x-tech-laboratories/x-app/agent/desktop_entries";
@@ -43,11 +43,11 @@ export interface ShellOptions {
 
 /** What the shell asks of the system process, over the worker's port to it: an app to start, or an event for an app's
  *  platform driver, such as a click on its notification. */
-export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } } | { untrust: string };
+export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } } | { untrust: string } | { trust_answer: { offer: number; trust: boolean } };
 
 /** What the system process tells the shell: a request from an app's platform driver, an app that ended, or the apps
  *  it offers now, after the user trusted one. */
-export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] } | { stop: true };
+export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] } | { trust_offers: TrustOffer[] } | { stop: true };
 
 const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
 const shown_key = (surface: Surface) => JSON.stringify([surface.width, surface.height, surface.layer]);
@@ -85,6 +85,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     settings: settings_file.read(),
     save: (settings) => settings_file.write(settings),
     untrust: (app_id) => ask({ untrust: app_id }),
+    answer_trust: (offer, trust) => ask({ trust_answer: { offer, trust } }),
     pick_image: () => pick_image(),
     system: {
       change: (change) => system_status.change(change),
@@ -117,6 +118,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     if ("app_ended" in news) return state.app_ended(news.app_ended);
     if ("apps" in news) return state.set_apps(news.apps);
     if ("trusted" in news) return state.set_trusted(news.trusted);
+    if ("trust_offers" in news) return state.set_trust_offers(news.trust_offers);
     const { app_id, request, client = app_id } = news.app_request;
     state.app_request(app_id, request, (event) => ask({ app_event: { app_id: client, event } }), client);
   });

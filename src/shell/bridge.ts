@@ -31,6 +31,14 @@ export interface AppInfo {
   aliases?: string[];
 }
 
+/** An app that ran on its own, waiting for the user to trust it or not, as Settings lists it until answered. */
+export interface TrustOffer {
+  id: number;
+  name: string;
+  /** The app folder or packaged app's launcher a launcher ran. */
+  target: string;
+}
+
 /** An app the user trusts to run inside X-DE's own process, as the Settings app lists them. */
 export interface TrustedAppInfo {
   id: string;
@@ -174,6 +182,8 @@ export interface SystemState {
   user: { name: string; host: string };
   /** The apps the user trusts to run inside X-DE, beside the ones the session offers. */
   trusted: TrustedAppInfo[];
+  /** Apps waiting to be trusted or not; the notification asking may be long gone. */
+  trust_offers: TrustOffer[];
 }
 
 export interface ShellBridge {
@@ -233,6 +243,9 @@ export interface ShellBridge {
 
   /** Stops trusting an app: it runs on its own from its next launch, and leaves the apps the shell offers. */
   untrust(app_id: string): void;
+
+  /** Answers an app waiting to be trusted: trusts it, or leaves it running on its own. */
+  answer_trust(offer: number, trust: boolean): void;
 
   /** Desktop: the pointer came onto the collapsed widget sidebar, or left it. */
   peek_widgets(on: boolean): void;

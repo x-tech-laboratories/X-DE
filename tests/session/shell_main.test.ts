@@ -222,7 +222,7 @@ describe("run_shell", () => {
     // Ending the session stops following the quick settings.
     const stop_news = () => fake.port_listeners.forEach((listener) => listener({ stop: true }));
     const call = (name: string, args: unknown[] = []) => fake.handlers.get("x-de:call")?.({}, name, args);
-    const state = () => fake.handlers.get("x-de:state")?.() as { settings: ShellSettings; trusted: { id: string }[] };
+    const state = () => fake.handlers.get("x-de:state")?.() as { settings: ShellSettings; trusted: { id: string }[]; trust_offers: { id: number }[] };
     // The kept settings are the ones the shell starts on.
     expect(state().settings.desktop.layout).toBe("sidebar");
     const settings_windows = () => fake.FakeWindow.all.filter((window) => window.options.title === "Settings" && !window.destroyed);
@@ -281,6 +281,10 @@ describe("run_shell", () => {
     expect(fake.posted).toContainEqual({ untrust: "x-notes" });
     fake.port_listeners.forEach((listener) => listener({ trusted: [{ id: "x-budget", name: "X-Budget", target: "/apps/x-budget", installed: true }] }));
     expect(state().trusted.map((app) => app.id)).toEqual(["x-budget"]);
+    fake.port_listeners.forEach((listener) => listener({ trust_offers: [{ id: 3, name: "X-Media", target: "/apps/x-media" }] }));
+    expect(state().trust_offers.map((offer) => offer.id)).toEqual([3]);
+    call("answer_trust", [3, true]);
+    expect(fake.posted).toContainEqual({ trust_answer: { offer: 3, trust: true } });
 
     power_errors.mockRestore();
     stop_news();

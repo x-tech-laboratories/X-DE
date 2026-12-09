@@ -6,6 +6,7 @@ html:has(.x_de_settings), html:has(.x_de_settings) body, html:has(.x_de_settings
 .x_de_settings_list li { display: flex; align-items: center; gap: var(--space-3, 12px); padding: var(--space-2, 8px) 0; border-bottom: 1px solid var(--border-default); }
 .x_de_settings_list li > span:first-child { flex: 1; }
 .x_de_settings_app { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.x_de_settings_buttons { display: flex; gap: var(--space-2, 8px); flex-wrap: wrap; }
 .x_de_settings_subheading { margin: var(--space-4, 16px) 0 var(--space-2, 8px); }
 .x_de_settings_tab { border: 1px solid var(--border-default); border-radius: var(--radius-default); padding: var(--space-3, 12px); margin-bottom: var(--space-3, 12px); }
 .x_de_settings_tab_head { display: flex; align-items: center; gap: var(--space-3, 12px); margin-bottom: var(--space-2, 8px); }

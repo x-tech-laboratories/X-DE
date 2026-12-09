@@ -506,7 +506,9 @@ ask brings the open window forward. Its sections, on X-App's `SettingsPage` with
 - **Phone and Glass**: the phone's gestures or buttons; Glass's slide time, moving on by itself, reversed swipes,
   unpinning an app left alone, and each app's place and order in the slideshow.
 - **Apps**: the trusted apps, each with where it was trusted from, marked when nothing is installed there now, and a
-  button that stops trusting it. It runs on its own from its next launch and leaves the apps the shell offers.
+  button that stops trusting it. It runs on its own from its next launch and leaves the apps the shell offers. Above
+  them, the apps waiting to be trusted, each with Trust and Reject: an app a launcher ran on its own stays here until
+  answered, so a notification asking (which has the same two buttons) can be dismissed or missed.
 
 Every change is kept at once in `$XDG_CONFIG_HOME/x-de/shell.json`. In the preview, Settings' window draws the page
 on the stand-in.

@@ -371,6 +371,7 @@ describe("SessionState and the Settings app", () => {
       launch: () => undefined,
       save: (settings) => saved.push(settings.desktop.layout + (settings.desktop.widgets.shown ? "" : " hidden")),
       untrust: (app_id) => untrusted.push(app_id),
+      answer_trust: (offer, trust) => untrusted.push(`${offer} ${trust}`),
     });
     const settings = default_settings();
     settings.desktop.layout = "sidebar";
@@ -381,6 +382,10 @@ describe("SessionState and the Settings app", () => {
     expect(untrusted).toEqual(["x-notes"]);
     state.set_trusted([{ id: "x-notes", name: "X-Notes", target: "/apps/x-notes", installed: true }]);
     expect(state.state().trusted.map((app) => app.id)).toEqual(["x-notes"]);
+    state.set_trust_offers([{ id: 2, name: "X-Budget", target: "/apps/x-budget" }]);
+    expect(state.state().trust_offers.map((offer) => offer.id)).toEqual([2]);
+    state.call("answer_trust", [2, false]);
+    expect(untrusted).toEqual(["x-notes", "2 false"]);
   });
 
   it("offers Settings among the apps, opens it from the shell, and brings its window forward once open", () => {

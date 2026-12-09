@@ -155,6 +155,22 @@ describe("the Settings app", () => {
     expect(bridge.state().trusted.map((app) => app.id)).toEqual(["old-tool"]);
   });
 
+  it("lists the apps waiting to be trusted, with Trust and Reject", () => {
+    const { bridge } = setup();
+    expect(screen.getByText(/Ran on its own from \/home\/sam\/Apps\/x-budget/)).toBeTruthy();
+    act(() => void fireEvent.click(screen.getByRole("button", { name: "Trust" })));
+    expect(bridge.state().trust_offers).toEqual([]);
+    expect(bridge.state().trusted.map((app) => app.name)).toContain("X-Budget");
+  });
+
+  it("rejects an app waiting to be trusted", () => {
+    const { bridge } = setup();
+    act(() => void fireEvent.click(screen.getByRole("button", { name: "Reject" })));
+    expect(bridge.state().trust_offers).toEqual([]);
+    expect(bridge.state().trusted.map((app) => app.name)).not.toContain("X-Budget");
+    bridge.answer_trust(1, true);
+  });
+
   it("says how an app comes to be trusted when none is", () => {
     const bridge = new StandInBridge({ device: "desktop" });
     bridge.untrust("x-notes");

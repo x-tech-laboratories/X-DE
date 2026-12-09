@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { trust_command } from "../../src/cli.ts";
 import type { DriverEvent, NotificationSpec } from "../../src/driver/protocol.ts";
 import type { ShellNews } from "../../src/session/shell_main.ts";
+import type { TrustOffer } from "../../src/shell/bridge.ts";
 import { trust_path, TrustOffers, TrustStore } from "../../src/session/trust.ts";
 
 const report_app = fileURLToPath(new URL("../fixtures/report_app", import.meta.url));
@@ -53,24 +54,30 @@ describe("TrustOffers", () => {
   const make = () => {
     const store = store_in();
     const shown: NotificationSpec[] = [];
+    const closed: number[] = [];
     const trusted: string[] = [];
+    let waiting: TrustOffer[] = [];
     const tell = (news: ShellNews) => {
-      if ("app_request" in news && "notification" in news.app_request.request && news.app_request.request.notification === "show") {
+      if ("app_request" in news && "notification" in news.app_request.request) {
         expect(news.app_request).toMatchObject({ app_id: "X-DE", client: "x-de:trust" });
-        shown.push(news.app_request.request.spec);
+        const request = news.app_request.request;
+        if (request.notification === "show") shown.push(request.spec);
+        else closed.push(request.id);
       } else if ("apps" in news) trusted.push(...news.apps.map((app) => app.id));
+      else if ("trust_offers" in news) waiting = news.trust_offers;
     };
     const offers = new TrustOffers(store, tell, () => tell({ apps: store.list().map((app) => ({ id: app.id, name: app.id, home: null, input: [], system: false })) }));
-    return { store, shown, trusted, offers };
+    return { store, shown, closed, trusted, offers, waiting: () => waiting };
   };
 
   it("asks once a session whether to trust an app that ran on its own, and trusts it on the button", () => {
-    const { store, shown, trusted, offers } = make();
+    const { store, shown, closed, trusted, offers, waiting } = make();
     offers.offer("/no/such/app");
     offers.offer(report_app);
     offers.offer(report_app);
     expect(shown).toHaveLength(1);
-    expect(shown[0]).toMatchObject({ id: 1, title: "Run report-app inside X-DE?", actions: ["Trust"] });
+    expect(shown[0]).toMatchObject({ id: 1, title: "Run report-app inside X-DE?", actions: ["Trust", "Reject"] });
+    expect(waiting()).toEqual([{ id: 1, name: "report-app", target: report_app }]);
     offers.event({ tray: 1, event: "click" } as DriverEvent);
     offers.event({ notification: 9, event: "action", index: 0 });
     offers.event({ notification: 1, event: "clicked" });
@@ -78,16 +85,27 @@ describe("TrustOffers", () => {
     offers.event({ notification: 1, event: "action", index: 0 });
     expect(trusted).toEqual(["report-app"]);
     expect(store.list().map((app) => app.id)).toEqual(["report-app"]);
-    // Once answered, the notification closing changes nothing.
-    offers.event({ notification: 1, event: "closed" });
-    expect(store.list()).toHaveLength(1);
+    expect(closed).toEqual([1]);
+    expect(waiting()).toEqual([]);
   });
 
-  it("forgets an offer dismissed, and says when an app could not be trusted", () => {
-    const { shown, trusted, offers } = make();
+  it("keeps an offer whose notification was dismissed, for Settings to answer", () => {
+    const { store, trusted, offers, waiting } = make();
     offers.offer(notify_app);
     offers.event({ notification: 1, event: "closed" });
-    offers.event({ notification: 1, event: "action", index: 0 });
+    expect(waiting()).toHaveLength(1);
+    offers.answer(1, true);
+    expect(trusted).toHaveLength(1);
+    expect(store.list()).toHaveLength(1);
+    offers.answer(1, true);
+    expect(trusted).toHaveLength(1);
+  });
+
+  it("rejects from the notification or Settings, and says when an app could not be trusted", () => {
+    const { shown, trusted, offers, waiting } = make();
+    offers.offer(notify_app);
+    offers.event({ notification: 1, event: "action", index: 1 });
+    expect(waiting()).toEqual([]);
     expect(trusted).toEqual([]);
 
     // An app removed between the question and the answer is reported, not trusted.

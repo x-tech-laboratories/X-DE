@@ -9,8 +9,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { resolve_app, type AppLaunch } from "../apps.ts";
-import type { DriverEvent, NotificationSpec } from "../driver/protocol.ts";
-import type { TrustedAppInfo } from "../shell/bridge.ts";
+import type { DriverEvent, DriverRequest, NotificationSpec } from "../driver/protocol.ts";
+import type { TrustedAppInfo, TrustOffer } from "../shell/bridge.ts";
 import type { ShellNews } from "./shell_main.ts";
 
 export interface TrustedApp {
@@ -103,7 +103,7 @@ export class TrustOffers {
   #tell: (news: ShellNews) => void;
   #changed: () => void;
   #asked = new Set<string>();
-  #pending = new Map<number, string>();
+  #pending = new Map<number, TrustOffer>();
   #next = 1;
 
   constructor(store: TrustStore, tell: (news: ShellNews) => void, changed: () => void) {
@@ -123,31 +123,51 @@ export class TrustOffers {
     if (this.#asked.has(launch.id)) return;
     this.#asked.add(launch.id);
     const id = this.#next++;
-    this.#pending.set(id, target);
+    this.#pending.set(id, { id, name: launch.name, target });
     const spec: NotificationSpec = {
       id,
       title: `Run ${launch.name} inside X-DE?`,
-      body: `It ran on its own this time. A trusted app starts faster and uses less memory, but can reach all that X-DE can, so trust only apps you know.`,
+      body: `It ran on its own this time. A trusted app starts faster and uses less memory, but can reach all that X-DE can, so trust only apps you know. Settings keeps asking until you answer.`,
       silent: false,
       urgency: "normal",
-      actions: ["Trust"],
+      actions: ["Trust", "Reject"],
     };
-    this.#tell({ app_request: { app_id: "X-DE", request: { notification: "show", spec }, client: trust_client } });
+    this.#notify({ notification: "show", spec });
+    this.#offers_changed();
   }
 
-  /** What became of an offer's notification: its Trust button trusts the app; closed, it is forgotten. */
+  /** Trusts the offer's app or not, from its notification's buttons or Settings; the question goes away either way. */
+  answer(offer: number, trust: boolean): void {
+    const pending = this.#pending.get(offer);
+    if (!pending) return;
+    this.#pending.delete(offer);
+    this.#notify({ notification: "close", id: offer });
+    this.#offers_changed();
+    if (!trust) return;
+    try {
+      this.#store.add(pending.target);
+      this.#changed();
+    } catch (error) {
+      console.error(`[x-de] could not trust ${pending.target}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /** The apps still waiting for an answer, as Settings lists them. */
+  offers(): TrustOffer[] {
+    return [...this.#pending.values()];
+  }
+
+  /** What became of an offer's notification: its buttons answer it; dismissed, the question stays in Settings. */
   readonly event = (event: DriverEvent): void => {
-    if (!("notification" in event)) return;
-    const target = this.#pending.get(event.notification);
-    if (target === undefined) return;
-    if (event.event === "action" && event.index === 0) {
-      this.#pending.delete(event.notification);
-      try {
-        this.#store.add(target);
-        this.#changed();
-      } catch (error) {
-        console.error(`[x-de] could not trust ${target}: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    } else if (event.event === "closed") this.#pending.delete(event.notification);
+    if (!("notification" in event) || event.event !== "action") return;
+    if (event.index === 0 || event.index === 1) this.answer(event.notification, event.index === 0);
   };
+
+  #notify(request: DriverRequest): void {
+    this.#tell({ app_request: { app_id: "X-DE", request, client: trust_client } });
+  }
+
+  #offers_changed(): void {
+    this.#tell({ trust_offers: this.offers() });
+  }
 }

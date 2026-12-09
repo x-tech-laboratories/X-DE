@@ -152,6 +152,7 @@ export class StandInBridge implements ShellBridge {
         { id: "x-notes", name: "X-Notes", target: "/home/sam/Apps/x-notes", installed: true },
         { id: "old-tool", name: "old-tool", target: "/home/sam/Apps/old-tool", installed: false },
       ],
+      trust_offers: [{ id: 1, name: "X-Budget", target: "/home/sam/Apps/x-budget" }],
       recent: ["w1", "w2", "w3", "w4", "w5"],
     };
   }
@@ -312,6 +313,13 @@ export class StandInBridge implements ShellBridge {
 
   untrust(app_id: string): void {
     this.change({ trusted: this.current.trusted.filter((app) => app.id !== app_id) });
+  }
+
+  answer_trust(offer: number, trust: boolean): void {
+    const answered = this.current.trust_offers.find((candidate) => candidate.id === offer);
+    if (!answered) return;
+    const trusted = trust ? [...this.current.trusted, { id: answered.name.toLowerCase(), name: answered.name, target: answered.target, installed: true }] : this.current.trusted;
+    this.change({ trusted, trust_offers: this.current.trust_offers.filter((candidate) => candidate !== answered) });
   }
 
   async search(query: string): Promise<SearchResult[]> {

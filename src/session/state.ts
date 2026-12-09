@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
 
 import type { DriverEvent, DriverRequest, MenuItemSpec, TraySpec } from "../driver/protocol.ts";
-import { popup_ms, type PowerAction, type StatusChange, type AppInfo, type TrustedAppInfo, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
+import { popup_ms, type PowerAction, type StatusChange, type AppInfo, type TrustedAppInfo, type TrustOffer, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
 import { default_settings, type ShellSettings } from "../shell/settings.ts";
 import type { WmView } from "../wm/control.ts";
 
@@ -28,6 +28,8 @@ export interface SessionStateOptions {
   save?: (settings: ShellSettings) => void;
   /** Stops trusting an app; the system process answers with the apps and trusted apps as they are now. */
   untrust?: (app_id: string) => void;
+  /** Answers an app waiting to be trusted. */
+  answer_trust?: (offer: number, trust: boolean) => void;
   /** Changes the computer's quick settings, and runs the Power menu's choices. */
   system?: { change(change: Omit<StatusChange, "dark" | "do_not_disturb">): void; power(action: PowerAction | "log_out"): void };
   /** Asks the user for a picture file through the system's file dialog; null when none was chosen. */
@@ -69,6 +71,7 @@ export const session_calls = [
   "back",
   "peek_widgets",
   "untrust",
+  "answer_trust",
   "pick_image",
   "power",
 ] as const;
@@ -110,6 +113,7 @@ export class SessionState {
   /** The computer's installed apps, from their desktop entries. */
   #entries: AppInfo[] = [];
   #trusted: TrustedAppInfo[] = [];
+  #trust_offers: TrustOffer[] = [];
   #current: SystemState;
   #listeners = new Set<() => void>();
 
@@ -156,6 +160,12 @@ export class SessionState {
   /** The apps the user trusts, when the list changes. */
   set_trusted(trusted: TrustedAppInfo[]): void {
     this.#trusted = trusted;
+    this.#changed();
+  }
+
+  /** The apps waiting to be trusted or not, when the list changes. */
+  set_trust_offers(offers: TrustOffer[]): void {
+    this.#trust_offers = offers;
     this.#changed();
   }
 
@@ -338,6 +348,9 @@ export class SessionState {
       case "untrust":
         this.#options.untrust?.(text(first));
         return undefined;
+      case "answer_trust":
+        this.#options.answer_trust?.(Number(first), second === true);
+        return undefined;
       case "search":
         return this.search(text(first));
       case "pin":
@@ -466,6 +479,7 @@ export class SessionState {
       lock: this.#lock,
       user: this.#options.user ?? { name: userInfo().username, host: hostname() },
       trusted: this.#trusted,
+      trust_offers: this.#trust_offers,
       // The top of the stack is the window used last; one the stack does not hold yet comes after the rest.
       recent: [...(view.stack ?? [])].reverse().concat(view.windows.map((window) => window.id).filter((id) => !(view.stack ?? []).includes(id))).map(String),
     };
