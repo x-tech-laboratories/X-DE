@@ -491,3 +491,16 @@ under them, brought up by a swipe up from the bottom. X-DE's phone now works the
 the apps, and a swipe up brings it over the app showing; the next swipe puts it away. The held swipe no longer means
 anything different, so the handle has one gesture up and two sideways. The buttons keep Home (every app minimised,
 showing the overview) and the open apps button, which brings the overview over the app.
+
+## Panels stay loaded, hidden; WebKit keeps drawing pages on the CPU
+
+On the PinePhone, every open of the sheet or the overview made a new window and loaded a new page, a second or more on
+its Cortex-A53 cores. The panels that come and go (the launcher, sheet, tray, overview and the phone's switcher) are
+now hidden rather than closed, keeping their pages, and the ones opened most (the phone's sheet and overview, the
+desktop's launcher and sheet) are made hidden at the start.
+
+WebKit's drawing on the GPU was measured against WPE-Node's hybrid mode (pages drawn on the CPU, put together on the
+GPU) on the PinePhone's Mali-400, scrolling a grid of 120 cards: about 9 to 10 frames a second on the GPU against 11
+on the CPU with a shadow on each card, and 59 either way without. The GPU gains nothing there, so X-DE stays on the
+hybrid mode. The shadows are what cost: drawn on the CPU each frame, they took the grid from 59 frames a second to 11.
+

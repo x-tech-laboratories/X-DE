@@ -252,8 +252,9 @@ with Back, Home and the open apps, and the overview's cards closing on a swipe u
 system as the bridge's `back`, which waits on WPE-Node's driver to ask a page to go back. In `x-de session --device
 phone` each part is a layer surface of its own: the status bar and the navigation keep their space at the top and the
 foot, the overview is home on the layer under the apps, so going home minimises every app, the sheet drops over
-everything and the overview comes over the apps on a swipe up, and notifications drop across the top. Still to come: the on-screen
-keyboard, the phone's lock screen, and the rest of [Phosh's features](phosh-features.md).
+everything and the overview comes over the apps on a swipe up, and notifications drop across the top. The sheet and
+the overview over the apps are made hidden at the start and hidden again when put away, so they show at once. Still to
+come: the on-screen keyboard, the phone's lock screen, and the rest of [Phosh's features](phosh-features.md).
 
 ### Glass
 

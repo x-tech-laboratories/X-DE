@@ -14,9 +14,18 @@ const fake = vi.hoisted(() => {
     sent: unknown[] = [];
     loaded: [string, unknown] | null = null;
     webContents = { send: (_channel: string, state: unknown) => this.sent.push(state) };
+    hidden: boolean;
     constructor(options: Record<string, unknown>) {
       this.options = options;
+      this.hidden = options.show === false;
       FakeWindow.all.push(this);
+    }
+    hide() {
+      this.hidden = true;
+      this.emit("blur");
+    }
+    show() {
+      this.hidden = false;
     }
     on(event: string, listener: () => void) {
       this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
@@ -95,7 +104,7 @@ const { entry_app, no_controls, run_shell, shell_files } = await import("../../s
 const until = async (test: () => boolean) => {
   while (!test()) await new Promise((resolve) => setTimeout(resolve, 5));
 };
-const open_names = () => fake.FakeWindow.all.filter((window) => !window.destroyed).map((window) => window.options.title);
+const open_names = () => fake.FakeWindow.all.filter((window) => !window.destroyed && !window.hidden).map((window) => window.options.title);
 
 describe("run_shell", () => {
   it("opens a window per surface, follows the window manager, and opens and closes panels", async () => {
@@ -123,10 +132,17 @@ describe("run_shell", () => {
 
     // A page's call opens the launcher, which closes when it loses focus.
     const call = fake.handlers.get("x-de:call");
+    // The launcher and the sheet are made at the start, hidden, and the launcher shows in its page made then.
+    const launcher = fake.FakeWindow.all.find((window) => window.options.title === "X-DE launcher");
+    expect(launcher?.hidden).toBe(true);
+    expect(fake.FakeWindow.all.some((window) => window.options.title === "X-DE sheet" && window.hidden)).toBe(true);
     call?.({}, "open_panel", ["launcher"]);
     await until(() => open_names().includes("X-DE launcher"));
-    fake.FakeWindow.all.find((window) => window.options.title === "X-DE launcher" && !window.destroyed)?.emit("blur");
+    expect(fake.FakeWindow.all.filter((window) => window.options.title === "X-DE launcher")).toEqual([launcher]);
+    launcher?.emit("blur");
     expect(open_names()).not.toContain("X-DE launcher");
+    // Hidden again rather than closed, its page kept for the next time.
+    expect(launcher?.destroyed).toBe(false);
     call?.({}, "focus", "not a list");
     call?.({}, "focus", ["1"]);
     await until(() => received.includes("focus 1"));

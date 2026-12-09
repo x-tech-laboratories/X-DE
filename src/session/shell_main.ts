@@ -9,7 +9,7 @@ import { app, BrowserWindow, dialog, ipcMain, screen, wpeNode } from "wpe-node/e
 
 import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
-import type { AppInfo, DeviceClass, TrustedAppInfo, TrustOffer } from "../shell/bridge.ts";
+import type { AppInfo, DeviceClass, Panel, TrustedAppInfo, TrustOffer } from "../shell/bridge.ts";
 import { check_password } from "./password.ts";
 import { linux_desktop_controls, type DesktopControls } from "@x-tech-laboratories/x-app/agent/desktop_controls";
 import { desktop_entries, icon_file, launch_entry, type DesktopEntry } from "@x-tech-laboratories/x-app/agent/desktop_entries";
@@ -50,6 +50,11 @@ export type ShellRequest = { launch: string } | { app_event: { app_id: string; e
 export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] } | { trust_offers: TrustOffer[] } | { stop: true };
 
 const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
+/** Parts that come and go often: once made, each is hidden rather than closed, keeping its page loaded, so it shows at
+ *  once the next time. A new page is slow to start, on a phone a second or more. */
+const kept = new Set<SurfaceName>(["launcher", "sheet", "tray", "switcher", "overview"]);
+/** The panels made hidden at the start, so even their first opening is quick. */
+const ready_panels: Record<DeviceClass, SurfaceName[]> = { phone: ["sheet", "switcher"], desktop: ["launcher", "sheet"], glass: [] };
 const shown_key = (surface: Surface) => JSON.stringify([surface.width, surface.height, surface.layer]);
 /** A part's settings for X-DE's shell module, which makes its window a layer surface: plain JSON, with no field unset. */
 export const layer_shell = (layer: LayerSettings) => JSON.parse(JSON.stringify({ role: "layer", namespace: "x-de-shell", ...layer })) as { [key: string]: string | number | string[] | number[] };
@@ -126,7 +131,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   ipcMain.handle("x-de:state", () => state.state());
   ipcMain.handle("x-de:call", (_event, name: unknown, args: unknown) => state.call(String(name), Array.isArray(args) ? args : []));
 
-  const open = new Map<SurfaceName, { window: BrowserWindow; key: string }>();
+  const open = new Map<SurfaceName, { window: BrowserWindow; key: string; hidden: boolean }>();
   const page = `${options.pages}/surface.html`;
   const wanted_surfaces = () => {
     const current = state.state();
@@ -137,23 +142,24 @@ export async function run_shell(options: ShellOptions): Promise<void> {
 
   // X-DE's shell module gives each part its layer surface, with its whole state, as its window is made, so river keeps
   // the parts' space in the order they open: the top bar first, spanning the screen, then the parts beside and under it.
-  const show = (surface: Surface) => {
+  const show = (surface: Surface, hidden = false) => {
     const window = new BrowserWindow({
       title: `X-DE ${surface.name}`,
       width: surface.width,
       height: surface.height,
+      show: !hidden,
       resizable: false,
       // The parts draw their own backgrounds, so the dock and the panels float with their rounded corners and shadows.
       transparent: true,
       webPreferences: { preload: options.preload },
       wpeNode: { shell: layer_shell(surface.layer) },
     });
-    open.set(surface.name, { window, key: shown_key(surface) });
+    open.set(surface.name, { window, key: shown_key(surface), hidden });
     window.on("closed", () => {
       if (open.get(surface.name)?.window === window) open.delete(surface.name);
     });
-    // A panel closes when the pointer or keyboard goes elsewhere, as a menu does.
-    if (panels.has(surface.name)) window.on("blur", () => state.call("open_panel", ["none"]));
+    // A panel closes when the pointer or keyboard goes elsewhere, as a menu does; a panel being hidden is already closed.
+    if (panels.has(surface.name)) window.on("blur", () => open.get(surface.name)?.hidden || state.call("open_panel", ["none"]));
     void window.loadFile(page, { query: { surface: surface.name } });
   };
 
@@ -174,7 +180,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   const glass_window = () => {
     if (open.has("glass")) return;
     const window = new BrowserWindow({ title: "X-DE glass", width: device.width, height: device.height, fullscreen: true, backgroundColor: "#000000", webPreferences: { preload: options.preload } });
-    open.set("glass", { window, key: "" });
+    open.set("glass", { window, key: "", hidden: false });
     window.on("closed", () => {
       if (open.get("glass")?.window === window) open.delete("glass");
     });
@@ -188,18 +194,43 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     const names = new Set(wanted.map((surface) => surface.name));
     for (const [name, shown] of open) {
       if (names.has(name)) continue;
+      if (kept.has(name)) {
+        if (!shown.hidden) {
+          shown.hidden = true;
+          shown.window.hide();
+        }
+        continue;
+      }
       open.delete(name);
       shown.window.close();
     }
     for (const surface of wanted) {
       const shown = open.get(surface.name);
-      if (shown && shown.key === shown_key(surface)) continue;
+      if (!shown) {
+        show(surface);
+        continue;
+      }
       // A part keeps its layer, so a change to it is made in place, keeping its page.
-      if (shown) {
+      if (shown.key !== shown_key(surface)) {
         shown.window.setSize(surface.width, surface.height);
         shown.window.setWpeNodeShell(layer_shell(surface.layer));
         shown.key = shown_key(surface);
-      } else show(surface);
+      }
+      if (shown.hidden) {
+        shown.hidden = false;
+        shown.window.show();
+      }
+    }
+  };
+
+  // The panels opened most are made at the start, hidden, as their opening would make them.
+  const ready = () => {
+    const current = state.state();
+    for (const panel of ready_panels[device.class]) {
+      if (open.has(panel)) continue;
+      const surfaces = device.class === "phone" ? phone_surfaces(current.settings, panel as Panel, device) : desktop_surfaces(current.settings, panel as Panel, device, false, { popups: 0, tray_rows: 0 });
+      const surface = surfaces.find((candidate) => candidate.name === panel);
+      if (surface) show(surface, true);
     }
   };
 
@@ -301,6 +332,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     for (const window of [...[...open.values()].map((shown) => shown.window), ...lock_screens.values(), ...(settings_window ? [settings_window] : [])]) if (!window.isDestroyed()) window.webContents.send("x-de:state", current);
   });
   arrange();
+  if (!glass) ready();
 }
 
 /** An installed app as the shell lists it, with its icon file found in the icon themes. */
