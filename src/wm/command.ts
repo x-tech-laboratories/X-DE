@@ -41,7 +41,7 @@ export function start_window_manager(options: WmOptions, backend?: RiverBackend)
     console.error(`x-de wm: ${error.message}`);
     process.exit(1);
   };
-  const river = backend ?? new RiverBackend({ drag_modifier: options.modifier, borders: options.device === "desktop", on_failure, ...(log ? { log } : {}) });
+  const river = backend ?? new RiverBackend({ drag_modifier: options.modifier, borders: options.device === "desktop", park_pointer: options.device === "phone", on_failure, ...(log ? { log } : {}) });
   const bindings = options.device === "desktop" ? default_bindings(options.modifier) : [];
   const manager = new WindowManager(river, options.device, { tiling: options.tiling ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [], bindings, ...(log ? { log } : {}) });
   if (!backend) serve_control(manager);

@@ -210,7 +210,9 @@ edge.
 
 ### Phone
 
-For river on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, with touch only.
+For river on the PinePhone: 720 by 1440 at scale 2, so 360 by 720 to the pages, with touch only. A phone still has a
+pointer device, such as keyd's virtual one, so the window manager sends the pointer to the screen's bottom-right corner
+at the start, where river draws only the tip of its arrow; a mouse moves it out as usual.
 
 ```
 ┌────────────────────────┐

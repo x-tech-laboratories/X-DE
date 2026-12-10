@@ -25,6 +25,8 @@ export interface RiverOptions {
   borders?: boolean;
   connect?: () => Connection;
   log?: (event: string, data?: object) => void;
+  /** On a phone the pointer waits past the screen's bottom-right corner, so river draws no arrow over a touch screen. */
+  park_pointer?: boolean;
   /** Called when river's connection breaks or river reports a protocol error; the session cannot go on without it. */
   on_failure?: (error: Error) => void;
 }
@@ -48,6 +50,9 @@ export class RiverBackend implements WindowBackend {
   private locked = false;
   private in_sequence = false;
   private dirty = false;
+  private version = 1;
+  /** Where the pointer waits, once the first output's size is known; null once it has been sent there. */
+  private corner: { x: number; y: number } | null = null;
 
   constructor(options: RiverOptions = {}) {
     this.options = options;
@@ -106,6 +111,7 @@ export class RiverBackend implements WindowBackend {
   private bind_manager(connection: Connection, registry: WlObject, name: number, version: number): void {
     const manager = connection.bind(registry, name, "river_window_manager_v1", version);
     this.manager = manager;
+    this.version = version;
     manager.on("unavailable", (() => {
       throw new Error("river already has a window manager");
     }) as never);
@@ -164,6 +170,8 @@ export class RiverBackend implements WindowBackend {
     object.on("position", ((x: number, y: number) => Object.assign(rect, { x, y })) as never);
     object.on("dimensions", ((width: number, height: number) => {
       Object.assign(rect, { width, height });
+      // river keeps a warp inside the outputs, so the far corner leaves only the arrow's tip on the screen.
+      if (this.options.park_pointer && this.version >= 3 && this.outputs[0] === object) this.corner = { x: rect.x + rect.width, y: rect.y + rect.height };
       this.events?.output({ ...rect });
     }) as never);
     const state = this.layer_shell?.send("get_output", object);
@@ -243,6 +251,10 @@ export class RiverBackend implements WindowBackend {
     const focus = this.plan.focus === null ? undefined : this.windows.get(this.plan.focus);
     if (focus) this.seat?.send("focus_window", focus.object);
     else this.seat?.send("clear_focus");
+    if (this.corner && this.seat) {
+      this.seat.send("pointer_warp", this.corner.x, this.corner.y);
+      this.corner = null;
+    }
     this.manager?.send("manage_finish");
     this.in_sequence = false;
   }

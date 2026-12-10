@@ -209,6 +209,27 @@ describe("RiverBackend", () => {
     backend.stop();
     await river.until((r) => r.name === "stop");
   });
+
+  it("parks a phone's pointer past the screen's corner once, and the desktop's never", async () => {
+    river = new FakeRiver();
+    await river.listen();
+    const backend = new RiverBackend({ connect: () => river.connect(), park_pointer: true });
+    new WindowManager(backend, "phone");
+    await river.until((r) => r.name === "get_registry");
+    river.event(river.id_of("wl_registry"), "global", 3, "river_window_manager_v1", 6);
+    await river.until((r) => r.name === "bind");
+    const wm = river.id_of("river_window_manager_v1");
+    river.event(wm, "seat");
+    const output = river.event(wm, "output")!;
+    river.event(output, "position", 0, 0);
+    river.event(output, "dimensions", 360, 720);
+    await settle();
+    expect((await sequence(wm)).find((r) => r.name === "pointer_warp")?.args).toEqual([360, 720]);
+    expect((await sequence(wm)).find((r) => r.name === "pointer_warp")).toBeUndefined();
+    river.close();
+    const desktop = await setup();
+    expect((await sequence(desktop.wm)).find((r) => r.name === "pointer_warp")).toBeUndefined();
+  });
 });
 
 describe("x-de wm", () => {
