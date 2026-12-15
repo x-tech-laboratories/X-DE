@@ -60,11 +60,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796786207,
-        "narHash": "sha256-QPUFnugnQiu6owHB4sIEsIe5WXBueuAx6d5ViXdgaoE=",
+        "lastModified": 1796884591,
+        "narHash": "sha256-hHWWXK19B30afNFd9aVhrB0OqLWS4YgnTOECkbRGrPQ=",
         "owner": "WPE-Node",
         "repo": "wpe-node",
-        "rev": "237c2f449f9bad445c7ebb2bc4b06af1c9be151d",
+        "rev": "4937435e04bf8881263ac13d76a1e05775f37311",
         "type": "github"
       },
       "original": {
