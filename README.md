@@ -97,7 +97,7 @@ The source is [docs/layer-map.drawio](docs/layer-map.drawio), editable in draw.i
 | [Shell](docs/shell.md)                     | The desktop shell, its parts and how mods change it                    |
 | [Devices](docs/devices.md)                 | Desktops, the PinePhone and Google Glass, and their limits              |
 | [Decisions](docs/decisions.md)             | What was decided, why, and what was ruled out                          |
-| [Roadmap](docs/roadmap.md)                 | The milestones, starting with what the first one must prove            |
+| [Roadmap](docs/roadmap.md)                 | The milestones, each linking its GitHub issues                          |
 
 ## Related projects
 
