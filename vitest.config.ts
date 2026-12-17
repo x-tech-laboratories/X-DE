@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { coverage_ratchet } from "@x-tech-laboratories/x-app/config/vitest";
 
 export default defineConfig({
   plugins: [react()],
@@ -12,7 +13,7 @@ export default defineConfig({
       // Worker and page entries only hand over to code tested on its own; the preview is a tool.
       exclude: ["shell/preview/**", "shell/surface/main.tsx", "src/app_thread.ts", "src/session/shell_thread.ts"],
       thresholds: {
-        autoUpdate: (new_threshold) => Math.floor(new_threshold),
+        autoUpdate: coverage_ratchet,
         lines: 98,
         statements: 97,
         functions: 97,
