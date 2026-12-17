@@ -27,8 +27,9 @@
     "build:shell": "vite build -c vite.shell.config.ts"
   },
   "dependencies": {
-    "@x-tech-laboratories/halon": "^0.35.2",
-    "@x-tech-laboratories/x-app": "^0.139.0",
+    "@peculiar/x509": "^3.1.0",
+    "@x-tech-laboratories/halon": "^0.50.7",
+    "@x-tech-laboratories/x-app": "^0.214.0",
     "dbus-next": "^0.10.2",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
