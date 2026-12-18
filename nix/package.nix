@@ -20,7 +20,7 @@ buildNpmPackage {
       ../protocols
     ];
   };
-  npmDepsHash = "sha256-l2VEj+qQRdmyc4XHX6i3+F+UD/5uCSpT0DOJsIhFl+M=";
+  npmDepsHash = "sha256-1BtIoph6J2Oagl/WAnlKcwKheXNimIGvWuhmXH+7ZfM=";
   # The system process (without the tests `npm run build` also checks), then the shell's pages.
   buildPhase = ''
     runHook preBuild
