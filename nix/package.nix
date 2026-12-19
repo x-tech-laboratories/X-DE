@@ -1,6 +1,6 @@
 # X-DE's JavaScript: the system process and the shell's built pages. It is the same on every machine, so it is built
 # once by the building machine's Node, and run by any machine's Node (see wrapped.nix).
-{ lib, buildNpmPackage, nodejs_24 }:
+{ lib, buildNpmPackage, importNpmLock, nodejs_24 }:
 
 buildNpmPackage {
   pname = "x-de";
@@ -20,7 +20,17 @@ buildNpmPackage {
       ../protocols
     ];
   };
-  npmDepsHash = "sha256-ESNegnzq2n4HgiKZYtkXZjzSaKesp4rTs9Cry/l8sf8=";
+  # Read from package-lock.json, so there is no deps hash to keep in step with it.
+  npmDeps = importNpmLock { npmRoot = ../.; };
+  npmConfigHook = importNpmLock.npmConfigHook;
+  # usocket (dbus-next's native socket) is the one package with an install script, and that script runs the node-gyp 7
+  # usocket depends on, which fails under Node 24. So it is built here instead, once that node-gyp is unlinked, with
+  # npm's own (rebuilding only usocket, since a full rebuild would link it again).
+  npmRebuildFlags = [ "--ignore-scripts" ];
+  preBuild = ''
+    rm node_modules/.bin/node-gyp
+    npm rebuild usocket
+  '';
   # The system process (without the tests `npm run build` also checks), then the shell's pages.
   buildPhase = ''
     runHook preBuild
