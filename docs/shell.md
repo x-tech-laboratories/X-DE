@@ -371,9 +371,21 @@ it:
 | `lock_screen` | `safe` when it shows nothing private, so it may appear before unlocking; otherwise it is left off the lock screen |
 | `settings`  | Its own settings, drawn by the shell from X-App's settings shapes, such as the list a task widget shows |
 
-The widget runs in its app's own session, so it reads its data through the app's usual calls, follows the app's change
+Each widget is drawn by a small window of the app's own, laid over the slot the sidebar leaves for it. X-App opens that
+window, so an app only declares its widgets. The widget runs in its app's own session, so it reads its data through the app's usual calls, follows the app's change
 events, and opens the app on the right page when clicked, through the app's item links. An app that is not running has
 its widgets started with it in the background, as its daemon is.
+
+The sidebar follows these rules for an app's widget:
+
+- The app's window shows only while its slot is in full view. It hides while the widget is folded, on another tab or
+  scrolled partly out of view, since a window over the slot would cover what is beside the stack.
+- It hides while a menu of the sidebar is open, which the window would cover.
+- It hides while the sidebar is collapsed. Widened under the pointer, the sidebar says to expand it instead: the pointer
+  moving onto the app's window would leave the sidebar and close it.
+- Removing the widget closes its window. An app started only for its widgets then ends, unless it shows a tray icon.
+- An app's widgets can be added once it has run in X-DE, which is when it says what it offers. X-DE remembers them in
+  `app_widgets.json`, beside the shell's settings.
 
 ### Where the shell places them
 
@@ -399,12 +411,11 @@ surface of its own on X-DE. It is edited in place, as Linux Sidebar's settings a
 tab, renames, moves or removes the tab (the last tab stays), and each widget's menu moves it up or down or removes it.
 Settings offers the same changes, through the same plain functions beside the settings. The note saves into the shell's settings a moment after typing stops. Widening the collapsed
 strip under the pointer works in the preview; on X-DE it waits for WPE-Node to resize a layer surface in place, since
-the surface is only the strip's width while collapsed. Apps' widgets, the lock screen and Glass follow.
+the surface is only the strip's width while collapsed. Apps' widgets are in the sidebar, added from the same menus; their
+own settings, the lock screen and Glass follow.
 
 ### Open
 
-- How a widget draws inside a shell surface: as its app's own view placed in the sidebar's surface, which WPE-Node's
-  driver would offer, or as the shell embedding the app's page. The first keeps each app in its own session.
 - Widgets for native apps and PWAs, which have no X-App definition: a web page widget, as Linux Sidebar's web plugin is,
   covers them first.
 
@@ -426,6 +437,8 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `shell/desktop/parts.tsx`     | The top bar, dock, sidebar, launcher, sheet, overview, popups and window switcher |
 | `shell/desktop/hot_corners.ts` | When a corner's action runs                                                      |
 | `shell/desktop/widget_sidebar.tsx` | The widget sidebar: tabs of folding widgets, collapsing to its tabs' icons    |
+| `shell/desktop/app_widget.tsx` | The slot an app's widget has in the sidebar, and telling the system where it is      |
+| `src/session/app_widgets.ts`  | What widgets the apps offer, and the windows wanted of each                          |
 | `shell/widgets/widgets.tsx`   | The shell's own widgets: the clock, the timer and the note                       |
 | `shell/settings/SettingsApp.tsx` | The Settings app: every shell setting and the trusted apps, on X-App's `SettingsPage` |
 | `src/session/settings_file.ts` | Keeps the shell's settings in `$XDG_CONFIG_HOME/x-de/shell.json`, read at start and written after each change |
