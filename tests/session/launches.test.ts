@@ -48,7 +48,7 @@ function fake_runner() {
       if (launch.id === "broken") throw new Error("broken would not start");
       opened.push(launch);
       const ended = new Promise<number>((resolve) => endings.set(launch.id, resolve));
-      const app: RunningApp = { id: launch.id, ended, stop: () => Promise.resolve() };
+      const app: RunningApp = { id: launch.id, ended, send: () => undefined, stop: () => Promise.resolve() };
       return app;
     },
   };

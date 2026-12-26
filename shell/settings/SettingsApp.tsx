@@ -11,6 +11,7 @@ import type { AppInfo, ShellBridge, SystemState } from "../bridge.ts";
 import {
   add_tab,
   add_widget,
+  type AppWidget,
   corner_actions,
   corners,
   move_tab,
@@ -24,16 +25,15 @@ import {
   type CornerAction,
   type ShellSettings,
   type SlidePlace,
-  type WidgetKind,
   type Wallpaper,
   type WidgetSidebarSettings,
 } from "../settings.ts";
 import { use_system } from "../use_system.ts";
+import { offered_name, placed_info, widget_info } from "../widgets/widgets.tsx";
 import "./settings.css";
 
 export const corner_names: Record<Corner, string> = { top_left: "Top left", top_right: "Top right", bottom_left: "Bottom left", bottom_right: "Bottom right" };
 export const action_names: Record<CornerAction, string> = { overview: "Overview", launcher: "Launcher", sheet: "Notifications and quick settings", show_desktop: "Show the desktop", lock: "Lock the screen", none: "Nothing" };
-const widget_names: Record<WidgetKind, string> = { clock: "Clock", timer: "Timer", note: "Note" };
 const place_names: Record<SlidePlace, string> = { slideshow: "In the slideshow", swipe_only: "Only when swiped to", other: "In Other apps" };
 const unpin_choices: [string, string][] = [["never", "Never"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["900", "After 15 minutes"]];
 
@@ -57,7 +57,7 @@ export function SettingsApp({ bridge }: { bridge: ShellBridge }) {
         { id: "layout", heading: "Layout", content: <LayoutSettings settings={system.settings} set={set} /> },
         { id: "pinned", heading: "Pinned apps", hint: "In the dock, or at the head of the sidebar, in this order.", content: <PinnedApps system={system} set={set} /> },
         { id: "corners", heading: "Hot corners", hint: "What pushing the pointer into a corner of the screen does.", content: <HotCorners settings={system.settings} set={set} /> },
-        { id: "widgets", heading: "Widget sidebar", content: <WidgetSettings widgets={system.settings.desktop.widgets} set={(change) => set((settings) => with_widgets(settings, change))} /> },
+        { id: "widgets", heading: "Widget sidebar", content: <WidgetSettings offered={system.app_widgets} widgets={system.settings.desktop.widgets} set={(change) => set((settings) => with_widgets(settings, change))} /> },
       ],
     },
     {
@@ -205,8 +205,10 @@ function HotCorners({ settings, set }: { settings: ShellSettings; set: (change: 
   );
 }
 
-function WidgetSettings({ widgets, set }: { widgets: WidgetSidebarSettings; set: (change: (widgets: WidgetSidebarSettings) => WidgetSidebarSettings) => void }) {
+function WidgetSettings({ offered, widgets, set }: { offered: AppWidget[]; widgets: WidgetSidebarSettings; set: (change: (widgets: WidgetSidebarSettings) => WidgetSidebarSettings) => void }) {
   const [new_tab, set_new_tab] = useState("");
+  // The shell's own widgets, then the apps'.
+  const addable = [...widget_kinds.map((kind) => ({ id: kind as string, name: widget_info[kind].name, what: kind })), ...offered.map((widget) => ({ id: `${widget.app_id}/${widget.widget}`, name: offered_name(widget), what: widget }))];
   const change = (part: Partial<WidgetSidebarSettings>) => set((w) => ({ ...w, ...part }));
   return (
     <>
@@ -241,18 +243,21 @@ function WidgetSettings({ widgets, set }: { widgets: WidgetSidebarSettings; set:
           <ul className="x_de_settings_list">
             {tab.widgets.map((widget, place) => (
               <li key={widget.id}>
-                <span>{widget_names[widget.kind]}</span>
+                <span>{placed_info(widget).name}</span>
                 <RowActions
                   index={place}
                   count={tab.widgets.length}
                   on_move={(from, to) => set((w) => ({ ...w, tabs: w.tabs.map((other) => (other.id === tab.id ? { ...other, widgets: moved(other.widgets, from, to) } : other)) }))}
                   on_remove={() => set((w) => remove_widget(w, widget.id))}
-                  remove_label={`Remove ${widget_names[widget.kind]} from ${tab.name}`}
+                  remove_label={`Remove ${placed_info(widget).name} from ${tab.name}`}
                 />
               </li>
             ))}
           </ul>
-          <Select bare label={`Add a widget to ${tab.name}`} value="" options={[["", "Add a widget…"], ...widget_kinds.map((kind): [string, string] => [kind, widget_names[kind]])]} on_change={(kind) => kind && set((w) => add_widget(w, tab.id, kind as WidgetKind))} />
+          <Select bare label={`Add a widget to ${tab.name}`} value="" options={[["", "Add a widget…"], ...addable.map((each): [string, string] => [each.id, each.name])]} on_change={(id) => {
+            const chosen = addable.find((each) => each.id === id);
+            if (chosen) set((w) => add_widget(w, tab.id, chosen.what));
+          }} />
         </div>
       ))}
       <form

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { desktop_surfaces, dock_size, phone_surfaces, tray_menu_rows, widget_reserve } from "../../src/session/surfaces.ts";
-import { default_settings } from "../../src/shell/settings.ts";
+import { app_widget_windows, desktop_surfaces, dock_size, phone_surfaces, tray_menu_rows, widget_reserve } from "../../src/session/surfaces.ts";
+import { add_widget, default_settings, with_widgets, type AppWidget } from "../../src/shell/settings.ts";
 
 const screen = { class: "desktop" as const, width: 1920, height: 1080 };
 
@@ -106,5 +106,25 @@ describe("phone_surfaces", () => {
 
   it("drops at most two notifications across the top", () => {
     expect(phone_surfaces(default_settings(), "none", phone, 5).at(-1)).toMatchObject({ name: "popups", width: 344, layer: { anchor: ["top", "left", "right"] } });
+  });
+});
+
+describe("app_widget_windows", () => {
+  const pad: AppWidget = { app_id: "x-pad", app_name: "X-Pad", widget: "pad", name: "Pad", size: "fill" };
+  const settings = (part = {}) => with_widgets(default_settings(), (widgets) => ({ ...add_widget(widgets, widgets.tabs[0]!.id, pad), width: 320, ...part }));
+  const slot = { id: "x-pad-pad", x: 13, y: 200, width: 294, height: 400 };
+
+  it("lays an app's window over its slot, from the edge the sidebar is on and under the top bar", () => {
+    expect(app_widget_windows(settings({ edge: "right" }), [slot])).toEqual({
+      "x-pad": [{ id: "x-pad-pad", widget: "pad", place: "sidebar", size: "fill", width: 294, height: 400, shell: { role: "layer", namespace: "x-de-widget", layer: "top", anchor: ["top", "right"], exclusive_zone: -1, keyboard: "on_demand", margin: [232, 13, 0, 0] } }],
+    });
+    expect(app_widget_windows(settings({ edge: "left" }), [slot])["x-pad"]?.[0]?.shell).toMatchObject({ anchor: ["top", "left"], margin: [232, 0, 0, 13] });
+  });
+
+  it("hides it with no slot in view, and while the sidebar is hidden or collapsed", () => {
+    for (const [part, slots] of [[{}, []], [{ shown: false }, [slot]], [{ collapsed: true }, [slot]]] as const) {
+      expect(app_widget_windows(settings(part), [...slots])["x-pad"]?.[0]?.shell).toBeNull();
+    }
+    expect(app_widget_windows(default_settings(), [slot])).toEqual({});
   });
 });

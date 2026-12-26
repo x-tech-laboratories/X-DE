@@ -15,28 +15,29 @@ const setup = () => {
   render(<SettingsApp bridge={bridge} />);
   const settings = () => bridge.state().settings;
   const pick = (label: string, value: string) => act(() => void fireEvent.change(screen.getByRole("combobox", { name: label }), { target: { value } }));
-  const flip = (label: string) => act(() => void fireEvent.click(screen.getByRole("switch", { name: label })));
+  // A switch ignores clicks until its change is saved, which takes a moment even here.
+  const flip = (label: string) => act(async () => void fireEvent.click(screen.getByRole("switch", { name: label })));
   const press = (name: string) => act(() => void fireEvent.click(screen.getByRole("button", { name })));
   return { bridge, settings, pick, flip, press };
 };
 
 describe("the Settings app", () => {
-  it("changes the desktop's layout, dock and sidebar", () => {
+  it("changes the desktop's layout, dock and sidebar", async () => {
     const { settings, pick, flip, press } = setup();
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
     pick("Dock's edge", "left");
     expect(settings().desktop.dock.edge).toBe("left");
     press("More icon size");
     expect(settings().desktop.dock.icon_size).toBe(36);
-    flip("Hide the dock");
+    await flip("Hide the dock");
     expect(settings().desktop.dock.autohide).toBe(true);
 
     act(() => void fireEvent.click(screen.getByRole("radio", { name: "Top bar and sidebar" })));
     expect(settings().desktop.layout).toBe("sidebar");
     pick("Sidebar's edge", "right");
     press("Less sidebar's width");
-    flip("Group an app's windows");
-    flip("Start the sidebar collapsed");
+    await flip("Group an app's windows");
+    await flip("Start the sidebar collapsed");
     expect(settings().desktop.sidebar).toEqual({ edge: "right", width: 220, collapsed: true, group_windows: false });
   });
 
@@ -62,20 +63,23 @@ describe("the Settings app", () => {
     expect(settings().desktop.corner_delay_ms).toBe(200);
   });
 
-  it("changes the widget sidebar, its tabs and their widgets", () => {
+  it("changes the widget sidebar, its tabs and their widgets", async () => {
     const { settings, pick, flip, press } = setup();
     const widgets = () => settings().desktop.widgets;
-    flip("Show the widget sidebar");
+    await flip("Show the widget sidebar");
     pick("Widget sidebar's edge", "left");
     press("More widget sidebar's width");
-    flip("Start the widget sidebar collapsed");
-    flip("Widen when pointed at");
+    await flip("Start the widget sidebar collapsed");
+    await flip("Widen when pointed at");
     expect(widgets()).toMatchObject({ shown: false, edge: "left", width: 300, collapsed: true, widen_on_hover: false });
 
     // The only tab cannot be removed.
     expect(screen.queryByRole("button", { name: "Remove tab Today" })).toBeNull();
     pick("Add a widget to Today", "note");
     expect(widgets().tabs[0]?.widgets.map((widget) => widget.id)).toEqual(["clock", "timer", "note", "note-2"]);
+    pick("Add a widget to Today", "x-pad/pad");
+    expect(widgets().tabs[0]?.widgets.at(-1)).toMatchObject({ id: "x-pad-pad", kind: "app" });
+    press("Remove Pad from Today");
     pick("Add a widget to Today", "");
     press("Remove Clock from Today");
     const tab = screen.getByLabelText("Name of tab Today").closest(".x_de_settings_tab") as HTMLElement;
@@ -110,13 +114,13 @@ describe("the Settings app", () => {
     expect(widgets().tabs.map((tab) => tab.name)).toEqual(["Desk"]);
   });
 
-  it("sets the phone's navigation and Glass's slideshow", () => {
+  it("sets the phone's navigation and Glass's slideshow", async () => {
     const { settings, pick, flip, press } = setup();
     act(() => void fireEvent.click(screen.getByRole("radio", { name: "Buttons" })));
     expect(settings().phone.navigation).toBe("buttons");
     press("More each slide shows for");
-    flip("Move on by itself");
-    flip("Reverse swipes");
+    await flip("Move on by itself");
+    await flip("Reverse swipes");
     pick("Unpin an app left alone", "300");
     expect(settings().glass).toMatchObject({ slide_seconds: 9, auto_advance: false, reverse_swipes: true, unpin_after_seconds: 300 });
     pick("Unpin an app left alone", "never");
@@ -130,8 +134,8 @@ describe("the Settings app", () => {
 
   it("sets the theme, do not disturb and the wallpaper", async () => {
     const { settings, flip, pick } = setup();
-    flip("Dark theme");
-    flip("Do not disturb");
+    await flip("Dark theme");
+    await flip("Do not disturb");
     expect(settings().appearance).toMatchObject({ dark: true, do_not_disturb: true });
     act(() => void fireEvent.click(screen.getByRole("radio", { name: "#1e3a5f" })));
     expect(settings().appearance.wallpaper.color).toBe("#1e3a5f");

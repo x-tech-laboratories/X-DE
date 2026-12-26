@@ -2,7 +2,9 @@
 // screen, and what space it keeps clear of windows. Each surface is a WPE-Node window loading the shell's surface page.
 // The layouts follow docs/shell.md: a top bar always, then the dock or the sidebar, and one panel at a time.
 
-import type { DeviceInfo, Panel, TrayMenuItem } from "../shell/bridge.ts";
+import type { WidgetWindowSpec } from "@x-tech-laboratories/x-app/app/widget_windows";
+
+import type { DeviceInfo, Panel, TrayMenuItem, WidgetSlot } from "../shell/bridge.ts";
 import { corners, type Corner, type ShellSettings } from "../shell/settings.ts";
 
 /** A shell window's layer settings, as X-DE's shell module takes them under `wpeNode.shell` with `role: "layer"`. */
@@ -60,6 +62,30 @@ const tray_row_height = 32;
 export function widget_reserve(settings: ShellSettings): { edge: "left" | "right"; width: number } {
   const widgets = settings.desktop.widgets;
   return { edge: widgets.edge, width: widgets.shown ? (widgets.collapsed ? collapsed_width : widgets.width) : 0 };
+}
+
+/** The windows wanted of each app for its widgets in the sidebar, by the app's id. Each lies over its slot, on the
+ *  sidebar's own layer, so what opens over the sidebar opens over it too; one with no slot in view is hidden. */
+export function app_widget_windows(settings: ShellSettings, slots: WidgetSlot[]): Record<string, WidgetWindowSpec[]> {
+  const widgets = settings.desktop.widgets;
+  const wanted: Record<string, WidgetWindowSpec[]> = {};
+  for (const placed of widgets.tabs.flatMap((tab) => tab.widgets)) {
+    if (!placed.app) continue;
+    const slot = widgets.shown && !widgets.collapsed ? slots.find((each) => each.id === placed.id) : undefined;
+    const from_right = slot && widgets.edge === "right" ? widgets.width - slot.x - slot.width : 0;
+    const from_left = slot && widgets.edge === "left" ? slot.x : 0;
+    const layer: LayerSettings | null = slot ? { layer: "top", anchor: ["top", widgets.edge], exclusive_zone: -1, keyboard: "on_demand", margin: [bar_height + slot.y, from_right, 0, from_left] } : null;
+    (wanted[placed.app.app_id] ??= []).push({
+      id: placed.id,
+      widget: placed.app.widget,
+      place: "sidebar",
+      size: placed.app.size,
+      width: slot?.width ?? 0,
+      height: slot?.height ?? 0,
+      shell: layer && { role: "layer", namespace: "x-de-widget", ...layer },
+    });
+  }
+  return wanted;
 }
 
 /** The surfaces the desktop shows now, the panel's last so it opens over the others. `peek` is the pointer over the

@@ -13,6 +13,7 @@ import { System, type DesktopServices } from "../src/system.ts";
 
 const fake_host = fileURLToPath(new URL("./support/fake_host.mjs", import.meta.url));
 const report_app = fileURLToPath(new URL("./fixtures/report_app", import.meta.url));
+const widget_app = fileURLToPath(new URL("./fixtures/widget_app", import.meta.url));
 const notify_app = fileURLToPath(new URL("./fixtures/notify_app", import.meta.url));
 
 // A copy of the report app under another name, so two can run side by side.
@@ -180,6 +181,33 @@ describe("x-de run's start", () => {
     expect(requests[0]).toMatchObject({ notification: "show", spec: { title: "Review X-DE docs", body: "Due at 22:00", actions: ["Snooze"] } });
     expect(requests).toContainEqual(expect.objectContaining({ tray: "update", spec: expect.objectContaining({ tooltip: "Notify app", menu: [expect.objectContaining({ label: "Quit" })] }) }));
     expect(ended).toEqual(["notify-app"]);
+  });
+});
+
+describe("an app's own port to the desktop", () => {
+  it("brings what the app offers to the desktop's services, and the windows wanted back to the app", async () => {
+    const files = scratch();
+    const shared = new SharedHost({ host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
+    await shared.ready;
+    const heard: unknown[] = [];
+    const services: DesktopServices = {
+      request: () => undefined,
+      ended: () => undefined,
+      message(app_id, message) {
+        heard.push([app_id, message]);
+        system.send(app_id, { widget_windows: [] });
+      },
+    };
+    const system: System = new System(shared, process.env, services);
+    const launch = resolve_app(widget_app);
+    launch.environment.REPORT_FILE = files.report("widget-app");
+
+    expect(await system.open({ ...launch, args: [...launch.args, "--widgets"] }).ended).toBe(0);
+    shared.stop();
+
+    expect(heard).toEqual([["widget-app", { app_name: "Widget app", widgets_offered: [{ id: "today", name: "Today", sizes: ["fill"], places: ["sidebar"] }] }]]);
+    expect(JSON.parse(readFileSync(files.report("widget-app"), "utf8"))).toEqual({ argv: ["--widgets"], message: { widget_windows: [] } });
+    system.send("widget-app", { widget_windows: [] });
   });
 });
 

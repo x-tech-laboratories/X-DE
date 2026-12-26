@@ -516,3 +516,21 @@ blurred shadow 3 frames a second, each card with a blurred shadow on a layer of 
 a hard shadow with no blur 16, a shadow painted as a gradient in the card's background 18, and no shadow 32. None
 comes near none at all, so the phone stays flat; a gradient is the one to reach for if a part ever needs depth.
 
+## An app's widget is a window of the app's own, over the sidebar
+
+The widget sidebar leaves an empty slot for each app's widget, and the app lays a layer surface of its own exactly over
+it. The sidebar's page measures the slots, the shell's main code turns them into layer settings, and the system process
+sends each app the windows it wants of it over the app's worker port. The messages are X-App's
+(`app/widget_windows`), so an app built on X-App declares its widgets and does nothing more.
+
+**Why.** Each app keeps its own session, so a widget works offline, needs no server and no sign-in, and cannot read the
+shell's page or another app's. It needs nothing new of WPE-Node.
+
+**Costs accepted.**
+
+- Each widget in view takes the memory of one more web page.
+- A widget cannot scroll smoothly past the stack's edge or show under a menu of the sidebar, so it hides instead.
+- Only apps X-DE runs itself have a worker port, so an app it does not trust has no widgets.
+
+**Ruled out.** The sidebar embedding a page from the app's server: it needs a running server and a sign-in inside the
+sidebar, which many sign-in pages refuse. It may still come as a web page widget for sites that are not X-apps.

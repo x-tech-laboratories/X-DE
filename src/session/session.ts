@@ -14,6 +14,9 @@ import type { AppInfo, DeviceClass } from "../shell/bridge.ts";
 import { System, type DesktopServices } from "../system.ts";
 import { serve_notify_bus } from "../notify_bus.ts";
 import type { DriverEvent } from "../driver/protocol.ts";
+import { widgets_argument } from "@x-tech-laboratories/x-app/app/widget_windows";
+
+import { AppWidgets, widget_offers_path, WidgetOffers } from "./app_widgets.ts";
 import { launch_socket_path, serve_launches } from "./launches.ts";
 import { serve_lines, type LineServer } from "./line_server.ts";
 import { answer_daemon_request, DAEMON_RUNNER_VARIABLE, daemon_runner_path, DaemonRunner } from "../daemons.ts";
@@ -87,12 +90,30 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
       replies.set(app_id, reply);
       tell_shell({ app_request: { app_id, request } });
     },
+    message: (app_id, message) => app_widgets.message(app_id, message),
     ended(app_id) {
       replies.delete(app_id);
+      app_widgets.ended(app_id);
       tell_shell({ app_ended: app_id });
     },
   };
   const system = new System(shared, daemon_server && daemon_socket ? { ...process.env, [DAEMON_RUNNER_VARIABLE]: daemon_socket } : process.env, services);
+
+  // The apps' widgets in the sidebar, drawn by windows of the apps' own.
+  const widget_offers = new WidgetOffers(widget_offers_path(process.env));
+  const tell_widgets = () => tell_shell({ app_widgets: widget_offers.for_sidebar(current().apps) });
+  const app_widgets: AppWidgets = new AppWidgets({
+    running: (app_id) => system.running.includes(app_id),
+    send: (app_id, message) => system.send(app_id, message),
+    start(app_id) {
+      const launch = current().launches.get(app_id);
+      if (launch) system.open({ ...launch, args: [...launch.args, widgets_argument] });
+    },
+    offered(app_id, offer) {
+      widget_offers.set(app_id, offer);
+      tell_widgets();
+    },
+  });
 
   const connection = shared.connect("x-de-shell", "X-DE shell");
   const { port1, port2 } = new MessageChannel();
@@ -114,6 +135,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
       offers.answer(request.trust_answer.offer, request.trust_answer.trust);
       return;
     }
+    if ("app_widgets" in request) return app_widgets.want(request.app_widgets);
     if ("untrust" in request) {
       // A running app keeps running in its worker until it ends; its next launch runs it on its own.
       if (store.remove(request.untrust)) trust_changed();
@@ -121,7 +143,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
     }
     const launch = current().launches.get(request.launch);
     if (!launch) return console.error(`[x-de] no app named ${request.launch} to start`);
-    if (system.running.includes(launch.id)) return;
+    if (system.running.includes(launch.id)) return app_widgets.open_app(launch.id);
     system.open(launch);
   });
 
@@ -144,8 +166,10 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
   const trust_changed = () => {
     tell_shell({ apps: current().apps });
     tell_shell({ trusted: store.infos() });
+    tell_widgets();
   };
   tell_shell({ trusted: store.infos() });
+  tell_widgets();
   const offers = new TrustOffers(store, tell_shell, trust_changed);
   replies.set(trust_client, offers.event);
   const socket = launch_socket_path(process.env);

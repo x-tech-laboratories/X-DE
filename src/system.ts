@@ -15,6 +15,8 @@ export interface RunningApp {
   readonly id: string;
   // Settles with the worker's exit code once the app has ended and left the window host.
   readonly ended: Promise<number>;
+  /** Sends the app's main code a message over its worker's port. */
+  send(message: unknown): void;
   stop(): Promise<void>;
 }
 
@@ -24,6 +26,8 @@ export interface DesktopServices {
   request(app_id: string, request: DriverRequest, reply: (event: DriverEvent) => void): void;
   /** The app ended: whatever it showed that cannot outlive it goes. */
   ended(app_id: string): void;
+  /** What the app's own main code told the desktop over its worker's port, such as the widgets it offers. */
+  message?(app_id: string, message: unknown): void;
 }
 
 export class System {
@@ -62,6 +66,7 @@ export class System {
       env: worker_environment(this.#environment, launch),
       name: launch.id,
     });
+    if (services?.message) worker.on("message", (message: unknown) => services.message?.(launch.id, message));
     worker.on("error", (error) => console.error(`[x-de] ${launch.name} failed:`, error));
 
     const ended = new Promise<number>((resolve) => {
@@ -78,6 +83,7 @@ export class System {
     const app: RunningApp = {
       id: launch.id,
       ended,
+      send: (message) => worker.postMessage(message),
       stop: async () => {
         await worker.terminate();
         await ended;
@@ -85,6 +91,10 @@ export class System {
     };
     this.#apps.set(launch.id, app);
     return app;
+  }
+
+  send(app_id: string, message: unknown): void {
+    this.#apps.get(app_id)?.send(message);
   }
 
   // Ends every app, then the window host.

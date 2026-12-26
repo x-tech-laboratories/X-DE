@@ -5,9 +5,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { use_countdown, use_now } from "@x-tech-laboratories/x-app/web/react/time";
-import { Clock, StickyNote, Timer, type LucideIcon } from "lucide-react";
+import { AppWindow, Clock, StickyNote, Timer, type LucideIcon } from "lucide-react";
 
-import type { PlacedWidget, WidgetKind } from "../settings.ts";
+import type { AppWidget, PlacedWidget, WidgetKind } from "../settings.ts";
 import { clock_time, long_date } from "../format.ts";
 
 export interface WidgetProps {
@@ -21,6 +21,15 @@ export const widget_info: Record<WidgetKind, { name: string; icon: LucideIcon; f
   timer: { name: "Timer", icon: Timer, fill: false },
   note: { name: "Note", icon: StickyNote, fill: true },
 };
+
+/** How a placed widget is named, drawn and sized, an app's as well as the shell's own. */
+export function placed_info(widget: PlacedWidget): { name: string; icon: LucideIcon; fill: boolean } {
+  if (widget.kind !== "app") return widget_info[widget.kind];
+  return { name: widget.app?.name ?? "Widget", icon: AppWindow, fill: widget.app?.size === "fill" };
+}
+
+/** An app's widget as a list of widgets to add names it. */
+export const offered_name = (widget: AppWidget) => `${widget.app_name}: ${widget.name}`;
 
 export function ClockWidget() {
   const now = use_now(1000);
