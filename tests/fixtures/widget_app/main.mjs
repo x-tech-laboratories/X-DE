@@ -9,5 +9,5 @@ app.whenReady().then(() => {
     writeFileSync(process.env.REPORT_FILE, JSON.stringify({ argv: process.argv.slice(2), message }));
     app.quit();
   });
-  parentPort.postMessage({ widgets_offered: [{ id: "today", name: "Today", sizes: ["fill"], places: ["sidebar"] }] });
+  parentPort.postMessage({ app_name: "Widget app", widgets_offered: [{ id: "today", name: "Today", sizes: ["fill"], places: ["sidebar"] }] });
 });

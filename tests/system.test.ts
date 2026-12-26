@@ -205,7 +205,7 @@ describe("an app's own port to the desktop", () => {
     expect(await system.open({ ...launch, args: [...launch.args, "--widgets"] }).ended).toBe(0);
     shared.stop();
 
-    expect(heard).toEqual([["widget-app", { widgets_offered: [{ id: "today", name: "Today", sizes: ["fill"], places: ["sidebar"] }] }]]);
+    expect(heard).toEqual([["widget-app", { app_name: "Widget app", widgets_offered: [{ id: "today", name: "Today", sizes: ["fill"], places: ["sidebar"] }] }]]);
     expect(JSON.parse(readFileSync(files.report("widget-app"), "utf8"))).toEqual({ argv: ["--widgets"], message: { widget_windows: [] } });
     system.send("widget-app", { widget_windows: [] });
   });

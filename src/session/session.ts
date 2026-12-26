@@ -109,8 +109,8 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
       const launch = current().launches.get(app_id);
       if (launch) system.open({ ...launch, args: [...launch.args, widgets_argument] });
     },
-    offered(app_id, widgets) {
-      widget_offers.set(app_id, widgets);
+    offered(app_id, offer) {
+      widget_offers.set(app_id, offer);
       tell_widgets();
     },
   });

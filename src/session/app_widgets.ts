@@ -25,24 +25,30 @@ const is_record = (value: unknown): value is Record<string, unknown> => typeof v
 const is_widget = (value: unknown): value is WidgetSpec =>
   is_record(value) && typeof value.id === "string" && typeof value.name === "string" && Array.isArray(value.sizes) && value.sizes.length > 0 && Array.isArray(value.places);
 
+/** What one app offers, under the name it goes by. */
+export interface WidgetOffer {
+  name: string;
+  widgets: readonly WidgetSpec[];
+}
+
 /** The widgets each app last said it offers. */
 export class WidgetOffers {
   readonly path: string;
-  #offers: Record<string, WidgetSpec[]> = {};
+  #offers: Record<string, WidgetOffer> = {};
 
   constructor(path: string) {
     this.path = path;
     try {
       const kept: unknown = JSON.parse(readFileSync(path, "utf8"));
-      if (is_record(kept)) for (const [app_id, widgets] of Object.entries(kept)) if (Array.isArray(widgets)) this.#offers[app_id] = widgets.filter(is_widget);
+      if (is_record(kept)) for (const [app_id, offer] of Object.entries(kept)) if (is_record(offer) && typeof offer.name === "string" && Array.isArray(offer.widgets)) this.#offers[app_id] = { name: offer.name, widgets: offer.widgets.filter(is_widget) };
     } catch {
       // None kept yet, or a damaged file: each app says again what it offers as it runs.
     }
   }
 
-  set(app_id: string, widgets: readonly WidgetSpec[]): void {
-    if (JSON.stringify(this.#offers[app_id]) === JSON.stringify(widgets)) return;
-    this.#offers[app_id] = [...widgets];
+  set(app_id: string, offer: WidgetOffer): void {
+    if (JSON.stringify(this.#offers[app_id]) === JSON.stringify(offer)) return;
+    this.#offers[app_id] = offer;
     try {
       mkdirSync(dirname(this.path), { recursive: true });
       const partial = `${this.path}.${process.pid}.tmp`;
@@ -55,11 +61,13 @@ export class WidgetOffers {
 
   /** What the sidebar can add, from the apps X-DE runs. */
   for_sidebar(apps: readonly AppInfo[]): AppWidget[] {
-    return apps.flatMap((app) =>
-      (this.#offers[app.id] ?? [])
+    return apps.flatMap((app) => {
+      const offer = this.#offers[app.id];
+      if (!offer) return [];
+      return offer.widgets
         .filter((widget) => widget.places.includes("sidebar"))
-        .map((widget) => ({ app_id: app.id, app_name: app.name, widget: widget.id, name: widget.name, size: widget.sizes[0]! })),
-    );
+        .map((widget) => ({ app_id: app.id, app_name: offer.name, widget: widget.id, name: widget.name, size: widget.sizes[0]! }));
+    });
   }
 }
 
@@ -69,7 +77,7 @@ export interface AppWidgetsOptions {
   /** Starts the app for its widgets alone. */
   start(app_id: string): void;
   /** An app said what it offers. */
-  offered(app_id: string, widgets: readonly WidgetSpec[]): void;
+  offered(app_id: string, offer: WidgetOffer): void;
 }
 
 export class AppWidgets {
@@ -98,10 +106,10 @@ export class AppWidgets {
 
   /** A message from an app's worker; anything but its widgets is not for the sidebar. */
   message(app_id: string, message: unknown): void {
-    const widgets = (message as Partial<WidgetsOffered> | null)?.widgets_offered;
-    if (!Array.isArray(widgets) || !widgets.every(is_widget)) return;
+    const { app_name, widgets_offered: widgets } = (message ?? {}) as Partial<WidgetsOffered>;
+    if (typeof app_name !== "string" || !Array.isArray(widgets) || !widgets.every(is_widget)) return;
     this.#listening.add(app_id);
-    this.#options.offered(app_id, widgets);
+    this.#options.offered(app_id, { name: app_name, widgets });
     const windows = this.#wanted[app_id];
     if (windows) this.#options.send(app_id, { widget_windows: windows });
     if (this.#to_open.delete(app_id)) this.#options.send(app_id, { open_app: true });

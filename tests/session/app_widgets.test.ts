@@ -17,19 +17,19 @@ describe("WidgetOffers", () => {
   it("keeps what each app offers, and lists those for the sidebar of the apps X-DE runs", () => {
     const path = join(mkdtempSync(join(tmpdir(), "x-de-offers-")), "x-de", "app_widgets.json");
     const offers = new WidgetOffers(path);
-    offers.set("x-pad", [pad, { ...pad, id: "card", places: ["glass"] }]);
-    offers.set("x-tasks", [pad]);
+    offers.set("x-pad", { name: "X-Pad", widgets: [pad, { ...pad, id: "card", places: ["glass"] }] });
+    offers.set("x-tasks", { name: "X-Tasks", widgets: [pad] });
 
     const again = new WidgetOffers(path);
 
-    expect(again.for_sidebar([app("x-pad", "X-Pad")])).toEqual([{ app_id: "x-pad", app_name: "X-Pad", widget: "pad", name: "Pad", size: "fill" }]);
+    expect(again.for_sidebar([app("x-pad", "x-pad")])).toEqual([{ app_id: "x-pad", app_name: "X-Pad", widget: "pad", name: "Pad", size: "fill" }]);
   });
 
   it("starts empty on a damaged file, and leaves out what is no widget", () => {
     const path = join(mkdtempSync(join(tmpdir(), "x-de-offers-")), "app_widgets.json");
     writeFileSync(path, "{");
     expect(new WidgetOffers(path).for_sidebar([app("x-pad", "X-Pad")])).toEqual([]);
-    writeFileSync(path, JSON.stringify({ "x-pad": [{ id: "pad" }, pad], "x-tasks": "none" }));
+    writeFileSync(path, JSON.stringify({ "x-pad": { name: "X-Pad", widgets: [{ id: "pad" }, pad] }, "x-tasks": "none" }));
     expect(new WidgetOffers(path).for_sidebar([app("x-pad", "X-Pad"), app("x-tasks", "X-Tasks")])).toHaveLength(1);
   });
 
@@ -37,9 +37,9 @@ describe("WidgetOffers", () => {
     expect(widget_offers_path({ XDG_CONFIG_HOME: "/config" })).toBe("/config/x-de/app_widgets.json");
     const path = join(mkdtempSync(join(tmpdir(), "x-de-offers-")), "app_widgets.json");
     const offers = new WidgetOffers(path);
-    offers.set("x-pad", [pad]);
+    offers.set("x-pad", { name: "X-Pad", widgets: [pad] });
     writeFileSync(path, "kept");
-    offers.set("x-pad", [pad]);
+    offers.set("x-pad", { name: "X-Pad", widgets: [pad] });
     expect(readFileSync(path, "utf8")).toBe("kept");
   });
 });
@@ -61,16 +61,16 @@ describe("AppWidgets", () => {
     expect(start).toHaveBeenCalledExactlyOnceWith("x-pad");
     expect(send).not.toHaveBeenCalled();
 
-    widgets.message("x-pad", { widgets_offered: [pad] });
+    widgets.message("x-pad", { app_name: "X-Pad", widgets_offered: [pad] });
 
-    expect(offered).toHaveBeenCalledWith("x-pad", [pad]);
+    expect(offered).toHaveBeenCalledWith("x-pad", { name: "X-Pad", widgets: [pad] });
     expect(send).toHaveBeenCalledExactlyOnceWith("x-pad", { widget_windows: [window({ role: "layer" })] });
   });
 
   it("tells only the apps whose windows changed, and an app whose last widget went", () => {
     const { widgets, send } = setup();
-    widgets.message("x-pad", { widgets_offered: [pad] });
-    widgets.message("x-tasks", { widgets_offered: [pad] });
+    widgets.message("x-pad", { app_name: "X-Pad", widgets_offered: [pad] });
+    widgets.message("x-tasks", { app_name: "X-Pad", widgets_offered: [pad] });
     widgets.want({ "x-pad": [window(null)], "x-tasks": [window(null)] });
     send.mockClear();
 
@@ -83,7 +83,7 @@ describe("AppWidgets", () => {
     const { widgets, send } = setup();
     widgets.open_app("x-pad");
     expect(send).not.toHaveBeenCalled();
-    widgets.message("x-pad", { widgets_offered: [pad] });
+    widgets.message("x-pad", { app_name: "X-Pad", widgets_offered: [pad] });
     expect(send).toHaveBeenCalledExactlyOnceWith("x-pad", { open_app: true });
     widgets.open_app("x-pad");
     expect(send).toHaveBeenCalledTimes(2);
