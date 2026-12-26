@@ -81,4 +81,16 @@ describe("RemoteBridge", () => {
     const sent = calls.find(([name]) => name === "set_settings");
     expect((sent?.[1][0] as SystemState["settings"] | undefined)?.desktop.layout).toBe("sidebar");
   });
+
+  it("sends the widgets' slots, the user's trust, a power action and the wish for a picture", async () => {
+    const { fake, calls } = channel(new StandInBridge().state());
+    const bridge = await RemoteBridge.connect(fake);
+    const slots = [{ id: "pad-1", x: 10, y: 40, width: 260, height: 300 }];
+    bridge.place_widgets(slots);
+    bridge.untrust("x-pad");
+    bridge.answer_trust(3, true);
+    bridge.power("log_out");
+    expect(await bridge.pick_image()).toBeNull();
+    expect(calls).toEqual([["place_widgets", [slots]], ["untrust", ["x-pad"]], ["answer_trust", [3, true]], ["power", ["log_out"]], ["pick_image", []]]);
+  });
 });

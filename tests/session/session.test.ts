@@ -16,6 +16,7 @@ process.env.DBUS_SESSION_BUS_ADDRESS = `unix:path=${join(tmpdir(), "x-de-no-bus"
 process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), "x-de-config-"));
 
 const report_app = fileURLToPath(new URL("../fixtures/report_app", import.meta.url));
+const widget_app = fileURLToPath(new URL("../fixtures/widget_app", import.meta.url));
 const notify_app = fileURLToPath(new URL("../fixtures/notify_app", import.meta.url));
 const fake_host = fileURLToPath(new URL("../support/fake_host.mjs", import.meta.url));
 
@@ -95,6 +96,31 @@ describe("run_session", () => {
       expect((JSON.parse(readFileSync(join(folder, "report-app.json"), "utf8")) as { cwd: string }).cwd).toBe("/");
       process.emit("SIGTERM");
       expect(await ended).toBe(1);
+    } finally {
+      process.env.XDG_RUNTIME_DIR = saved.runtime;
+      if (saved.report === undefined) delete process.env.REPORT_FILE;
+      else process.env.REPORT_FILE = saved.report;
+      server.close();
+    }
+  });
+
+  it("keeps the widgets an app says it offers, and asks an app already running to open its own window", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const runtime = join(folder, "runtime");
+    mkdirSync(join(runtime, "x-de"), { recursive: true });
+    const server = createServer((socket) => void socket.write(`${JSON.stringify({ shell: "launch widget-app" })}\n${JSON.stringify({ shell: "launch widget-app" })}\n`));
+    server.listen(join(runtime, "x-de", "wm.sock"));
+    const saved = { runtime: process.env.XDG_RUNTIME_DIR, report: process.env.REPORT_FILE };
+    const report = join(folder, "widget.json");
+    process.env.XDG_RUNTIME_DIR = runtime;
+    process.env.REPORT_FILE = report;
+    try {
+      const ended = run_session([widget_app], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: join(folder, "host.log") } });
+      await until(() => existsSync(report) && readFileSync(report, "utf8") !== "");
+      expect(JSON.parse(readFileSync(report, "utf8"))).toMatchObject({ message: { open_app: true } });
+      expect(JSON.parse(readFileSync(join(process.env.XDG_CONFIG_HOME!, "x-de", "app_widgets.json"), "utf8"))).toMatchObject({ "widget-app": { name: "Widget app", widgets: [{ id: "today" }] } });
+      process.emit("SIGTERM");
+      await ended;
     } finally {
       process.env.XDG_RUNTIME_DIR = saved.runtime;
       if (saved.report === undefined) delete process.env.REPORT_FILE;

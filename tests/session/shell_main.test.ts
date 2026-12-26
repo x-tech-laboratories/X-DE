@@ -179,6 +179,26 @@ describe("run_shell", () => {
     server.close();
   });
 
+  it("asks for an app's widget window over the slot its page leaves, and hides it when the slot goes", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "x-de-shell-")), "wm.sock");
+    const server = createServer(() => undefined);
+    server.listen(path);
+    await run_shell({ apps: [], pages: "/pages", preload: "/preload.js", wm_socket: path });
+    const call = fake.handlers.get("x-de:call");
+    const settings = (fake.handlers.get("x-de:state")?.() as { settings: ShellSettings }).settings;
+    const app = { app_id: "x-pad", app_name: "X-Pad", widget: "pad", name: "Pad", size: "fill" as const };
+    const tab = { id: "t", name: "Widgets", widgets: [{ id: "pad-1", kind: "app" as const, app, folded: false, data: {} }] };
+    call?.({}, "set_settings", [{ ...settings, desktop: { ...settings.desktop, widgets: { ...settings.desktop.widgets, shown: true, collapsed: false, tabs: [tab], active_tab: "t" } } }]);
+    const wanted = () => fake.posted.filter((message): message is { app_widgets: Record<string, { shell: unknown; width: number }[]> } => typeof message === "object" && message !== null && "app_widgets" in message).at(-1)?.app_widgets["x-pad"];
+
+    call?.({}, "place_widgets", [[{ id: "pad-1", x: 10, y: 40, width: 260, height: 300 }]]);
+    expect(wanted()).toEqual([expect.objectContaining({ id: "pad-1", widget: "pad", width: 260, shell: expect.objectContaining({ role: "layer" }) })]);
+    call?.({}, "place_widgets", [[]]);
+    expect(wanted()).toEqual([expect.objectContaining({ id: "pad-1", shell: null })]);
+    call?.({}, "set_settings", [settings]);
+    server.close();
+  });
+
   it("shows the notifications and tray items the system process passes on, and sends the user's answers back", async () => {
     const path = join(mkdtempSync(join(tmpdir(), "x-de-shell-")), "wm.sock");
     const server = createServer(() => undefined);
