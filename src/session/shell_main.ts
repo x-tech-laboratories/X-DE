@@ -9,7 +9,9 @@ import { app, BrowserWindow, dialog, ipcMain, screen, wpeNode } from "wpe-node/e
 
 import type { DriverEvent, DriverRequest } from "../driver/protocol.ts";
 import { control_path } from "../wm/control.ts";
-import type { AppInfo, DeviceClass, Panel, TrustedAppInfo, TrustOffer } from "../shell/bridge.ts";
+import type { AppInfo, DeviceClass, Panel, TrustedAppInfo, TrustOffer, WidgetSlot } from "../shell/bridge.ts";
+import type { AppWidget } from "../shell/settings.ts";
+import type { WantedWidgets } from "./app_widgets.ts";
 import { check_password } from "./password.ts";
 import { linux_desktop_controls, type DesktopControls } from "@x-tech-laboratories/x-app/agent/desktop_controls";
 import { desktop_entries, icon_file, launch_entry, type DesktopEntry } from "@x-tech-laboratories/x-app/agent/desktop_entries";
@@ -17,7 +19,7 @@ import { desktop_entries, icon_file, launch_entry, type DesktopEntry } from "@x-
 import { SettingsFile, settings_path } from "./settings_file.ts";
 import { follow_system_status } from "./system_status.ts";
 import { SessionState } from "./state.ts";
-import { desktop_surfaces, phone_surfaces, tray_menu_rows, widget_reserve, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
+import { app_widget_windows, desktop_surfaces, phone_surfaces, tray_menu_rows, widget_reserve, type LayerSettings, type Surface, type SurfaceName } from "./surfaces.ts";
 import { link_window_manager } from "./wm_link.ts";
 
 export interface ShellOptions {
@@ -43,11 +45,11 @@ export interface ShellOptions {
 
 /** What the shell asks of the system process, over the worker's port to it: an app to start, or an event for an app's
  *  platform driver, such as a click on its notification. */
-export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } } | { untrust: string } | { trust_answer: { offer: number; trust: boolean } };
+export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } } | { untrust: string } | { app_widgets: WantedWidgets } | { trust_answer: { offer: number; trust: boolean } };
 
 /** What the system process tells the shell: a request from an app's platform driver, an app that ended, or the apps
  *  it offers now, after the user trusted one. */
-export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] } | { trust_offers: TrustOffer[] } | { stop: true };
+export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] } | { trust_offers: TrustOffer[] } | { app_widgets: AppWidget[] } | { stop: true };
 
 const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
 /** Parts that come and go often: once made, each is hidden rather than closed, keeping its page loaded, so it shows at
@@ -91,6 +93,10 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     save: (settings) => settings_file.write(settings),
     untrust: (app_id) => ask({ untrust: app_id }),
     answer_trust: (offer, trust) => ask({ trust_answer: { offer, trust } }),
+    place_widgets: (slots) => {
+      widget_slots = slots;
+      want_widgets();
+    },
     pick_image: () => pick_image(),
     system: {
       change: (change) => system_status.change(change),
@@ -123,6 +129,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     if ("app_ended" in news) return state.app_ended(news.app_ended);
     if ("apps" in news) return state.set_apps(news.apps);
     if ("trusted" in news) return state.set_trusted(news.trusted);
+    if ("app_widgets" in news) return state.set_app_widgets(news.app_widgets);
     if ("trust_offers" in news) return state.set_trust_offers(news.trust_offers);
     const { app_id, request, client = app_id } = news.app_request;
     state.app_request(app_id, request, (event) => ask({ app_event: { app_id: client, event } }), client);
@@ -176,6 +183,19 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     }
   };
 
+  // The apps' widgets, each app's own window laid over the room the sidebar's page leaves; the system process hands the
+  // apps what changed.
+  let widget_slots: WidgetSlot[] = [];
+  let widgets_told = "{}";
+  const want_widgets = () => {
+    if (device.class !== "desktop") return;
+    const wanted = app_widget_windows(state.state().settings, widget_slots);
+    const text = JSON.stringify(wanted);
+    if (text === widgets_told) return;
+    widgets_told = text;
+    ask({ app_widgets: wanted });
+  };
+
   // Glass's shell is one window filling the display, with no layer role: WPE's DRM display has no compositor.
   const glass_window = () => {
     if (open.has("glass")) return;
@@ -203,6 +223,8 @@ export async function run_shell(options: ShellOptions): Promise<void> {
       }
       open.delete(name);
       shown.window.close();
+      // The next sidebar's page says where its slots are once it is up, so the apps' windows open over it, not under.
+      if (name === "widgets") widget_slots = [];
     }
     for (const surface of wanted) {
       const shown = open.get(surface.name);
@@ -328,6 +350,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
 
   state.subscribe(() => {
     arrange();
+    want_widgets();
     const current = state.state();
     for (const window of [...[...open.values()].map((shown) => shown.window), ...lock_screens.values(), ...(settings_window ? [settings_window] : [])]) if (!window.isDestroyed()) window.webContents.send("x-de:state", current);
   });

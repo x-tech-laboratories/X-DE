@@ -1,7 +1,7 @@
 // What the shell knows of the system and asks of it. The shell's pages see the system only through this, so they run
 // the same on X-DE's system process, which answers it over IPC, and on the stand-in a browser preview uses.
 
-import type { ShellSettings } from "./settings.ts";
+import type { AppWidget, ShellSettings } from "./settings.ts";
 
 /** The device classes, each with its own layout of the shell. */
 export type DeviceClass = "desktop" | "phone" | "glass";
@@ -184,6 +184,18 @@ export interface SystemState {
   trusted: TrustedAppInfo[];
   /** Apps waiting to be trusted or not; the notification asking may be long gone. */
   trust_offers: TrustOffer[];
+  /** The apps' widgets the widget sidebar can add. */
+  app_widgets: AppWidget[];
+}
+
+/** Where the widget sidebar's page leaves room for an app's widget, in the page's pixels. */
+export interface WidgetSlot {
+  /** The placed widget's id. */
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface ShellBridge {
@@ -249,4 +261,6 @@ export interface ShellBridge {
 
   /** Desktop: the pointer came onto the collapsed widget sidebar, or left it. */
   peek_widgets(on: boolean): void;
+  /** Desktop: the slots in view for apps' widgets, all of them each time; each app's window is laid over its own. */
+  place_widgets(slots: WidgetSlot[]): void;
 }

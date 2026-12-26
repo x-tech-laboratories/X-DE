@@ -8,7 +8,8 @@ import { DesktopShell } from "../../shell/desktop/DesktopShell.tsx";
 import { ContextMenus } from "@x-tech-laboratories/x-app/web/react/menus";
 
 import { WidgetSidebar, tab_icon } from "../../shell/desktop/widget_sidebar.tsx";
-import { with_widgets } from "../../shell/settings.ts";
+import { visible_slots } from "../../shell/desktop/app_widget.tsx";
+import { add_widget, settings_from, with_widgets, type AppWidget } from "../../shell/settings.ts";
 import { StandInBridge } from "../../shell/stand_in.ts";
 import { countdown_text, widget_info } from "../../shell/widgets/widgets.tsx";
 
@@ -200,3 +201,75 @@ function Editable({ bridge }: { bridge: StandInBridge }) {
     </>
   );
 }
+
+describe("an app's widget", () => {
+  const pad: AppWidget = { app_id: "x-pad", app_name: "X-Pad", widget: "pad", name: "Pad", size: "fill" };
+  // jsdom lays nothing out, so the boxes are given: the stack's, then the slot's.
+  const lay_out = (slot_top: number) =>
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.className.includes("desk_widgets_stack")) return new DOMRect(8, 50, 280, 600);
+      if (this.hasAttribute("data-widget-slot")) return new DOMRect(12.4, slot_top, 270, 300);
+      return new DOMRect();
+    });
+  const with_pad = (bridge: StandInBridge) => bridge.update_settings((settings) => with_widgets(settings, (widgets) => add_widget(widgets, widgets.tabs[0]!.id, pad)));
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is added from the tab's menu, and leaves room that the system hears of", () => {
+    lay_out(100);
+    const { bridge, view } = setup();
+    render(<ContextMenus />);
+    fireEvent.click(screen.getByLabelText("Today tab menu"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add X-Pad: Pad" }));
+    rerender(bridge, view);
+    expect(bridge.state().settings.desktop.widgets.tabs[0]?.widgets.at(-1)).toMatchObject({ id: "x-pad-pad", kind: "app", app: pad });
+    expect(bridge.widget_slots).toEqual([{ id: "x-pad-pad", x: 12, y: 100, width: 270, height: 300 }]);
+  });
+
+  it("gives its room up when folded, and while the sidebar is collapsed", () => {
+    lay_out(100);
+    const { bridge, view } = setup();
+    with_pad(bridge);
+    rerender(bridge, view);
+    expect(bridge.widget_slots).toHaveLength(1);
+    fireEvent.click(screen.getAllByLabelText("Fold").at(-1) as HTMLElement);
+    rerender(bridge, view);
+    expect(bridge.widget_slots).toEqual([]);
+    fireEvent.click(screen.getByLabelText("Open"));
+    rerender(bridge, view);
+    expect(bridge.widget_slots).toHaveLength(1);
+
+    bridge.update_settings((settings) => with_widgets(settings, (widgets) => ({ ...widgets, collapsed: true })));
+    rerender(bridge, view);
+    fireEvent.pointerEnter(screen.getByLabelText("Widgets"));
+    expect(bridge.widget_slots).toEqual([]);
+    expect(screen.getByText("Expand the sidebar to use this widget.")).toBeTruthy();
+  });
+
+  it("gives its room up while a menu is open over it", () => {
+    lay_out(100);
+    const { bridge, view } = setup();
+    render(<ContextMenus />);
+    with_pad(bridge);
+    rerender(bridge, view);
+    fireEvent.click(screen.getByLabelText("Pad menu"));
+    const menu = screen.getByRole("menu").closest<HTMLElement>("[popover]")!;
+    Object.assign(menu, { matches: (selector: string) => selector === ":popover-open" });
+    fireEvent(menu, new Event("toggle"));
+    expect(bridge.widget_slots).toEqual([]);
+  });
+
+  it("is left out while scrolled partly out of view", () => {
+    lay_out(500);
+    const { bridge, view } = setup();
+    with_pad(bridge);
+    rerender(bridge, view);
+    expect(visible_slots(view.container.querySelector<HTMLElement>(".desk_widgets_stack")!)).toEqual([]);
+  });
+
+  it("is kept with the settings, unless what was kept names no widget", () => {
+    const kept = (app: unknown) => settings_from({ desktop: { widgets: { tabs: [{ id: "t", name: "T", widgets: [{ id: "a", kind: "app", app, folded: false, data: {} }] }] } } }).desktop.widgets.tabs[0]?.widgets;
+    expect(kept(pad)).toHaveLength(1);
+    expect(kept({ ...pad, size: "huge" })).toEqual([]);
+    expect(kept(undefined)).toEqual([]);
+  });
+});

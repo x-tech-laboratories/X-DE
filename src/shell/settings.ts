@@ -1,5 +1,7 @@
 // The shell's settings, with their defaults. Each layout reads only its own part. See docs/shell.md.
 
+import { widget_sizes, type WidgetSize } from "@x-tech-laboratories/x-app/app/widgets";
+
 export type DesktopLayout = "dock" | "sidebar";
 export type PhoneNavigation = "gestures" | "buttons";
 export type Corner = "top_left" | "top_right" | "bottom_left" | "bottom_right";
@@ -7,14 +9,25 @@ export type CornerAction = "overview" | "launcher" | "sheet" | "show_desktop" | 
 /** Where an app is on Glass: its slide comes up by itself, only when swiped to, or it is listed in Other apps. */
 export type SlidePlace = "slideshow" | "swipe_only" | "other";
 
-/** The shell's own widgets. Apps' widgets join these once X-App defines them; see docs/shell.md#widgets. */
+/** The shell's own widgets; apps offer theirs beside them. See docs/shell.md#widgets. */
 export type WidgetKind = "clock" | "timer" | "note";
 export const widget_kinds: WidgetKind[] = ["clock", "timer", "note"];
+
+/** A widget an app offers, as the app names it, at the height the sidebar draws it. */
+export interface AppWidget {
+  app_id: string;
+  app_name: string;
+  widget: string;
+  name: string;
+  size: WidgetSize;
+}
 
 /** One widget placed in the widget sidebar: which kind, folded under its header or not, and its own settings. */
 export interface PlacedWidget {
   id: string;
-  kind: WidgetKind;
+  kind: WidgetKind | "app";
+  /** Which app's widget it is, for the kind "app". */
+  app?: AppWidget;
   folded: boolean;
   /** The widget's own data, such as a note's text. */
   data: Record<string, unknown>;
@@ -142,10 +155,14 @@ const one_of = <Value extends string>(value: string, allowed: readonly Value[], 
 const strings = (values: unknown[]) => values.filter((value): value is string => typeof value === "string");
 const slide_places: SlidePlace[] = ["slideshow", "swipe_only", "other"];
 
+function is_app_widget(value: unknown): value is AppWidget {
+  return is_record(value) && [value.app_id, value.app_name, value.widget, value.name].every((part) => typeof part === "string") && (widget_sizes as readonly unknown[]).includes(value.size);
+}
+
 function widget_tab(value: unknown): WidgetTab | null {
   if (!is_record(value) || typeof value.id !== "string" || typeof value.name !== "string" || !Array.isArray(value.widgets)) return null;
   const widgets = value.widgets.filter(
-    (widget): widget is PlacedWidget => is_record(widget) && typeof widget.id === "string" && widget_kinds.includes(widget.kind as WidgetKind) && typeof widget.folded === "boolean" && is_record(widget.data),
+    (widget): widget is PlacedWidget => is_record(widget) && typeof widget.id === "string" && (widget.kind === "app" ? is_app_widget(widget.app) : widget_kinds.includes(widget.kind as WidgetKind)) && typeof widget.folded === "boolean" && is_record(widget.data),
   );
   return { id: value.id, name: value.name, widgets };
 }
@@ -238,11 +255,12 @@ export function move_tab(widgets: WidgetSidebarSettings, id: string, by: -1 | 1)
   return { ...widgets, tabs: shifted(widgets.tabs, widgets.tabs.findIndex((tab) => tab.id === id), by) };
 }
 
-/** A new widget of `kind` at the foot of a tab. */
-export function add_widget(widgets: WidgetSidebarSettings, tab_id: string, kind: WidgetKind): WidgetSidebarSettings {
-  const id = fresh_id(kind, widget_ids(widgets));
-  const data = kind === "note" ? { text: "" } : {};
-  return { ...widgets, tabs: widgets.tabs.map((tab) => (tab.id === tab_id ? { ...tab, widgets: [...tab.widgets, { id, kind, folded: false, data }] } : tab)) };
+/** A new widget at the foot of a tab: one of the shell's own kinds, or one an app offers. */
+export function add_widget(widgets: WidgetSidebarSettings, tab_id: string, what: WidgetKind | AppWidget): WidgetSidebarSettings {
+  const own = typeof what === "string";
+  const id = fresh_id(own ? what : `${what.app_id}-${what.widget}`, widget_ids(widgets));
+  const placed: PlacedWidget = own ? { id, kind: what, folded: false, data: what === "note" ? { text: "" } : {} } : { id, kind: "app", app: what, folded: false, data: {} };
+  return { ...widgets, tabs: widgets.tabs.map((tab) => (tab.id === tab_id ? { ...tab, widgets: [...tab.widgets, placed] } : tab)) };
 }
 
 export function remove_widget(widgets: WidgetSidebarSettings, id: string): WidgetSidebarSettings {

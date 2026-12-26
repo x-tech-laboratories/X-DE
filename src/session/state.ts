@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
 
 import type { DriverEvent, DriverRequest, MenuItemSpec, TraySpec } from "../driver/protocol.ts";
-import { popup_ms, type PowerAction, type StatusChange, type AppInfo, type TrustedAppInfo, type TrustOffer, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WindowInfo, type Workspace } from "../shell/bridge.ts";
-import { default_settings, type ShellSettings } from "../shell/settings.ts";
+import { popup_ms, type PowerAction, type StatusChange, type AppInfo, type TrustedAppInfo, type TrustOffer, type DeviceInfo, type LockState, type Notice, type Panel, type SearchResult, type Status, type SystemState, type TrayItem, type TrayMenuItem, type WidgetSlot, type WindowInfo, type Workspace } from "../shell/bridge.ts";
+import { default_settings, type AppWidget, type ShellSettings } from "../shell/settings.ts";
 import type { WmView } from "../wm/control.ts";
 
 export interface SessionStateOptions {
@@ -26,6 +26,8 @@ export interface SessionStateOptions {
   unlock?: (password: string) => Promise<boolean>;
   /** Keeps the shell's settings after each change, so they outlast the session. */
   save?: (settings: ShellSettings) => void;
+  /** The widget sidebar's page left room for these apps' widgets; no part draws them, so the state does not change. */
+  place_widgets?: (slots: WidgetSlot[]) => void;
   /** Stops trusting an app; the system process answers with the apps and trusted apps as they are now. */
   untrust?: (app_id: string) => void;
   /** Answers an app waiting to be trusted. */
@@ -70,6 +72,7 @@ export const session_calls = [
   "open_panel",
   "back",
   "peek_widgets",
+  "place_widgets",
   "untrust",
   "answer_trust",
   "pick_image",
@@ -114,6 +117,7 @@ export class SessionState {
   #entries: AppInfo[] = [];
   #trusted: TrustedAppInfo[] = [];
   #trust_offers: TrustOffer[] = [];
+  #app_widgets: AppWidget[] = [];
   #current: SystemState;
   #listeners = new Set<() => void>();
 
@@ -166,6 +170,12 @@ export class SessionState {
   /** The apps waiting to be trusted or not, when the list changes. */
   set_trust_offers(offers: TrustOffer[]): void {
     this.#trust_offers = offers;
+    this.#changed();
+  }
+
+  /** The apps' widgets the sidebar can add, when they change. */
+  set_app_widgets(widgets: AppWidget[]): void {
+    this.#app_widgets = widgets;
     this.#changed();
   }
 
@@ -360,6 +370,9 @@ export class SessionState {
       case "open_panel":
         this.#open_panel(first as Panel);
         return undefined;
+      case "place_widgets":
+        this.#options.place_widgets?.(first as WidgetSlot[]);
+        return undefined;
       case "peek_widgets":
         if (Boolean(first) !== this.#widgets_peek) {
           this.#widgets_peek = Boolean(first);
@@ -480,6 +493,7 @@ export class SessionState {
       user: this.#options.user ?? { name: userInfo().username, host: hostname() },
       trusted: this.#trusted,
       trust_offers: this.#trust_offers,
+      app_widgets: this.#app_widgets,
       // The top of the stack is the window used last; one the stack does not hold yet comes after the rest.
       recent: [...(view.stack ?? [])].reverse().concat(view.windows.map((window) => window.id).filter((id) => !(view.stack ?? []).includes(id))).map(String),
     };

@@ -13,6 +13,7 @@ import type {
   ShellBridge,
   StatusChange,
   SystemState,
+  WidgetSlot,
   WindowInfo,
   Workspace,
 } from "./bridge.ts";
@@ -151,6 +152,10 @@ export class StandInBridge implements ShellBridge {
       trusted: [
         { id: "x-notes", name: "X-Notes", target: "/home/sam/Apps/x-notes", installed: true },
         { id: "old-tool", name: "old-tool", target: "/home/sam/Apps/old-tool", installed: false },
+      ],
+      app_widgets: [
+        { app_id: "x-tasks", app_name: "X-Tasks", widget: "today", name: "Due today", size: "medium" },
+        { app_id: "x-pad", app_name: "X-Pad", widget: "pad", name: "Pad", size: "fill" },
       ],
       trust_offers: [{ id: 1, name: "X-Budget", target: "/home/sam/Apps/x-budget" }],
       recent: ["w1", "w2", "w3", "w4", "w5"],
@@ -368,6 +373,13 @@ export class StandInBridge implements ShellBridge {
 
   peek_widgets(on: boolean): void {
     if (on !== this.current.widgets_peek) this.change({ widgets_peek: on });
+  }
+
+  /** Where the sidebar last left room for apps' widgets; the preview has no app windows to lay over it. */
+  widget_slots: WidgetSlot[] = [];
+
+  place_widgets(slots: WidgetSlot[]): void {
+    this.widget_slots = slots;
   }
 
   private active_workspace(): string {

@@ -2,7 +2,7 @@
 // headers, as Linux Sidebar has. It is apart from the vertical-tabs sidebar, which manages windows, and collapses to a
 // strip of its tabs' icons. See docs/shell.md#widgets.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { RenameField } from "@x-tech-laboratories/x-app/web/react/forms";
 import { Icon } from "@x-tech-laboratories/x-app/web/react/icons";
@@ -12,12 +12,13 @@ import { Ellipsis, LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRightClose, P
 
 import type { ShellBridge, SystemState } from "../bridge.ts";
 import { add_tab, add_widget, move_tab, move_widget, remove_tab, remove_widget, rename_tab, widget_kinds, with_widget, with_widgets, type WidgetSidebarSettings, type WidgetTab } from "../settings.ts";
-import { WidgetBody, widget_info } from "../widgets/widgets.tsx";
+import { offered_name, placed_info, WidgetBody, widget_info } from "../widgets/widgets.tsx";
+import { AppWidgetSlot, use_widget_slots } from "./app_widget.tsx";
 
 /** A tab's icon: its first widget's, or a grid for an empty tab. */
 export function tab_icon(tab: WidgetTab) {
   const first = tab.widgets[0];
-  return first ? widget_info[first.kind].icon : LayoutGrid;
+  return first ? placed_info(first).icon : LayoutGrid;
 }
 
 export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge: ShellBridge }) {
@@ -28,6 +29,8 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
   const tab = widgets.tabs.find((each) => each.id === widgets.active_tab) ?? widgets.tabs[0];
   const change = (part: Partial<typeof widgets>) => bridge.update_settings((settings) => with_widgets(settings, (was) => ({ ...was, ...part })));
   const open = !widgets.collapsed || (widgets.widen_on_hover && hovered);
+  const stack = useRef<HTMLDivElement>(null);
+  use_widget_slots(stack, bridge, !widgets.collapsed);
   // On X-DE the sidebar is a surface of its own, which the system widens while the pointer is over the strip.
   const hover = (on: boolean) => {
     set_hovered(on);
@@ -38,6 +41,7 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
 
   const tab_menu = (current: WidgetTab): MenuItem[] => [
     ...widget_kinds.map((kind) => ({ label: `Add ${widget_info[kind].name.toLowerCase()}`, run: () => edit((was) => add_widget(was, current.id, kind)) })),
+    ...system.app_widgets.map((offered) => ({ label: `Add ${offered_name(offered)}`, run: () => edit((was) => add_widget(was, current.id, offered)) })),
     { label: "New tab", run: () => { edit((was) => add_tab(was, "New tab")); set_renaming(true); }, separator_before: true },
     { label: "Rename tab", run: () => set_renaming(true) },
     { label: "Move tab earlier", run: () => edit((was) => move_tab(was, current.id, -1)), disabled: widgets.tabs[0]?.id === current.id },
@@ -84,9 +88,9 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
               </button>
             </div>
           )}
-          <div className="desk_widgets_stack">
+          <div className="desk_widgets_stack" ref={stack}>
             {tab?.widgets.map((widget) => {
-              const info = widget_info[widget.kind];
+              const info = placed_info(widget);
               return (
                 <Section
                   key={widget.id}
@@ -100,7 +104,8 @@ export function WidgetSidebar({ system, bridge }: { system: SystemState; bridge:
                   class_name={info.fill && !widget.folded ? "desk_widget desk_widget_fill" : "desk_widget"}
                   fold={{ open: !widget.folded, on_toggle: () => bridge.update_settings((settings) => with_widget(settings, widget.id, (was) => ({ ...was, folded: !was.folded }))) }}
                 >
-                  {!widget.folded && <WidgetBody widget={widget} save={(data) => bridge.update_settings((settings) => with_widget(settings, widget.id, (was) => ({ ...was, data })))} />}
+                  {!widget.folded && widget.kind === "app" && <AppWidgetSlot widget={widget} peeking={widgets.collapsed} />}
+                  {!widget.folded && widget.kind !== "app" && <WidgetBody widget={widget} save={(data) => bridge.update_settings((settings) => with_widget(settings, widget.id, (was) => ({ ...was, data })))} />}
                 </Section>
               );
             })}
