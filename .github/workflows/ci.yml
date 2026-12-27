@@ -1,15 +1,21 @@
 name: CI
 
+# The merge queue checks each change once, on the commit that lands. On a pull request the jobs are skipped, which the
+# ruleset takes as passed, so it can enter the queue; a push to main starts nothing.
 on:
-  push:
-    branches: [main]
   merge_group:
   pull_request:
     branches: [main]
   workflow_dispatch:
 
+# A push to a pull request cancels the run it replaces; a merge queue run is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ci:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,6 +34,7 @@ jobs:
   # X-DE's shell module, built with Nix against the WPE-Node host X-DE's flake pins. WPE WebKit comes from WPE-Node's
   # signed binary cache, which the flake offers.
   module:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -35,10 +42,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
-      # Off main, the two-hour build runs only when a change can reach the module.
+      # The two-hour build runs only when a change can reach the module.
       - id: changed
         run: |
-          if [ "${{ github.event_name }}" = push ] || [ "${{ github.event_name }}" = workflow_dispatch ] \
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] \
             || git diff --name-only HEAD^1 HEAD | grep -qE '^(module/|flake\.nix$|flake\.lock$|\.github/workflows/ci\.yml$)'; then
             echo build=true >> "$GITHUB_OUTPUT"
           fi
