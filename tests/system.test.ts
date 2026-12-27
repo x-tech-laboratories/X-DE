@@ -146,7 +146,7 @@ describe("x-de run's start", () => {
     }
   });
 
-  it("gives an app's notifications and tray items to the desktop's services, and the user's answers back to the app", async () => {
+  it("gives an app's notifications, icon count and tray items to the desktop's services, and the user's answers back to the app", async () => {
     const files = scratch();
     const shared = new SharedHost({ host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: files.log } });
     await shared.ready;
@@ -179,6 +179,7 @@ describe("x-de run's start", () => {
     shared.stop();
     expect(JSON.parse(readFileSync(files.report("notify-app"), "utf8"))).toEqual(["shown", "action 0", "closed", "tray click", "quit"]);
     expect(requests[0]).toMatchObject({ notification: "show", spec: { title: "Review X-DE docs", body: "Due at 22:00", actions: ["Snooze"] } });
+    expect(requests).toContainEqual({ badge: "set", count: 3 });
     expect(requests).toContainEqual(expect.objectContaining({ tray: "update", spec: expect.objectContaining({ tooltip: "Notify app", menu: [expect.objectContaining({ label: "Quit" })] }) }));
     expect(ended).toEqual(["notify-app"]);
   });

@@ -70,9 +70,9 @@ describe("port_driver", () => {
     port1.on("message", (request: DriverRequest) => sent.push(request));
     const driver = port_driver(port2);
 
-    expect(driver.badge.set({ count: 3, desktop_file: "x-tasks.desktop" })).toBe(true);
-    expect(driver.badge.set({ count: 0, desktop_file: null })).toBe(true);
-    for (const count of [-1, 1.5, Number.NaN, 2 ** 60]) expect(driver.badge.set({ count, desktop_file: null })).toBe(false);
+    expect(driver.badge?.set({ count: 3, desktop_file: "x-tasks.desktop" })).toBe(true);
+    expect(driver.badge?.set({ count: 0, desktop_file: null })).toBe(true);
+    for (const count of [-1, 1.5, Number.NaN, 2 ** 60]) expect(driver.badge?.set({ count, desktop_file: null })).toBe(false);
     await settle();
 
     expect(sent).toEqual([{ badge: "set", count: 3 }, { badge: "set", count: 0 }]);
