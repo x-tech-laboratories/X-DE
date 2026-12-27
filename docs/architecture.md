@@ -115,6 +115,7 @@ river, the compositor on every device (see "Windows")
     ├── platform driver: answers WPE-Node's calls
     ├── window manager: river's, placing every window
     ├── system services: app registry, permissions, lifecycle, memory
+    ├── session bus: the notification service and the icon counts, a worker each
     ├── app A: main code in a worker, daemon in a worker
     ├── app B: main code in a worker
     └── untrusted app C: its own sandboxed Node process
@@ -131,6 +132,10 @@ The system process is the Node process that hosts everything that is not drawing
 - **permissions**: checking every platform call against the app's manifest and the user's answers;
 - **routing**: carrying messages between each app's main code, its windows and other apps;
 - **memory**: watching each app's use and reclaiming it, as set out under [Memory](#memory).
+
+It never reads the D-Bus session bus on its main thread either. The notification service and the listener for other
+programs' icon counts each have a worker, since the D-Bus library throws on some malformed messages, which any program on
+the bus can send. That ends only the worker, which starts again after a growing delay.
 
 ### App main code and daemons
 

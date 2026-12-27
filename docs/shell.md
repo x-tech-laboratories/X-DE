@@ -448,6 +448,9 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `shell/desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A, Super+S and Escape, for the preview |
 | `shell/surface/`              | The page each layer surface loads on X-DE, drawing one part, and its preload      |
 | `shell/preview/`              | The preview page `npm run shell` serves                                           |
+| `src/notify_bus.ts`           | The notification service on the session bus, and which programs' notifications show |
+| `src/notify_bus_thread.ts`    | The worker that serves it, so no message on the bus can end X-DE                 |
+| `src/bus_worker.ts`           | Runs a listener on the session bus in a worker, and starts it again when it ends |
 | `src/launcher_counts.ts`      | The counts other programs on the session bus put on their icons                  |
 | `src/launcher_counts_thread.ts` | The worker that hears those counts, so no message on the bus can end X-DE     |
 | `src/session/state.ts`        | The state every surface draws from, and the pages' calls as window manager commands |
@@ -492,7 +495,12 @@ with no app to hear them. Programs that notify the way Linux desktops expect, th
 `org.freedesktop.Notifications` service on the session bus, reach the shell the same way, since X-DE's system process
 serves that service: notify-send, X-App's daemons (X-Tasks' reminders among them) and any other program. Their actions
 become the notification's buttons, a click invokes the `default` action when there is one, and closing it sends
-`NotificationClosed`. A desktop that already has a notification service keeps it, and X-DE says so in its log. The phone's layout and Glass on X-DE are still to come.
+`NotificationClosed`. A desktop that already has a notification service keeps it, and X-DE says so in its log. The
+service reads the bus in a worker of its own, since a malformed message, which any program can send, can end the D-Bus
+library's thread. It is back after a tenth of a second at first and twice as long each time, up to half a minute, and a
+program's `Notify` fails until then. What shows is kept in the system process, so the notifications stay, their ids are
+not given again, and a button pressed or a notification dismissed meanwhile reaches its program once the service is
+back. The phone's layout and Glass on X-DE are still to come.
 
 ## Quick settings and installed apps
 

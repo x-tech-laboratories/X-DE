@@ -157,9 +157,6 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
       replies.set(client, reply);
       tell_shell({ app_request: { app_id: app_named(app_name), request, client } });
     },
-  }).catch((error: unknown) => {
-    console.error(`[x-de] no notification service on the session bus: ${error instanceof Error ? error.message : String(error)}`);
-    return undefined;
   });
   if (notify_bus === null) console.error("[x-de] another notification service runs on the session bus; programs' notifications go there");
   // The counts other programs put on their icons reach the shell as an app's own does, each kept under its sender.
