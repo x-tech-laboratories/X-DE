@@ -8,12 +8,7 @@ import type { NotificationEvents, PlatformDriver, TrayEvents } from "wpe-node/ru
 
 import type { DriverEvent, DriverRequest } from "./protocol.ts";
 
-/** The driver's part for the count on an app's icon, which the npm release of WPE-Node does not type yet. */
-export interface BadgeDriver {
-  badge: { set(badge: { count: number; desktop_file: string | null }): boolean };
-}
-
-export function port_driver(port: MessagePort): PlatformDriver & BadgeDriver {
+export function port_driver(port: MessagePort): PlatformDriver {
   const notifications = new Map<number, NotificationEvents>();
   const trays = new Map<number, TrayEvents>();
   const send = (request: DriverRequest) => port.postMessage(request);

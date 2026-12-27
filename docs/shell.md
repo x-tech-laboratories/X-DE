@@ -521,10 +521,9 @@ a terminal when it asks for one, and its windows are named by its entry, by the 
 part of a reverse-domain id, so the dock and the top bar show its name and icon.
 
 The counts on the icons come two ways. An app X-DE runs sets its own with `app.setBadgeCount`, which reaches the shell
-through X-DE's platform driver and goes when the app ends or crashes; the WPE-Node release on npm (0.1.0) does not call
-the driver for it yet, so until the next one these apps show none. Any other program, such as an Electron, KDE or GNOME
-app, sends `com.canonical.Unity.LauncherEntry.Update` on the session bus, naming its desktop file, which finds its app
-as a window's app id does. X-DE takes the bus name `com.canonical.Unity`, so programs already running send theirs
+through X-DE's platform driver and goes when the app ends or crashes. Any other program, such as an Electron, KDE or
+GNOME app, sends `com.canonical.Unity.LauncherEntry.Update` on the session bus, naming its desktop file, which finds its
+app as a window's app id does. X-DE takes the bus name `com.canonical.Unity`, so programs already running send theirs
 again, and drops a program's count when it leaves the bus. An app two programs count for shows the count that came last,
 and a count for an app that is neither listed nor open is not shown. The bus is read in a worker of its own, since a
 malformed message can end the D-Bus library's thread: the counts then go, and come back when the worker has started

@@ -69,7 +69,7 @@ and without X-DE, and the `electron` module apps use is one piece of code in X-W
 ## X-DE runs on WPE-Node through its platform driver
 
 X-DE runs on WPE-Node, a separate project that X-WebView becomes: a small Electron replacement for any Linux
-developer, under the MIT license, in a GitHub organisation of its own and with no X-Tech or X-DE code in it. X-DE
+developer, under the MPL-2.0 license, in a GitHub organisation of its own and with no X-Tech or X-DE code in it. X-DE
 uses WPE-Node's core and implements its platform driver; it does not use WPE-Node's desktop integration module.
 
 WPE-Node has two parts:
