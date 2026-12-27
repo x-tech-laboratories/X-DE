@@ -3,11 +3,9 @@
 // and goes when the program that sent it leaves the bus. The bus is read in a worker (launcher_counts_thread.ts),
 // since dbus-next throws outside any handler on some messages, which any program can send.
 
-import { createRequire } from "node:module";
-import { Worker } from "node:worker_threads";
+import { keep_bus_worker, open_session_bus } from "./bus_worker.ts";
 
-type DbusNext = typeof import("dbus-next");
-type BusMessage = InstanceType<DbusNext["Message"]>;
+type BusMessage = InstanceType<typeof import("dbus-next")["Message"]>;
 
 /** The name a dock takes once it listens; programs already running send their counts again when it appears. */
 export const dock_name = "com.canonical.Unity";
@@ -85,16 +83,10 @@ const shown = (entry: { count: number; visible: boolean }) => (entry.visible ? e
 // ---------------------------------------------------------------------------------------------------------------------
 // Listening on the bus, in the worker
 
-/** Has dbus-next open the bus with Node's own sockets: its native addon is not safe to load in a worker. */
-export const node_socket_address = (address: string) => address.replaceAll(/(unix:(?:[^;]*,)?)path=/g, "$1socket=").replaceAll(/(unix:(?:[^;]*,)?)abstract=/g, "$1socket=\0");
-
 /** Listens for programs' counts, and takes the dock's name so running programs send theirs again. Another dock may hold
- *  the name; the counts are heard all the same. An error ends the worker this runs in, and so does the bus going away,
- *  which leaves the worker nothing to wait for. */
+ *  the name; the counts are heard all the same. */
 export async function listen_for_counts(sink: CountSink, bus_address?: string): Promise<void> {
-  const dbus = createRequire(import.meta.url)("dbus-next") as DbusNext;
-  const address = bus_address ?? process.env.DBUS_SESSION_BUS_ADDRESS;
-  const bus = dbus.sessionBus(address ? { busAddress: node_socket_address(address) } : {});
+  const { dbus, bus } = open_session_bus(bus_address);
   const counts = new SenderCounts(sink);
   bus.on("message", (message: BusMessage) => {
     if (message.type !== dbus.MessageType.SIGNAL || !message.sender) return;
@@ -114,10 +106,6 @@ export async function listen_for_counts(sink: CountSink, bus_address?: string): 
 // ---------------------------------------------------------------------------------------------------------------------
 // Keeping the worker running, in the system process
 
-const counts_thread = new URL(import.meta.url.endsWith(".ts") ? "./launcher_counts_thread.ts" : "./launcher_counts_thread.js", import.meta.url);
-
-const longest_delay_in_milliseconds = 5 * 60_000;
-
 export interface FollowOptions {
   /** The bus to listen on; the session's unless given. */
   bus_address?: string;
@@ -125,47 +113,26 @@ export interface FollowOptions {
   first_delay_in_milliseconds?: number;
 }
 
-/** Hears programs' counts from a worker. When it ends, as on a message dbus-next cannot read or a bus that went away,
- *  every count it told of is taken off and it starts again after a delay; a worker that ran for longer than the longest
- *  delay starts the delays over. */
+/** Hears programs' counts from a worker, and takes off every count it told of when it ends. */
 export function follow_launcher_counts(sink: CountSink, { bus_address, first_delay_in_milliseconds = 1000 }: FollowOptions = {}): { close(): void } {
   const showing = new Map<string, LauncherCount>();
-  let delay = first_delay_in_milliseconds;
-  let last_reason = "";
-  let closed = false;
-  let worker: Worker;
-  let restart: NodeJS.Timeout | undefined;
-
-  const start = () => {
-    const started = Date.now();
-    let reason = "the session bus went away or could not be reached";
-    worker = new Worker(counts_thread, { workerData: { bus_address }, name: "launcher counts" });
-    worker.on("message", (count: LauncherCount) => {
+  const worker = keep_bus_worker<LauncherCount>({
+    thread: "launcher_counts_thread",
+    name: "launcher counts",
+    ended_message: "icon counts from the session bus stopped, and start again soon",
+    bus_address,
+    first_delay_in_milliseconds,
+    longest_delay_in_milliseconds: 5 * 60_000,
+    heard(count) {
       const key = `${count.sender}/${count.app_name}`;
       if (count.count > 0) showing.set(key, count);
       else showing.delete(key);
       sink(count);
-    });
-    worker.on("error", (error: unknown) => (reason = error instanceof Error ? error.message : String(error)));
-    worker.once("exit", () => {
-      if (closed) return;
+    },
+    ended() {
       for (const count of showing.values()) sink({ ...count, count: 0 });
       showing.clear();
-      // The same reason again, such as a computer with no session bus, is said once.
-      if (reason !== last_reason) console.error(`[x-de] icon counts from the session bus stopped, and start again soon: ${reason}`);
-      last_reason = reason;
-      if (Date.now() - started > longest_delay_in_milliseconds) delay = first_delay_in_milliseconds;
-      restart = setTimeout(start, delay).unref();
-      delay = Math.min(delay * 2, longest_delay_in_milliseconds);
-    });
-  };
-  start();
-
-  return {
-    close() {
-      closed = true;
-      clearTimeout(restart);
-      void worker.terminate();
     },
-  };
+  });
+  return { close: () => worker.close() };
 }

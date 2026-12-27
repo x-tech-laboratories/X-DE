@@ -2,8 +2,9 @@
 
 import { parentPort, workerData } from "node:worker_threads";
 
+import type { BusWorkerData } from "./bus_worker.ts";
 import { listen_for_counts } from "./launcher_counts.ts";
 
-const { bus_address } = workerData as { bus_address?: string };
+const { bus_address } = workerData as BusWorkerData;
 
 await listen_for_counts((count) => parentPort?.postMessage(count), bus_address);
