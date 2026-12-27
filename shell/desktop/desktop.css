@@ -22,6 +22,9 @@
 .desk ul { margin: 0; padding: 0; list-style: none; }
 
 .desk_mark { flex: none; }
+/* The count on an app's icon: Halon's badge over its top right corner. */
+.desk_counted { position: relative; display: flex; flex: none; }
+.desk_icon_count { position: absolute; top: calc(-1 * var(--space-4)); right: calc(-1 * var(--space-4)); display: flex; }
 .desk_detail { color: var(--text-tertiary); font-size: var(--text-caption); }
 .desk_label { font-size: var(--text-label); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); padding: 0 var(--space-2); }
 .desk_raised { background: var(--surface-shell-card, var(--surface-default)); box-shadow: 0 1px 2px var(--shadow-card); color: var(--text-heading); }

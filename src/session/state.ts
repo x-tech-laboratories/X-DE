@@ -106,6 +106,8 @@ export class SessionState {
   #notice_replies = new Map<string, { id: number; reply: (event: DriverEvent) => void }>();
   #popups: string[] = [];
   #trays = new Map<string, { item: TrayItem; id: number; reply: (event: DriverEvent) => void }>();
+  /** The counts on apps' icons by who sent them, the latest last; `name` is an app's id or its desktop file's name. */
+  #counts = new Map<string, { name: string; count: number }>();
   #tray_open: string | null = null;
   #pinned: string | null = null;
   #panel: Panel = "none";
@@ -206,9 +208,9 @@ export class SessionState {
     } else if (name === "launcher" || name === "overview" || name === "sheet") this.#open_panel(this.#panel === name ? "none" : name);
   }
 
-  /** A request from an app's platform driver: a notification to show or close, or a tray item to make, change or
-   *  remove. `client` keeps apart requests from different senders for one app, such as the app's window and its
-   *  daemon on the session bus; it is the app's id unless given. */
+  /** A request from an app's platform driver: a notification to show or close, a tray item to make, change or
+   *  remove, or the count on its icon. `client` keeps apart requests from different senders for one app, such as the
+   *  app's window and its daemon on the session bus; it is the app's id unless given. */
   app_request(app_id: string, request: DriverRequest, reply: (event: DriverEvent) => void, client = app_id): void {
     if ("notification" in request) {
       if (request.notification === "show") {
@@ -220,6 +222,10 @@ export class SessionState {
         reply({ notification: spec.id, event: "shown" });
         if (!this.#settings.appearance.do_not_disturb) this.#pop(id);
       } else this.#close_notice(`${client}/${request.id}`);
+    } else if ("badge" in request) {
+      if (request.count === (this.#counts.get(client)?.count ?? 0)) return;
+      this.#counts.delete(client);
+      if (request.count > 0) this.#counts.set(client, { name: app_id, count: request.count });
     } else {
       const id = `${app_id}/${request.tray === "destroy" ? request.id : request.spec.id}`;
       if (request.tray === "destroy") {
@@ -230,8 +236,10 @@ export class SessionState {
     this.#changed();
   }
 
-  /** An app ended: its tray items go, and its notifications stay in the list with nobody left to hear them. */
+  /** An app ended: its tray items and its count go, and its notifications stay in the list with nobody left to hear
+   *  them. */
   app_ended(app_id: string): void {
+    this.#counts.delete(app_id);
     for (const [id, tray] of this.#trays) if (tray.item.app_id === app_id) this.#trays.delete(id);
     for (const id of this.#notice_replies.keys()) if (id.startsWith(`${app_id}/`)) this.#notice_replies.delete(id);
     if (this.#tray_open && !this.#trays.has(this.#tray_open)) this.#close_tray();
@@ -465,19 +473,25 @@ export class SessionState {
       const last = app.entry ? app.id.toLowerCase().split(".").at(-1) : undefined;
       if (last && !owner.has(last)) owner.set(last, app.id);
     }
+    const app_of = (name: string) => owner.get(name.toLowerCase()) ?? name;
     const windows: WindowInfo[] = view.windows.map((window) => ({
       id: String(window.id),
-      app_id: window.app_id === shell_app_id ? "settings" : (owner.get(window.app_id.toLowerCase()) ?? window.app_id),
+      app_id: window.app_id === shell_app_id ? "settings" : app_of(window.app_id),
       title: window.title,
       focused: window.id === view.focused,
       minimized: window.minimized,
       workspace: String(window.workspace),
     }));
+    // A count goes by its app as a window does, and one for an app the shell neither lists nor shows a window of is left
+    // out. An app two programs count for, such as two of its instances, shows the count that came last.
+    const known = new Set([...apps.map((app) => app.id), ...windows.map((window) => window.app_id)]);
+    const counts = new Map([...this.#counts.values()].map(({ name, count }) => [app_of(name), count] as const).filter(([app_id]) => known.has(app_id)));
     const workspaces: Workspace[] = view.workspaces.map((number) => ({ id: String(number), name: String(number), active: number === view.workspace }));
     return {
       device: this.#options.device,
       apps,
       windows,
+      counts: [...counts].map(([app_id, count]) => ({ app_id, count })),
       workspaces,
       notices: this.#notices,
       popups: this.#popups,

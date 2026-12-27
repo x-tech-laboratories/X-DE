@@ -11,7 +11,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts", "shell/**/*.ts", "shell/**/*.tsx"],
       // Worker and page entries only hand over to code tested on its own; the preview is a tool.
-      exclude: ["shell/preview/**", "shell/surface/main.tsx", "src/app_thread.ts", "src/session/shell_thread.ts"],
+      exclude: ["shell/preview/**", "shell/surface/main.tsx", "src/app_thread.ts", "src/launcher_counts_thread.ts", "src/session/shell_thread.ts"],
       thresholds: {
         autoUpdate: coverage_ratchet,
         lines: 98,

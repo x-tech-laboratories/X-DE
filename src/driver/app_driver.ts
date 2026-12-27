@@ -1,6 +1,6 @@
-// The platform driver an app's worker installs: its notifications and tray items go to X-DE's system process over
-// the worker's driver port, and what the user does with them comes back the same way. The parts X-DE does not answer
-// yet are left to WPE-Node's own driver for ordinary desktops.
+// The platform driver an app's worker installs: its notifications, tray items and the count on its icon go to X-DE's
+// system process over the worker's driver port, and what the user does with them comes back the same way. The parts
+// X-DE does not answer yet are left to WPE-Node's own driver for ordinary desktops.
 
 import type { MessagePort } from "node:worker_threads";
 
@@ -8,7 +8,12 @@ import type { NotificationEvents, PlatformDriver, TrayEvents } from "wpe-node/ru
 
 import type { DriverEvent, DriverRequest } from "./protocol.ts";
 
-export function port_driver(port: MessagePort): PlatformDriver {
+/** The driver's part for the count on an app's icon, which the npm release of WPE-Node does not type yet. */
+export interface BadgeDriver {
+  badge: { set(badge: { count: number; desktop_file: string | null }): boolean };
+}
+
+export function port_driver(port: MessagePort): PlatformDriver & BadgeDriver {
   const notifications = new Map<number, NotificationEvents>();
   const trays = new Map<number, TrayEvents>();
   const send = (request: DriverRequest) => port.postMessage(request);
@@ -53,6 +58,14 @@ export function port_driver(port: MessagePort): PlatformDriver {
       destroy(id) {
         trays.delete(id);
         send({ tray: "destroy", id });
+      },
+    },
+    badge: {
+      // The port says which app it is, so its desktop file is not needed.
+      set({ count }) {
+        if (!Number.isSafeInteger(count) || count < 0) return false;
+        send({ badge: "set", count });
+        return true;
       },
     },
   };
