@@ -63,4 +63,19 @@ describe("port_driver", () => {
     expect(sent.at(-1)).toEqual({ tray: "destroy", id: 4 });
     port1.close();
   });
+
+  it("sends the count on the app's icon, and says at once that it shows", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const sent: DriverRequest[] = [];
+    port1.on("message", (request: DriverRequest) => sent.push(request));
+    const driver = port_driver(port2);
+
+    expect(driver.badge.set({ count: 3, desktop_file: "x-tasks.desktop" })).toBe(true);
+    expect(driver.badge.set({ count: 0, desktop_file: null })).toBe(true);
+    for (const count of [-1, 1.5, Number.NaN, 2 ** 60]) expect(driver.badge.set({ count, desktop_file: null })).toBe(false);
+    await settle();
+
+    expect(sent).toEqual([{ badge: "set", count: 3 }, { badge: "set", count: 0 }]);
+    port1.close();
+  });
 });

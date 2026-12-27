@@ -239,7 +239,7 @@ describe("run_session", () => {
     }
   });
 
-  it("shows notifications programs send on the session bus, and tells them when they close", async () => {
+  it("shows notifications and icon counts programs send on the session bus, and tells them when a notification closes", async () => {
     const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
     const runtime = join(folder, "runtime");
     mkdirSync(join(runtime, "x-de"), { recursive: true });
@@ -254,8 +254,8 @@ describe("run_session", () => {
     const client = dbus.sessionBus({ busAddress: address });
     try {
       const ended = run_session([report_app], { host: fake_host, environment: { ...process.env, FAKE_HOST_LOG: join(folder, "host.log") } });
-      const owner = async () => (await (await client.getProxyObject("org.freedesktop.DBus", "/org/freedesktop/DBus")).getInterface("org.freedesktop.DBus").NameHasOwner!("org.freedesktop.Notifications")) as boolean;
-      while (!(await owner())) await new Promise((resolve) => setTimeout(resolve, 20));
+      const owned = async (name: string) => (await (await client.getProxyObject("org.freedesktop.DBus", "/org/freedesktop/DBus")).getInterface("org.freedesktop.DBus").NameHasOwner!(name)) as boolean;
+      while (!((await owned("org.freedesktop.Notifications")) && (await owned("com.canonical.Unity")))) await new Promise((resolve) => setTimeout(resolve, 20));
       const notifications = (await client.getProxyObject("org.freedesktop.Notifications", "/org/freedesktop/Notifications")).getInterface("org.freedesktop.Notifications");
       const closed: number[] = [];
       notifications.on("NotificationClosed", (id: number) => closed.push(id));
@@ -263,6 +263,9 @@ describe("run_session", () => {
       // The sender closes it; the shell takes it away and says so, and the bus tells the sender.
       await notifications.CloseNotification!(id);
       await until(() => closed.includes(id));
+      // A program's count reaches the shell's pages.
+      client.send(dbus.Message.newSignal("/", "com.canonical.Unity.LauncherEntry", "Update", "sa{sv}", ["application://report-app.desktop", { count: new dbus.Variant("x", BigInt(4)), "count-visible": new dbus.Variant("b", true) }]));
+      await until(() => host_lines(join(folder, "host.log")).some((line) => (line.message as { command?: { payload?: string } } | undefined)?.command?.payload?.includes('"counts":[{"app_id":"report-app","count":4}]')));
       process.emit("SIGTERM");
       await ended;
     } finally {

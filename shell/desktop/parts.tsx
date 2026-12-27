@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icon, SearchIcon, SettingsIcon, CloseIcon, LockIcon, ChevronDownIcon, ChevronRightIcon } from "@x-tech-laboratories/x-app/web/react/icons";
+import { Badge } from "@x-tech-laboratories/x-app/web/react/badges";
 import { open_context_menu, Popover, type MenuItem } from "@x-tech-laboratories/x-app/web/react/menus";
 import { LayoutGrid, PanelLeftClose, PanelLeftOpen, PanelRight, Power, Wifi, WifiOff, Volume2, VolumeX, Battery, BatteryCharging, Cable } from "lucide-react";
 
@@ -24,6 +25,31 @@ export function AppMark({ app, size = 24 }: { app: AppInfo | undefined; size?: n
 }
 
 export const app_named = (system: SystemState, id: string) => system.apps.find((app) => app.id === id);
+
+/** The count an app put on its icon; 0 for none. */
+export const icon_count = (system: SystemState, id: string) => system.counts.find((counted) => counted.app_id === id)?.count ?? 0;
+
+/** An app's name and the count on its icon, for a screen reader and a tooltip. */
+export function counted_name(system: SystemState, id: string): string {
+  const name = app_named(system, id)?.name ?? id;
+  const count = icon_count(system, id);
+  return count > 0 ? `${name}, count ${count}` : name;
+}
+
+/** An app's icon with its count on the corner; whatever holds it says the count, by counted_name. */
+export function CountedMark({ system, id, size }: { system: SystemState; id: string; size: number }) {
+  const count = icon_count(system, id);
+  return (
+    <span className="desk_counted">
+      <AppMark app={app_named(system, id)} size={size} />
+      {count > 0 && (
+        <span className="desk_icon_count" aria-hidden="true">
+          <Badge tone="info">{count > 99 ? "99+" : count}</Badge>
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** The windows of the workspace showing, in the order the compositor lists them. */
 export function current_windows(system: SystemState): WindowInfo[] {
@@ -206,7 +232,7 @@ export function Dock({ system, bridge, open }: { system: SystemState; bridge: Sh
   const edge = system.settings.desktop.dock.edge;
 
   const entry = (id: string) => {
-    const app = app_named(system, id);
+    const name = counted_name(system, id);
     const has_windows = system.windows.some((window) => window.app_id === id);
     const focused = system.windows.some((window) => window.app_id === id && window.focused);
     return (
@@ -214,15 +240,15 @@ export function Dock({ system, bridge, open }: { system: SystemState; bridge: Sh
         <button
           type="button"
           className={focused ? "desk_dock_app desk_raised" : "desk_dock_app"}
-          aria-label={app?.name ?? id}
-          title={app?.name ?? id}
+          aria-label={name}
+          title={name}
           onClick={(event) => {
             const several = click_app(bridge, system, id);
             if (several) set_choosing({ anchor: event.currentTarget, windows: several });
           }}
           onContextMenu={(event) => open_context_menu(event, app_menu(bridge, system, id))}
         >
-          <AppMark app={app} size={system.settings.desktop.dock.icon_size} />
+          <CountedMark system={system} id={id} size={system.settings.desktop.dock.icon_size} />
           <span className={has_windows ? "desk_dot desk_dot_on" : "desk_dot"} />
         </button>
       </li>
@@ -466,12 +492,13 @@ export function Launcher({ system, bridge, close, initial = "" }: { system: Syst
             <li key={app.id}>
               <button
                 type="button"
+                aria-label={counted_name(system, app.id)}
                 onClick={() => {
                   bridge.launch(app.id);
                   close();
                 }}
               >
-                <AppMark app={app} size={36} />
+                <CountedMark system={system} id={app.id} size={36} />
                 <span className="desk_grid_name" title={app.name}>
                   {app.name}
                 </span>

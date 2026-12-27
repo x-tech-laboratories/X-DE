@@ -12,6 +12,7 @@ import { SharedHost, type SpawnHostOptions } from "wpe-node/host";
 import { resolve_app, type AppLaunch } from "../apps.ts";
 import type { AppInfo, DeviceClass } from "../shell/bridge.ts";
 import { System, type DesktopServices } from "../system.ts";
+import { follow_launcher_counts } from "../launcher_counts.ts";
 import { serve_notify_bus } from "../notify_bus.ts";
 import type { DriverEvent } from "../driver/protocol.ts";
 import { widgets_argument } from "@x-tech-laboratories/x-app/app/widget_windows";
@@ -81,7 +82,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
   const daemon_socket = daemon_runner_path(process.env);
   const daemon_server = daemon_socket ? await serve_lines(daemon_socket, (socket, line) => answer_daemon_request(socket, line, daemons)).catch(refused) : null;
   if (daemon_socket && daemon_server === null) console.error(`[x-de] another daemon runner answers at ${daemon_socket}; apps start their own daemons`);
-  // The apps' platform drivers reach the shell, which shows their notifications and tray items, through this process.
+  // The apps' platform drivers reach the shell, which shows their notifications, tray items and counts, through this process.
   const replies = new Map<string, (event: DriverEvent) => void>();
   // Apps start only once the shell runs, so the shell is there for their first request.
   const tell_shell = (item: ShellNews) => shell.postMessage(item);
@@ -161,6 +162,10 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
     return undefined;
   });
   if (notify_bus === null) console.error("[x-de] another notification service runs on the session bus; programs' notifications go there");
+  // The counts other programs put on their icons reach the shell as an app's own does, each kept under its sender.
+  const launcher_counts = follow_launcher_counts(({ app_name, sender, count }) => {
+    tell_shell({ app_request: { app_id: app_name, request: { badge: "set", count }, client: `count:${sender}/${app_name}` } });
+  });
   // An app a launcher ran on its own, X-DE offers to trust; once trusted, the shell lists it and it runs inside X-DE.
   // Settings lists the trusted apps, and untrusting one there takes it out of the shell's apps.
   const trust_changed = () => {
@@ -198,6 +203,7 @@ export async function run_session(targets: string[], host: SpawnHostOptions, sto
     process.off("SIGTERM", stop);
     launch_server?.close();
     notify_bus?.close();
+    launcher_counts.close();
     daemon_server?.close();
     connection.end();
     port1.close();

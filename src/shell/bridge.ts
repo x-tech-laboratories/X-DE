@@ -49,6 +49,13 @@ export interface TrustedAppInfo {
   installed: boolean;
 }
 
+/** The count an app put on its icon, such as how many items are unread. */
+export interface AppCount {
+  app_id: string;
+  /** 1 or more. */
+  count: number;
+}
+
 /** An open window, from the compositor's foreign-toplevel list; native windows included. */
 export interface WindowInfo {
   id: string;
@@ -158,6 +165,8 @@ export interface SystemState {
   device: DeviceInfo;
   apps: AppInfo[];
   windows: WindowInfo[];
+  /** The counts on apps' icons; an app with none is not listed. */
+  counts: AppCount[];
   workspaces: Workspace[];
   notices: Notice[];
   /** The notifications showing as popups now; each goes after a few seconds. */

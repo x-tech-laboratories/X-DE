@@ -281,6 +281,69 @@ describe("SessionState", () => {
   });
 });
 
+describe("SessionState and the counts on apps' icons", () => {
+  const no_reply = () => undefined;
+  const installed = (id: string, aliases: string[] = []) => ({ id, name: id, home: null, input: [], system: false, entry: true, icon: null, aliases });
+
+  it("shows an app's count until it is 0 or the app ends", () => {
+    const { state } = make();
+    expect(state.state().counts).toEqual([]);
+
+    state.app_request("x-tasks", { badge: "set", count: 3 }, no_reply);
+    expect(state.state().counts).toEqual([{ app_id: "x-tasks", count: 3 }]);
+    state.app_request("x-tasks", { badge: "set", count: 0 }, no_reply);
+    expect(state.state().counts).toEqual([]);
+
+    state.app_request("x-tasks", { badge: "set", count: 4 }, no_reply);
+    state.app_ended("x-tasks");
+    expect(state.state().counts).toEqual([]);
+  });
+
+  it("finds the app a desktop file names, and shows the count that came last", () => {
+    const { state } = make();
+    // The counts may come before the installed apps are read.
+    state.app_request("ORG.kde.kmail2", { badge: "set", count: 7 }, no_reply, "count::1.5/ORG.kde.kmail2");
+    state.app_request("kmail", { badge: "set", count: 8 }, no_reply, "count::1.6/kmail");
+    expect(state.state().counts).toEqual([]);
+    state.set_entries([installed("org.kde.kmail2", ["kmail"])]);
+    expect(state.state().counts).toEqual([{ app_id: "org.kde.kmail2", count: 8 }]);
+
+    // The other sender's count is left when the last one goes.
+    state.app_request("kmail", { badge: "set", count: 0 }, no_reply, "count::1.6/kmail");
+    expect(state.state().counts).toEqual([{ app_id: "org.kde.kmail2", count: 7 }]);
+  });
+
+  it("changes nothing for the count a sender already shows, nor makes it the latest", () => {
+    const { state } = make();
+    state.app_request("x-tasks", { badge: "set", count: 2 }, no_reply, "count::1.4/x-tasks");
+    state.app_request("x-tasks", { badge: "set", count: 5 }, no_reply);
+    let changes = 0;
+    state.subscribe(() => changes++);
+
+    state.app_request("x-tasks", { badge: "set", count: 2 }, no_reply, "count::1.4/x-tasks");
+    state.app_request("x-tasks", { badge: "set", count: 0 }, no_reply, "count::1.9/x-tasks");
+
+    expect(changes).toBe(0);
+    expect(state.state().counts).toEqual([{ app_id: "x-tasks", count: 5 }]);
+  });
+
+  it("gives an app of the same last name its own window and count, and shows none for an app it does not know", () => {
+    const state = new SessionState({
+      device: { class: "desktop", width: 1, height: 1 },
+      apps: [{ id: "calendar", name: "Calendar", home: null, input: [], system: false }],
+      send: () => undefined,
+      launch: () => undefined,
+    });
+    state.set_entries([installed("org.gnome.Calendar")]);
+    state.app_request("org.gnome.Calendar", { badge: "set", count: 3 }, no_reply, "count::1.4/org.gnome.Calendar");
+    expect(state.state().counts).toEqual([]);
+
+    state.set_view({ ...view, windows: [{ id: 3, app_id: "org.gnome.Calendar", title: "December", workspace: 2, floating: false, minimized: false, fullscreen: false, maximized: false }] });
+    expect(state.state().windows[0]?.app_id).toBe("org.gnome.Calendar");
+    expect(state.state().counts).toEqual([{ app_id: "org.gnome.Calendar", count: 3 }]);
+  });
+});
+
 describe("SessionState and the computer's installed apps", () => {
   it("lists them after X-DE's own, lends an X-app its entry's icon, names windows by their entries, and starts them itself", () => {
     const sent: string[] = [];

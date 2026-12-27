@@ -7,7 +7,7 @@ import { Icon, CloseIcon } from "@x-tech-laboratories/x-app/web/react/icons";
 import { Battery, BatteryCharging, Bell, BellOff, Bluetooth, ChevronLeft, Circle, Moon, Square, Sun, Wifi, WifiOff } from "lucide-react";
 
 import type { ShellBridge, SystemState, WindowInfo } from "../bridge.ts";
-import { AppMark, NoticeBody, Results, SearchField, app_named, recent_windows, use_search } from "../desktop/parts.tsx";
+import { AppMark, CountedMark, NoticeBody, Results, SearchField, app_named, counted_name, recent_windows, use_search } from "../desktop/parts.tsx";
 import { clock_time } from "../format.ts";
 import { use_system } from "../use_system.ts";
 import { handle_gesture, pulled_down } from "./gestures.ts";
@@ -146,12 +146,13 @@ export function PhoneHome({ system, bridge, opened }: { system: SystemState; bri
             <li key={app.id}>
               <button
                 type="button"
+                aria-label={counted_name(system, app.id)}
                 onClick={() => {
                   bridge.launch(app.id);
                   opened();
                 }}
               >
-                <AppMark app={app} size={40} />
+                <CountedMark system={system} id={app.id} size={40} />
                 <span>{app.name}</span>
               </button>
             </li>

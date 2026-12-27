@@ -123,7 +123,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   const controls = options.controls ?? (process.env.X_DE_QUICK_SETTINGS === "off" ? no_controls : linux_desktop_controls());
   const system_status = follow_system_status(controls, (status) => state.set_system_status(status));
 
-  // The apps' notifications and tray items come from the system process, which runs the apps.
+  // The apps' notifications, tray items and counts come from the system process, which runs the apps.
   parentPort?.on("message", (news: ShellNews) => {
     if ("stop" in news) return system_status.stop();
     if ("app_ended" in news) return state.app_ended(news.app_ended);

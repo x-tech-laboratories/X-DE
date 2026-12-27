@@ -70,6 +70,7 @@ falls back. What X-DE answers each part with:
 | Shell             | Open a URL or path, show an item in its folder, trash            | Item links and the app that opens them                   |
 | Notifications     | An app's notices                                                 | The shell's notification centre, which also serves `org.freedesktop.Notifications` for daemons and other programs (built) |
 | Status item       | Tray rows, their menu and activation                             | The top bar's status area (built)                        |
+| Badge             | The count on an app's icon                                       | The dock and the launcher's grid, which also show the `com.canonical.Unity.LauncherEntry` counts of other programs (built) |
 | Clipboard, theme, displays | Copy and paste, dark mode and accent, screens            | The system process, Halon's tokens, output management    |
 | Lifecycle         | Single instance, autostart, an app's daemon, idle time, power    | The system process                                       |
 | Launch hand-off   | "Run this app" from the `wpe-node` launcher                      | The system process's app registry                        |

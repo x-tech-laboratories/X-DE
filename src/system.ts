@@ -20,7 +20,7 @@ export interface RunningApp {
   stop(): Promise<void>;
 }
 
-/** What answers the apps' platform driver: their notifications and tray items. */
+/** What answers the apps' platform driver: their notifications, tray items and icons' counts. */
 export interface DesktopServices {
   /** One request from an app; `reply` sends an event back to it while it runs. */
   request(app_id: string, request: DriverRequest, reply: (event: DriverEvent) => void): void;

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@x-tech-laboratories/x-app/web/react/test_stubs";
 
 import { DesktopShell } from "../../shell/desktop/DesktopShell.tsx";
-import { click_app, dock_entries, month_days, power_menu, sidebar_rows } from "../../shell/desktop/parts.tsx";
+import { click_app, dock_entries, icon_count, month_days, power_menu, sidebar_rows } from "../../shell/desktop/parts.tsx";
 import { StandInBridge } from "../../shell/stand_in.ts";
 
 let clock = 0;
@@ -59,6 +59,18 @@ describe("the dock", () => {
     expect(bridge.state().windows.find((window) => window.app_id === "x-fitness")?.minimized).toBe(true);
     fireEvent.click(within(dock).getByLabelText("X-Budget"));
     expect(bridge.state().windows.find((window) => window.app_id === "x-budget")?.focused).toBe(true);
+  });
+
+  it("shows the count on an app's icon in the dock and the launcher, 99+ over 99, and says it in full", () => {
+    const bridge = setup();
+    const dock = within(screen.getByLabelText("Dock"));
+    expect(dock.getByLabelText("X-Tasks, count 3").textContent).toBe("3");
+    expect(dock.getByLabelText("X-Media-Tracker, count 120").textContent).toBe("99+");
+    expect(dock.getByLabelText("X-Budget").textContent).toBe("");
+    expect(icon_count(bridge.state(), "constructor")).toBe(0);
+
+    fireEvent.click(dock.getByLabelText("All apps"));
+    expect(within(screen.getByRole("dialog", { name: "Launcher" })).getByLabelText("X-Tasks, count 3").textContent).toBe("3X-Tasks");
   });
 
   it("asks which window when an app has several", () => {

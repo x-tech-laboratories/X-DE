@@ -160,6 +160,8 @@ Both are part of every desktop layout, and cannot be turned off; what opens them
 
 - **Dock at the bottom**, centred, 56 px: the pinned apps, then a divider and the running apps that are not pinned,
   then the all-apps button that opens the launcher. A dot under an icon marks an app with open windows.
+- An app's count, such as how many items are unread, sits on its icon's top right corner as Halon's badge, here, in the
+  launcher's grid and on the phone's home: 99+ over 99, with the whole number in its name for a screen reader, and none at 0.
 - A click on an app with no window starts it; with one window, focuses it or minimises it if focused; with several,
   shows its windows' titles above the icon to pick from. A middle click opens a new window. Right-click gives the
   app's menu: its windows, Pin or Unpin, Quit.
@@ -446,6 +448,8 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `shell/desktop/DesktopShell.tsx` | The desktop's parts on one screen, with Super, Super+A, Super+S and Escape, for the preview |
 | `shell/surface/`              | The page each layer surface loads on X-DE, drawing one part, and its preload      |
 | `shell/preview/`              | The preview page `npm run shell` serves                                           |
+| `src/launcher_counts.ts`      | The counts other programs on the session bus put on their icons                  |
+| `src/launcher_counts_thread.ts` | The worker that hears those counts, so no message on the bus can end X-DE     |
 | `src/session/state.ts`        | The state every surface draws from, and the pages' calls as window manager commands |
 | `src/session/surfaces.ts`     | Which layer surfaces the layout and the open panel call for, and where each sits  |
 | `src/session/shell_main.ts`   | The shell's main code: one WPE-Node window per surface, opened and closed as they change, and a lock screen on each screen while locked |
@@ -507,6 +511,16 @@ themes. The apps X-DE runs come first, an X-app taking its icon from its folder'
 entry; the shell's own follow; then the rest by name. An installed app starts on its own, as its desktop entry says, in
 a terminal when it asks for one, and its windows are named by its entry, by the entry's `StartupWMClass` or by the last
 part of a reverse-domain id, so the dock and the top bar show its name and icon.
+
+The counts on the icons come two ways. An app X-DE runs sets its own with `app.setBadgeCount`, which reaches the shell
+through X-DE's platform driver and goes when the app ends or crashes; the WPE-Node release on npm (0.1.0) does not call
+the driver for it yet, so until the next one these apps show none. Any other program, such as an Electron, KDE or GNOME
+app, sends `com.canonical.Unity.LauncherEntry.Update` on the session bus, naming its desktop file, which finds its app
+as a window's app id does. X-DE takes the bus name `com.canonical.Unity`, so programs already running send theirs
+again, and drops a program's count when it leaves the bus. An app two programs count for shows the count that came last,
+and a count for an app that is neither listed nor open is not shown. The bus is read in a worker of its own, since a
+malformed message can end the D-Bus library's thread: the counts then go, and come back when the worker has started
+again, after a second at first and twice as long each time, up to five minutes.
 
 ## Settings
 

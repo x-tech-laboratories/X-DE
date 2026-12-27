@@ -105,6 +105,7 @@ export class StandInBridge implements ShellBridge {
         { id: "w4", app_id: "terminal", title: "~/X-Libs", focused: false, minimized: false, workspace: "1" },
         { id: "w5", app_id: "files", title: "Documents", focused: false, minimized: false, workspace: "2" },
       ],
+      counts: [{ app_id: "x-tasks", count: 3 }, { app_id: "x-media-tracker", count: 120 }],
       workspaces: [
         { id: "1", name: "1", active: true },
         { id: "2", name: "2", active: false },
