@@ -30,6 +30,7 @@ jobs:
       - run: npm run coverage
       - run: git diff --exit-code vitest.config.ts
       - run: npm run lint
+      - run: scripts/check_wpe_node_pin.sh
 
   # X-DE's shell module, built with Nix against the WPE-Node host X-DE's flake pins. WPE WebKit comes from WPE-Node's
   # signed binary cache, which the flake offers.

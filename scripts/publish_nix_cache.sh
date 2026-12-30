@@ -65,21 +65,24 @@ if [ -n "${RUN_DRY:-}" ]; then
     exit 0
 fi
 
-if ! gh release view "$tag" --repo "$repository" >/dev/null 2>&1; then
-    gh release create "$tag" --repo "$repository" --latest=false --title "Nix binary cache: $tag" \
-        --notes "Signed Nix substitutes for packages no public cache builds. Use https://github.com/$repository/releases/download/$tag as a substituter, with the public key in the flake's nixConfig."
-fi
-# Archives go up before the narinfos that name them, so a reader never finds a narinfo whose archive is missing. GitHub
-# limits how fast content is created, so files go up in small groups, and a refused group is retried after a wait.
-upload() {
+# GitHub limits how fast content is created and is out of reach at times, so a refused command is retried after a wait.
+persist() {
     local attempt
     for attempt in 1 2 3 4 5 6 7 8; do
-        gh release upload "$tag" --repo "$repository" --clobber "$@" && return 0
-        echo "upload refused (attempt $attempt), waiting" >&2
+        "$@" && return 0
+        echo "refused (attempt $attempt), waiting" >&2
         sleep $((attempt * 60))
     done
     return 1
 }
+have_release() {
+    gh release view "$tag" --repo "$repository" >/dev/null 2>&1 && return 0
+    gh release create "$tag" --repo "$repository" --latest=false --title "Nix binary cache: $tag" \
+        --notes "Signed Nix substitutes for packages no public cache builds. Use https://github.com/$repository/releases/download/$tag as a substituter, with the public key in the flake's nixConfig."
+}
+upload() { persist gh release upload "$tag" --repo "$repository" --clobber "$@"; }
+persist have_release
+# Archives go up before the narinfos that name them, so a reader never finds a narinfo whose archive is missing.
 in_groups() {
     local group=()
     for file in "$@"; do

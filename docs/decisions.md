@@ -104,6 +104,8 @@ runner gives each app its own `node` process.
   network session for separate cookies and storage.
 - WPE-Node draws on Wayland only. Native X11 apps still run through the compositor's XWayland, but no X-DE app gets
   an X11 window.
+- WPE-Node comes from two places: its window host from the flake's pin, its JavaScript from npm. Both have to be the
+  same version, or the host lacks requests the JavaScript makes; `scripts/check_wpe_node_pin.sh` fails CI otherwise.
 
 **Ruled out.**
 

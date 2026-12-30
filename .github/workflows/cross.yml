@@ -7,7 +7,7 @@ name: cross
 on:
   push:
     branches: [main]
-    paths: [flake.nix, flake.lock, "nix/**", .github/workflows/cross.yml, "scripts/publish_*.sh", package.json, package-lock.json, "src/**", "shell/**"]
+    paths: [flake.nix, flake.lock, "nix/**", .github/workflows/cross.yml, "scripts/publish_*.sh", scripts/retry_downloads.sh, package.json, package-lock.json, "src/**", "shell/**"]
   workflow_dispatch:
 
 permissions:
@@ -26,30 +26,37 @@ jobs:
       matrix:
         include:
           - cache: nix-cache-armv7l
+            webkit: wpe-node#packages.aarch64-linux.host-armv7l
             targets: packages.aarch64-linux.river-armv7l packages.aarch64-linux.x-de-armv7l
           - cache: nix-cache-aarch64
+            webkit: wpe-node#packages.aarch64-linux.wpewebkit^out,dev
             targets: packages.aarch64-linux.x-de-aarch64 packages.aarch64-linux.river
     env:
       TARGETS: ${{ matrix.targets }}
+      WEBKIT: ${{ matrix.webkit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
         with:
-          extra_nix_config: accept-flake-config = true
+          extra_nix_config: |
+            accept-flake-config = true
+            stalled-download-timeout = 60
       - name: Build
         id: build
         run: |
           targets=()
           for target in $TARGETS; do targets+=(".#$target"); done
-          plan=$(nix build --dry-run "${targets[@]}" 2>&1 || true)
+          plan=$(scripts/retry_downloads.sh nix build --dry-run "${targets[@]}") || { echo "$plan"; exit 1; }
           if ! grep -q "will be built" <<< "$plan"; then
             echo "Everything is in a cache already."
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           sed -n '/will be built/,/will be fetched/p' <<< "$plan" | head -80
+          # WebKit takes hours to compile, so it comes from WPE-Node's cache or the job stops here.
+          scripts/retry_downloads.sh nix build --max-jobs 0 --no-link --inputs-from . "$WEBKIT"
           status=0
-          timeout 300m nix build -L --keep-going --max-jobs 2 --no-link "${targets[@]}" > build.log 2>&1 || status=$?
+          timeout 300m scripts/retry_downloads.sh nix build -L --keep-going --max-jobs 2 --no-link "${targets[@]}" > build.log 2>&1 || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
           if [ "$status" -ne 0 ]; then
             grep -E "error:|FAILED|failed with exit code" build.log | head -60 || true
@@ -57,6 +64,8 @@ jobs:
           fi
       - name: Keep the build log
         if: always() && steps.build.outputs.skip != 'true'
+        # The log is only for reading, and the last step reports the build's own result.
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: build-log-${{ matrix.cache }}
