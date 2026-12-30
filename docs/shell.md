@@ -344,11 +344,25 @@ How it is built:
   surface of the shell's over every window takes the touchpad while the slideshow runs, and draws the dots. Pinning
   drops that surface's input region, so the app gets the touchpad; unpinning, asked for by the app through the `x-de`
   module's `windows`, takes it back. The shell's surfaces use only standard protocols, as on every device.
+- **Without a compositor**, as Glass starts
+  ([decision](decisions.md#glass-starts-without-a-compositor-river-follows)), the shell's one window draws every slide:
+  the shell's own home screens, and an app's icon and name. A tap starts the app, or finds it running, and gives it the
+  display. The shell stays up until the app has a window, then hides, and the app's newest window shows alone. An app
+  that shows a window while it is not open waits until it is. When the app closes or hides its last window or ends, the
+  shell takes the display back on that app's slide, and a window the app shows after that waits for the next tap. So an
+  app that swaps one window for another, such as a splash screen for its main window, shows the new one before it closes
+  the old. An app whose page dies gives the display back and is ended, so the next tap starts it afresh. The camera
+  button gives the shell the display at any time: X-DE reads it from its input device, whatever window has the display.
+  An app left for the shell keeps running, hidden, so it shows at once the next time. The shell's page counts no time
+  while an app has the display, so the setting that unpins an app left alone does nothing there: it would count the
+  touches the app got as none.
 - **Memory.** With 1 GiB usable, only the slide showing and the next one are live pages; the others keep the
   screenshot of their last frame and have their web process ended, as [Memory](architecture.md#memory) sets out,
   and are reloaded a slide before they come up. A pinned app stays live until it is unpinned.
-- **Only apps with a touchpad layout.** Only apps whose manifest lists `touchpad` among their input are offered on
-  Glass, so every app answers the same swipes and the swipe down.
+- **Only apps that take the touchpad.** Every app named in `services.x-de.apps` counts as taking it
+  ([decision](decisions.md#on-glass-the-apps-the-session-is-given-count-as-taking-the-touchpad)). An app the user only
+  trusts, an installed Linux app and Settings are not offered. Once X-DE reads apps' manifests (#23), an app is offered
+  when its manifest lists `touchpad` among its input.
 
 Voice is not part of the first Glass layout: Linux has no hotword engine on Glass. When it comes, the set of commands
 stays fixed while an app is pinned, and commands that do not apply are refused rather than the set rebuilt, since
@@ -458,6 +472,8 @@ process shares with them are in `src/shell/`, and the shell's main code in `src/
 | `src/session/shell_main.ts`   | The shell's main code: one WPE-Node window per surface, opened and closed as they change, and a lock screen on each screen while locked |
 | `src/session/password.ts`     | Checks the account password for the lock screen, through PAM's `unix_chkpwd`     |
 | `src/session/session.ts`      | `x-de session`: the shell and the apps it starts in one window host               |
+| `src/session/camera_button.ts` | Glass's camera button, read from its input device                               |
+| `src/session/glass_display.ts` | Which window has Glass's display, the shell's or an app's, with no compositor    |
 
 The shell never reaches the system around the bridge. In the preview the stand-in answers it. On X-DE, `x-de session`
 runs the shell like an app, in a worker of the system process with its own session in the shared window host. Its main
@@ -500,7 +516,7 @@ service reads the bus in a worker of its own, since a malformed message, which a
 library's thread. It is back after a tenth of a second at first and twice as long each time, up to half a minute, and a
 program's `Notify` fails until then. What shows is kept in the system process, so the notifications stay, their ids are
 not given again, and a button pressed or a notification dismissed meanwhile reaches its program once the service is
-back. The phone's layout and Glass on X-DE are still to come.
+back. The phone's layout on X-DE is still to come.
 
 ## Quick settings and installed apps
 

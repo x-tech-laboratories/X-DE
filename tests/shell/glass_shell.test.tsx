@@ -71,6 +71,25 @@ describe("GlassShell", () => {
     expect(bridge.state().pinned).toBeNull();
   });
 
+  it("carries on from the app's slide when the app gives the display back, with no time passed while it was hidden", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    bridge.update_settings((settings) => ({ ...settings, glass: { ...settings.glass, unpin_after_seconds: 60 } }));
+    render(<GlassShell bridge={bridge} now={now} />);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "Enter" });
+
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    pass(600_000);
+    expect(bridge.state().pinned).toBe("x-tasks");
+    hidden.mockRestore();
+    act(() => bridge.pin(null));
+    expect(screen.queryByText("pinned")).toBeNull();
+    pass(7_000);
+    expect(screen.getByLabelText("X-Tasks home screen")).toBeTruthy();
+    pass(1_250);
+    expect(screen.queryByLabelText("X-Tasks home screen")).toBeNull();
+  });
+
   it("reads a mouse drag as a swipe", () => {
     const bridge = new StandInBridge({ device: "glass", now });
     render(<GlassShell bridge={bridge} now={now} />);
@@ -109,6 +128,23 @@ describe("GlassShell", () => {
     expect(screen.getByLabelText("Notifications").textContent).toContain("Review X-DE docs");
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.getByLabelText("Quick settings").textContent).toContain("87%");
+  });
+
+  it("shows an app with no home screen as its icon and name, or the hexagon and name without an icon", () => {
+    const bridge = new StandInBridge({ device: "glass", now });
+    const app = { home: null, input: ["touchpad"], system: false };
+    const state = { ...bridge.state(), apps: [{ ...app, id: "x-pad", name: "X-Pad", icon: "/apps/x pad/icon.svg" }, { ...app, id: "x-dev", name: "X-Dev", icon: null }] };
+    bridge.state = () => state;
+
+    render(<GlassShell bridge={bridge} now={now} />);
+    const with_icon = screen.getByLabelText("X-Pad");
+    expect(with_icon.textContent).toBe("X-Pad");
+    expect(with_icon.querySelector("img")?.getAttribute("src")).toBe("file:///apps/x%20pad/icon.svg");
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    const without_icon = screen.getByLabelText("X-Dev");
+    expect(without_icon.querySelector("img")).toBeNull();
+    expect(without_icon.querySelector("svg")).toBeTruthy();
   });
 });
 

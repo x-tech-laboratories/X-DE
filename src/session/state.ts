@@ -24,6 +24,8 @@ export interface SessionStateOptions {
   lock?: () => void;
   /** Unlocks the session when the password is the user's; answers whether it was. */
   unlock?: (password: string) => Promise<boolean>;
+  /** The user let the pinned app go. */
+  unpinned?: () => void;
   /** Keeps the shell's settings after each change, so they outlast the session. */
   save?: (settings: ShellSettings) => void;
   /** The widget sidebar's page left room for these apps' widgets; no part draws them, so the state does not change. */
@@ -189,6 +191,13 @@ export class SessionState {
     this.#changed();
   }
 
+  /** No app is pinned any more, as when Glass's shell has the display back from one. */
+  unpin(): void {
+    if (this.#pinned === null) return;
+    this.#pinned = null;
+    this.#changed();
+  }
+
   /** A command the window manager meant for the shell: a panel or the widget sidebar from a key binding, or an app to
    *  start. */
   shell_command(command: string): void {
@@ -254,6 +263,11 @@ export class SessionState {
     switch (name as SessionCall) {
       case "launch":
       case "show_home": {
+        // Glass has no window manager: its shell draws the slides itself, and the system process gives an app the display.
+        if (this.#options.device.class === "glass") {
+          if (name === "launch") this.#options.launch(text(first));
+          return undefined;
+        }
         // The shell's own apps and the computer's are the shell's to start: one already open comes forward, any other is
         // opened. Their windows may carry another app id, so the state's windows, already named, are searched.
         if (shell_apps.some((app) => app.id === text(first)) || this.#current.apps.some((app) => app.id === text(first) && app.entry)) {
@@ -374,6 +388,7 @@ export class SessionState {
       case "pin":
         this.#pinned = first === null ? null : text(first);
         this.#changed();
+        if (first === null) this.#options.unpinned?.();
         return undefined;
       case "open_panel":
         this.#open_panel(first as Panel);

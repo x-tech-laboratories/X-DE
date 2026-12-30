@@ -43,13 +43,13 @@ export interface ShellOptions {
   launch_entry?: (entry: DesktopEntry) => Promise<void>;
 }
 
-/** What the shell asks of the system process, over the worker's port to it: an app to start, or an event for an app's
- *  platform driver, such as a click on its notification. */
-export type ShellRequest = { launch: string } | { app_event: { app_id: string; event: DriverEvent } } | { untrust: string } | { app_widgets: WantedWidgets } | { trust_answer: { offer: number; trust: boolean } };
+/** What the shell asks of the system process, over the worker's port to it: an app to start, an event for an app's
+ *  platform driver, such as a click on its notification, or, on Glass, the display back from an app. */
+export type ShellRequest = { launch: string } | { home: true } | { app_event: { app_id: string; event: DriverEvent } } | { untrust: string } | { app_widgets: WantedWidgets } | { trust_answer: { offer: number; trust: boolean } };
 
-/** What the system process tells the shell: a request from an app's platform driver, an app that ended, or the apps
- *  it offers now, after the user trusted one. */
-export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] } | { trust_offers: TrustOffer[] } | { app_widgets: AppWidget[] } | { stop: true };
+/** What the system process tells the shell: a request from an app's platform driver, an app that ended, the apps it
+ *  offers now, after the user trusted one, or, on Glass, that the shell has the display back. */
+export type ShellNews = { app_request: { app_id: string; request: DriverRequest; client?: string } } | { app_ended: string } | { apps: AppInfo[] } | { trusted: TrustedAppInfo[] } | { trust_offers: TrustOffer[] } | { app_widgets: AppWidget[] } | { home: true } | { stop: true };
 
 const panels = new Set<SurfaceName>(["launcher", "sheet", "tray"]);
 /** Parts that come and go often: once made, each is hidden rather than closed, keeping its page loaded, so it shows at
@@ -117,6 +117,9 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     },
     lock: () => void lock(),
     unlock: (password) => unlock(password),
+    unpinned: () => {
+      if (glass) ask({ home: true });
+    },
   });
 
   // X_DE_QUICK_SETTINGS=off leaves the computer's settings alone, as the tests do.
@@ -126,6 +129,7 @@ export async function run_shell(options: ShellOptions): Promise<void> {
   // The apps' notifications, tray items and counts come from the system process, which runs the apps.
   parentPort?.on("message", (news: ShellNews) => {
     if ("stop" in news) return system_status.stop();
+    if ("home" in news) return state.unpin();
     if ("app_ended" in news) return state.app_ended(news.app_ended);
     if ("apps" in news) return state.set_apps(news.apps);
     if ("trusted" in news) return state.set_trusted(news.trusted);
@@ -196,7 +200,8 @@ export async function run_shell(options: ShellOptions): Promise<void> {
     ask({ app_widgets: wanted });
   };
 
-  // Glass's shell is one window filling the display, with no layer role: WPE's DRM display has no compositor.
+  // Glass's shell is one window filling the display, with no layer role: WPE's DRM display has no compositor. The system
+  // process hides it while an app has the display.
   const glass_window = () => {
     if (open.has("glass")) return;
     const window = new BrowserWindow({ title: "X-DE glass", width: device.width, height: device.height, fullscreen: true, backgroundColor: "#000000", webPreferences: { preload: options.preload } });

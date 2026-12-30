@@ -103,6 +103,10 @@ is written from its `define_app` when it is built.
 
 The exact fields are settled when the first app runs; this is the starting point.
 
+X-DE does not read manifests yet (#23). Until it does, an app's `devices.input` is taken to be the pointer and the
+keyboard, and on Glass also the touchpad for every app named in `services.x-de.apps`. A manifest's own list then takes
+over.
+
 ## Building and running an app
 
 ```sh

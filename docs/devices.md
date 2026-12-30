@@ -69,7 +69,7 @@ What the hardware layer (the glass-xe-nixos port) gives the shell, and what the 
 | Hardware | On mainline Linux | What X-DE uses it for |
 | --- | --- | --- |
 | Touchpad | Synaptics RMI4, three fingers | The slideshow's swipes and taps; apps' touchpad layout |
-| Camera button | A key event | Home: unpins the app showing and returns to the slideshow |
+| Camera button | A key event, `KEY_CAMERA` of the `gpio-keys` device, open to the `input` group | Home: unpins the app showing and returns to the slideshow |
 | Head detection | The glasshub controller, `glass-display worn` | Taken off: the display goes off, the slideshow pauses and notifications wait; put on: they show |
 | IMU | MPU9150 as an IIO device, with Glass's mounting matrix | A head-up nod wakes the display for a waiting notification |
 | Light sensor | LTR-506 as an IIO device | Automatic brightness, a setting, off by default |

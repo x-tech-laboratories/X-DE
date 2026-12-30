@@ -50,7 +50,8 @@
 .glass_facts { margin-top: 22px !important; font-size: 20px; color: #94a3b8; }
 
 .glass_bare { align-items: center; justify-content: center; gap: 16px; }
-.glass_bare h2 { font-size: 34px; font-weight: 400; }
+.glass_bare h2 { font-size: 34px; font-weight: 400; color: inherit; }
+.glass_icon { object-fit: contain; }
 
 .glass_list li { color: #cbd5e1; padding: 0 12px; margin: 0 -12px; border-radius: var(--radius-small, 4px); }
 .glass_list li.glass_picked { color: #fff; background: #16213a; }

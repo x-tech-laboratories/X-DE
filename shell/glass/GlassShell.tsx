@@ -1,11 +1,11 @@
 // Glass's shell: the slideshow of apps' home screens, one at a time, driven by the touchpad. On X-DE each app's slide
 // is its own window on its home screen and this page is the see-through layer over it that takes the touchpad and draws
-// the dots; in the preview it draws the home screens too, from the stand-in's snapshots.
+// the dots; in the preview, and on Glass with no compositor, it draws the slides too, and an opened app takes its place.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { AppInfo, Notice, ShellBridge, Status, SystemState } from "../bridge.ts";
-import { ago, clock_time, long_date } from "../format.ts";
+import { ago, clock_time, file_address, long_date } from "../format.ts";
 import { use_system } from "../use_system.ts";
 import {
   build_slides,
@@ -40,9 +40,11 @@ export function GlassShell({ bridge, now = Date.now, log }: { bridge: ShellBridg
   const [clock, set_clock] = useState(now());
   const shown = clamp(show, slides);
 
-  // The time passing: moves the slideshow on, and unpins an app left alone when the setting asks for it.
+  // The time passing: moves the slideshow on, and unpins an app left alone when the setting asks for it. While an app has
+  // the display this page is hidden and hears no touch, so no time passes for it.
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return;
       const at = now();
       set_clock(at);
       const state = latest.current;
@@ -58,6 +60,16 @@ export function GlassShell({ bridge, now = Date.now, log }: { bridge: ShellBridg
   useEffect(() => {
     if (slide?.kind === "app") bridge.show_home(slide.app_id);
   }, [bridge, slide]);
+
+  // An app that gave the display back on its own, as when it closed, is a slide again, and the slideshow carries on from it.
+  const pinned_before = useRef(system.pinned);
+  useEffect(() => {
+    const before = pinned_before.current;
+    pinned_before.current = system.pinned;
+    if (before === null || system.pinned !== null || latest.current.pinned !== before) return;
+    const at = now();
+    set_show((state) => ({ ...state, pinned: null, shown_at: at, touched_at: at }));
+  }, [system.pinned, now]);
 
   const move = (raw: Gesture) => {
     const result = gesture(clamp(latest.current, slides), slides, others, oriented(raw, system.settings.glass.reverse_swipes), now());
@@ -160,7 +172,8 @@ function PinnedApp({ app, bridge, system, clock }: { app: AppInfo | undefined; b
   );
 }
 
-/** An app's home screen: the shell's own for its system apps, the app's snapshot otherwise. */
+/** An app's home screen: the shell's own for its system apps, the app's snapshot otherwise, and its icon and name when
+ *  it has neither. */
 function Home({ app, system, bridge, clock }: { app: AppInfo | undefined; system: SystemState; bridge: ShellBridge; clock: number }) {
   if (!app) return null;
   if (app.id === "clock") return <ClockHome status={system.status} notices={system.notices} clock={clock} />;
@@ -170,7 +183,7 @@ function Home({ app, system, bridge, clock }: { app: AppInfo | undefined; system
   if (!snapshot) {
     return (
       <section className="glass_card glass_bare" aria-label={app.name}>
-        <AppMark />
+        <AppMark app={app} />
         <h2>{app.name}</h2>
       </section>
     );
@@ -307,9 +320,11 @@ function Strip({ notice, app }: { notice: Notice; app: AppInfo | undefined }) {
   );
 }
 
-function AppMark() {
+/** An app's icon, or X-Tech's hexagon for one without. */
+function AppMark({ app }: { app: AppInfo }) {
+  if (app.icon) return <img className="glass_icon" src={file_address(app.icon)} width="96" height="96" alt="" />;
   return (
-    <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true">
+    <svg width="96" height="96" viewBox="0 0 64 64" aria-hidden="true">
       <path d="M63 32 47.5 58.847 16.5 58.847 1 32 16.5 5.153 47.5 5.153Z" fill="#0088ff" />
     </svg>
   );
