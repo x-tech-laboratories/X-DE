@@ -38,8 +38,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
         with:
+          # WPE-Node's caches are named here, since Nix settles its caches before it reads a flake from --inputs-from.
           extra_nix_config: |
             accept-flake-config = true
+            extra-substituters = https://github.com/WPE-Node/wpe-node/releases/download/nix-cache https://github.com/WPE-Node/wpe-node/releases/download/nix-cache-armv7l https://github.com/WPE-Node/wpe-node/releases/download/nix-cache-armv7l-media
+            extra-trusted-public-keys = wpe-node-1:pF0NnI4/p/bLlYNRqxS3brafH5XasCEh8PA/WUTjO7c=
             stalled-download-timeout = 60
       - name: Build
         id: build
