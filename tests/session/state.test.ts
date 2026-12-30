@@ -135,6 +135,39 @@ describe("SessionState", () => {
     expect(state.search("LOG")).toEqual([{ kind: "window", id: "9", app_id: "foot", title: "Logs" }]);
   });
 
+  it("on Glass starts the app opened, leaves the slides to the page, and says when the pinned app is let go", () => {
+    const sent: string[] = [];
+    const launched: string[] = [];
+    let let_go = 0;
+    const state = new SessionState({
+      device: { class: "glass", width: 640, height: 360 },
+      apps: [{ id: "x-pad", name: "X-Pad", home: null, input: ["touchpad"], system: false }],
+      send: (command) => sent.push(command),
+      launch: (app_id) => launched.push(app_id),
+      unpinned: () => (let_go += 1),
+    });
+    state.call("show_home", ["x-pad"]);
+    expect(launched).toEqual([]);
+    state.call("launch", ["x-pad"]);
+    state.call("pin", ["x-pad"]);
+    expect(launched).toEqual(["x-pad"]);
+    expect(sent).toEqual([]);
+    expect(let_go).toBe(0);
+
+    state.call("pin", [null]);
+    expect(let_go).toBe(1);
+
+    // The display given back by the app itself: every page hears it once.
+    state.call("pin", ["x-pad"]);
+    let changes = 0;
+    state.subscribe(() => (changes += 1));
+    state.unpin();
+    state.unpin();
+    expect(state.state().pinned).toBeNull();
+    expect(changes).toBe(1);
+    expect(let_go).toBe(1);
+  });
+
   it("lists the windows most recently used first for the switcher, keeping the window list steady", () => {
     const { state } = make();
     state.set_view({ ...view, stack: [8, 7] });

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { resolve_app } from "../../src/apps.ts";
 import { app_icon, run_session, session_apps } from "../../src/session/session.ts";
 import { TrustStore } from "../../src/session/trust.ts";
 
@@ -35,11 +36,28 @@ const hand_over = (path: string, target: string, env?: Record<string, string>) =
   });
 const host_lines = (log: string) => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>) : []);
 
+/** What showed and hid on the display, app by app, in the order the window host heard it. */
+const shows_and_hides = (log: string) =>
+  host_lines(log)
+    .map((line) => ({ app: line.app, kind: (line.message as { command?: { kind: string } } | undefined)?.command?.kind }))
+    .filter(({ kind }) => kind === "show" || kind === "hide")
+    .map(({ app, kind }) => `${String(app)} ${kind}`);
+/** Windows shown while another had the display, which WPE's DRM display gives nothing to draw on. */
+const refused_windows = (log: string) => host_lines(log).filter((line) => "refused" in line);
+
 describe("session_apps", () => {
   it("lists the apps a session offers by their package names, ready to start", () => {
     const { launches, apps } = session_apps([report_app]);
     expect(apps).toEqual([{ id: "report-app", name: "report-app", home: null, input: ["pointer", "keyboard"], system: false, icon: null }]);
     expect(launches.get("report-app")?.app_path).toBe(report_app);
+  });
+
+  it("on Glass alone counts the apps it was given as taking the touchpad, and not one that is only trusted", () => {
+    const trusted = [resolve_app(report_app), resolve_app(notify_app)];
+    const inputs = (device?: "glass" | "phone" | "desktop") => Object.fromEntries(session_apps([report_app], trusted, device).apps.map((app) => [app.id, app.input]));
+    const usual = ["pointer", "keyboard"];
+    expect(inputs("glass")).toEqual({ "report-app": [...usual, "touchpad"], "notify-app": usual });
+    for (const device of ["phone", "desktop", undefined] as const) expect(inputs(device)).toEqual({ "report-app": usual, "notify-app": usual });
   });
 
   it("finds the icon an X-app ships in its resources folder", () => {
@@ -101,6 +119,121 @@ describe("run_session", () => {
       if (saved.report === undefined) delete process.env.REPORT_FILE;
       else process.env.REPORT_FILE = saved.report;
       server.close();
+    }
+  });
+
+  it("on Glass hides the shell before the app tapped shows, and the camera button shows the shell again, the app still running", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const runtime = join(folder, "runtime");
+    mkdirSync(runtime);
+    const log = join(folder, "host.log");
+    const saved = { runtime: process.env.XDG_RUNTIME_DIR, report: process.env.REPORT_FILE, stay: process.env.REPORT_STAY };
+    process.env.XDG_RUNTIME_DIR = runtime;
+    process.env.REPORT_FILE = join(folder, "%name.json");
+    process.env.REPORT_STAY = "1";
+    const shown = () => shows_and_hides(log);
+    try {
+      const environment = { ...process.env, FAKE_HOST_LOG: log, FAKE_HOST_TAP: "report-app" };
+      let press = () => undefined as void;
+      let closed = false;
+      const camera_button = (pressed: () => void) => {
+        press = pressed;
+        return { close: () => void (closed = true) };
+      };
+      const ended = run_session([report_app], { host: fake_host, environment }, undefined, "glass", camera_button);
+      await until(() => shown().length >= 3);
+      // The shell's page is told the app takes the touchpad, so its slide shows.
+      await until(() => host_lines(log).some((line) => (line.message as { command?: { payload?: string } } | undefined)?.command?.payload?.includes('"input":["pointer","keyboard","touchpad"]')));
+      expect(shown()).toEqual(["x-de-shell show", "x-de-shell hide", "report-app show"]);
+
+      press();
+      await until(() => shown().length >= 5);
+      expect(shown().slice(3)).toEqual(["report-app hide", "x-de-shell show"]);
+      expect(host_lines(log)).not.toContainEqual({ detach: "report-app" });
+      expect(refused_windows(log)).toEqual([]);
+
+      process.emit("SIGTERM");
+      await ended;
+      expect(closed).toBe(true);
+    } finally {
+      process.env.XDG_RUNTIME_DIR = saved.runtime;
+      for (const [key, value] of [["REPORT_FILE", saved.report], ["REPORT_STAY", saved.stay]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it("on Glass ends an app whose page dies, the shell back on the display first, and starts it afresh at the next tap", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const runtime = join(folder, "runtime");
+    mkdirSync(runtime);
+    const log = join(folder, "host.log");
+    const saved = { runtime: process.env.XDG_RUNTIME_DIR, report: process.env.REPORT_FILE, stay: process.env.REPORT_STAY };
+    process.env.XDG_RUNTIME_DIR = runtime;
+    process.env.REPORT_FILE = join(folder, "%name.json");
+    process.env.REPORT_STAY = "1";
+    const errors: string[] = [];
+    const error = console.error;
+    console.error = (...parts: unknown[]) => void errors.push(parts.join(" "));
+    try {
+      const environment = { ...process.env, FAKE_HOST_LOG: log, FAKE_HOST_TAP: "report-app", FAKE_HOST_PAGE_DIES: "report-app" };
+      const ended = run_session([report_app], { host: fake_host, environment }, undefined, "glass", () => ({ close: () => undefined }));
+      await until(() => shows_and_hides(log).length >= 7);
+      const first = ["x-de-shell show", "x-de-shell hide", "report-app show"];
+      expect(shows_and_hides(log)).toEqual([...first, "report-app hide", ...first]);
+      expect(refused_windows(log)).toEqual([]);
+
+      // The dead app left after its window was hidden and the shell's shown, and came back as a new one.
+      const steps = host_lines(log).map((line) => {
+        const attach = (line.attach as { app: string } | undefined)?.app;
+        if (attach) return `${attach} attach`;
+        if (line.detach) return `${String(line.detach)} detach`;
+        return `${String(line.app)} ${String((line.message as { command?: { kind: string } } | undefined)?.command?.kind)}`;
+      });
+      const left = steps.indexOf("report-app detach");
+      expect(left).toBeGreaterThan(steps.lastIndexOf("x-de-shell show"));
+      expect(steps.indexOf("report-app attach", left)).toBeGreaterThan(left);
+      expect(errors.join("\n")).toContain("the page of report-app died");
+      process.emit("SIGTERM");
+      await ended;
+    } finally {
+      console.error = error;
+      process.env.XDG_RUNTIME_DIR = saved.runtime;
+      for (const [key, value] of [["REPORT_FILE", saved.report], ["REPORT_STAY", saved.stay]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it("on Glass keeps the shell on the display when the app tapped is not one the session has", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "x-de-session-"));
+    const runtime = join(folder, "runtime");
+    mkdirSync(runtime);
+    const log = join(folder, "host.log");
+    const saved = process.env.XDG_RUNTIME_DIR;
+    process.env.XDG_RUNTIME_DIR = runtime;
+    const errors: string[] = [];
+    const error = console.error;
+    console.error = (...parts: unknown[]) => void errors.push(parts.join(" "));
+    try {
+      const environment = { ...process.env, FAKE_HOST_LOG: log, FAKE_HOST_TAP: "nothing-installed" };
+      const ended = run_session([report_app], { host: fake_host, environment }, undefined, "glass", () => ({ close: () => undefined }));
+      await until(() => errors.some((line) => line.includes("no app named nothing-installed to start")));
+      // The page hears of the pin and then of its end.
+      const last_state = () =>
+        host_lines(log)
+          .map((line) => (line.message as { command?: { payload?: string } } | undefined)?.command?.payload ?? "")
+          .filter((payload) => payload.includes('"pinned":'))
+          .at(-1) ?? "";
+      await until(() => last_state().includes('"pinned":null'));
+      expect(host_lines(log).some((line) => (line.message as { command?: { kind: string } } | undefined)?.command?.kind === "hide")).toBe(false);
+      process.emit("SIGTERM");
+      await ended;
+    } finally {
+      console.error = error;
+      process.env.XDG_RUNTIME_DIR = saved;
     }
   });
 

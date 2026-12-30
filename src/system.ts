@@ -2,7 +2,7 @@
 
 import { MessageChannel, Worker } from "node:worker_threads";
 
-import type { SharedHost } from "wpe-node/host";
+import type { HostConnection, SharedHost } from "wpe-node/host";
 import { serve_port } from "wpe-node/worker";
 
 import { worker_environment, type AppLaunch } from "./apps.ts";
@@ -22,6 +22,8 @@ export interface RunningApp {
 
 /** What answers the apps' platform driver: their notifications, tray items and icons' counts. */
 export interface DesktopServices {
+  /** Stands between an app and the window host, giving the connection the app uses in place of its own. */
+  connect?(app_id: string, connection: HostConnection): HostConnection;
   /** One request from an app; `reply` sends an event back to it while it runs. */
   request(app_id: string, request: DriverRequest, reply: (event: DriverEvent) => void): void;
   /** The app ended: whatever it showed that cannot outlive it goes. */
@@ -49,11 +51,12 @@ export class System {
   // Attaches the app to the shared host and starts its main code in a worker that reaches its session through a port.
   open(launch: AppLaunch): RunningApp {
     if (this.#apps.has(launch.id)) throw new Error(`${launch.name} is already running.`);
-    const connection = this.#shared.connect(launch.id, launch.name);
+    const services = this.#services;
+    const own_connection = this.#shared.connect(launch.id, launch.name);
+    const connection = services?.connect?.(launch.id, own_connection) ?? own_connection;
     const { port1, port2 } = new MessageChannel();
     serve_port(connection, port1);
     // The app's platform driver reaches the desktop's services over a port of its own.
-    const services = this.#services;
     const driver = services ? new MessageChannel() : null;
     if (services && driver) {
       const reply = (event: DriverEvent) => driver.port1.postMessage(event);
@@ -95,6 +98,11 @@ export class System {
 
   send(app_id: string, message: unknown): void {
     this.#apps.get(app_id)?.send(message);
+  }
+
+  /** Ends one app, settling once it has left the window host. */
+  async end(app_id: string): Promise<void> {
+    await this.#apps.get(app_id)?.stop();
   }
 
   // Ends every app, then the window host.

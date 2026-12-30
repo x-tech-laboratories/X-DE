@@ -432,6 +432,20 @@ describe("run_shell on Glass", () => {
     const state = fake.handlers.get("x-de:state")?.() as { device: { class: string } };
     expect(state.device.class).toBe("glass");
 
+    // Tapped, an app is the system process's to start and to give the display; let go, the shell asks for it back.
+    const call = (name: string, args: unknown[]) => fake.handlers.get("x-de:call")?.({}, name, args);
+    const pinned = () => (fake.handlers.get("x-de:state")?.() as { pinned: string | null } | undefined)?.pinned;
+    fake.posted.length = 0;
+    call("launch", ["x-pad"]);
+    call("pin", ["x-pad"]);
+    expect(fake.posted).toEqual([{ launch: "x-pad" }]);
+    call("pin", [null]);
+    expect(fake.posted).toEqual([{ launch: "x-pad" }, { home: true }]);
+    // The app gave the display back itself.
+    call("pin", ["x-pad"]);
+    fake.port_listeners.at(-1)?.({ home: true });
+    expect(pinned()).toBeNull();
+
     // With no window manager, what would go to it goes nowhere.
     fake.handlers.get("x-de:call")?.({}, "focus", ["1"]);
     // A change to the state reaches the window, and leaves it the only one, opened once.
