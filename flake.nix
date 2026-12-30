@@ -14,6 +14,9 @@
     ];
     extra-trusted-public-keys = [
       "wpe-node-1:pF0NnI4/p/bLlYNRqxS3brafH5XasCEh8PA/WUTjO7c="
+      # The organisation's key, which signs X-DE's builds.
+      "x-apps-2:kUrwnRenKvETykNXzrH0nsKULkydJltliI8Nv7AeK7U="
+      # X-DE's own key, which signed builds its caches still hold.
       "x-de-1:oxDooILAYlomMj4pXLlWIdfgqAiMIY6PsXhJR6bmZao="
     ];
   };
