@@ -458,8 +458,8 @@ export class SessionState {
   }
 
   /** The apps X-DE runs, then the shell's own, then the computer's others; an installed app that is one X-DE runs lends
-   *  it its icon and is listed once. */
-  #all_apps(): AppInfo[] {
+   *  it its icon and is listed once, and `merged` gives the listed app each of its names belongs to. */
+  #all_apps(): { apps: AppInfo[]; merged: Map<string, string> } {
     const matches = (entry: AppInfo, app: AppInfo) => [entry.id, ...(entry.aliases ?? [])].some((name) => name.toLowerCase() === app.id.toLowerCase() || name.toLowerCase().split(".").at(-1) === app.id.toLowerCase());
     const own = this.#apps.map((app) => {
       if (app.icon) return app;
@@ -467,8 +467,14 @@ export class SessionState {
       return entry?.icon ? { ...app, icon: entry.icon } : app;
     });
     const shell = shell_apps.filter((shell_app) => !this.#apps.some((app) => app.id === shell_app.id));
-    const others = this.#entries.filter((entry) => !own.some((app) => matches(entry, app)) && !shell.some((app) => app.id === entry.id));
-    return [...own, ...shell, ...others];
+    const others: AppInfo[] = [];
+    const merged = new Map<string, string>();
+    for (const entry of this.#entries) {
+      const into = own.find((app) => matches(entry, app)) ?? shell.find((app) => app.id === entry.id);
+      if (!into) others.push(entry);
+      else for (const name of [entry.id, ...(entry.aliases ?? [])]) merged.set(name.toLowerCase(), into.id);
+    }
+    return { apps: [...own, ...shell, ...others], merged };
   }
 
   #changed(): void {
@@ -478,7 +484,7 @@ export class SessionState {
 
   #build(): SystemState {
     const view = this.#view;
-    const apps = this.#all_apps();
+    const { apps, merged } = this.#all_apps();
     // A window goes by the app it belongs to: Settings' by the shell's id, an installed app's by its entry's id or one
     // of its aliases, the rest by their own.
     const owner = new Map<string, string>();
@@ -497,10 +503,10 @@ export class SessionState {
       minimized: window.minimized,
       workspace: String(window.workspace),
     }));
-    // A count goes by its app as a window does, and one for an app the shell neither lists nor shows a window of is left
-    // out. An app two programs count for, such as two of its instances, shows the count that came last.
+    // A count goes to its name's app, else to the app that name was merged into; an app two programs count shows the last.
     const known = new Set([...apps.map((app) => app.id), ...windows.map((window) => window.app_id)]);
-    const counts = new Map([...this.#counts.values()].map(({ name, count }) => [app_of(name), count] as const).filter(([app_id]) => known.has(app_id)));
+    const counted_app = (name: string) => (known.has(app_of(name)) ? app_of(name) : (merged.get(name.toLowerCase()) ?? app_of(name)));
+    const counts = new Map([...this.#counts.values()].map(({ name, count }) => [counted_app(name), count] as const).filter(([app_id]) => known.has(app_id)));
     const workspaces: Workspace[] = view.workspaces.map((number) => ({ id: String(number), name: String(number), active: number === view.workspace }));
     return {
       device: this.#options.device,

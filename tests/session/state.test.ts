@@ -369,11 +369,45 @@ describe("SessionState and the counts on apps' icons", () => {
     });
     state.set_entries([installed("org.gnome.Calendar")]);
     state.app_request("org.gnome.Calendar", { badge: "set", count: 3 }, no_reply, "count::1.4/org.gnome.Calendar");
-    expect(state.state().counts).toEqual([]);
+    expect(state.state().counts).toEqual([{ app_id: "calendar", count: 3 }]);
 
     state.set_view({ ...view, windows: [{ id: 3, app_id: "org.gnome.Calendar", title: "December", workspace: 2, floating: false, minimized: false, fullscreen: false, maximized: false }] });
     expect(state.state().windows[0]?.app_id).toBe("org.gnome.Calendar");
     expect(state.state().counts).toEqual([{ app_id: "org.gnome.Calendar", count: 3 }]);
+  });
+
+  it("shows no count for an app it does not know", () => {
+    const { state } = make();
+    state.app_request("org.example.Unknown", { badge: "set", count: 3 }, no_reply);
+    expect(state.state().counts).toEqual([]);
+  });
+
+  it("shows a count naming a desktop file merged into an app on that app, and names no window by it", () => {
+    const { state } = make();
+    state.set_entries([installed("org.example.X-Tasks", ["TasksFlatpak", "foot"]), installed("settings", ["ControlCenter"]), installed("foot")]);
+
+    for (const name of ["org.example.x-tasks", "tasksflatpak"]) {
+      state.app_request(name, { badge: "set", count: 2 }, no_reply, "count::1.4/merged");
+      expect(state.state().counts).toEqual([{ app_id: "x-tasks", count: 2 }]);
+      state.app_request(name, { badge: "set", count: 0 }, no_reply, "count::1.4/merged");
+    }
+    state.app_request("controlcenter", { badge: "set", count: 3 }, no_reply);
+    expect(state.state().counts).toEqual([{ app_id: "settings", count: 3 }]);
+
+    // An app's own id wins over a merged name.
+    state.app_request("controlcenter", { badge: "set", count: 0 }, no_reply);
+    state.app_request("foot", { badge: "set", count: 4 }, no_reply);
+    expect(state.state().counts).toEqual([{ app_id: "foot", count: 4 }]);
+
+    state.set_view({ ...view, windows: [{ id: 3, app_id: "org.example.X-Tasks", title: "Tasks", workspace: 2, floating: false, minimized: false, fullscreen: false, maximized: false }] });
+    expect(state.state().windows[0]?.app_id).toBe("org.example.X-Tasks");
+  });
+
+  it("lets an app's own alias win over a merged name", () => {
+    const { state } = make();
+    state.set_entries([installed("org.example.X-Tasks", ["kmail"]), installed("org.kde.kmail2", ["kmail"])]);
+    state.app_request("kmail", { badge: "set", count: 5 }, no_reply);
+    expect(state.state().counts).toEqual([{ app_id: "org.kde.kmail2", count: 5 }]);
   });
 });
 
