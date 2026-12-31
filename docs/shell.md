@@ -540,7 +540,8 @@ The counts on the icons come two ways. An app X-DE runs sets its own with `app.s
 through X-DE's platform driver and goes when the app ends or crashes. Any other program, such as an Electron, KDE or
 GNOME app, sends `com.canonical.Unity.LauncherEntry.Update` on the session bus, naming its desktop file, which finds its
 app as a window's app id does. X-DE takes the bus name `com.canonical.Unity`, so programs already running send theirs
-again, and drops a program's count when it leaves the bus. An app two programs count for shows the count that came last,
+again, and drops a program's count when it leaves the bus. A program that changes an app's count many times a second has
+only its latest count shown, about every 100 milliseconds. An app two programs count for shows the count that came last,
 and a count for an app that is neither listed nor open is not shown. The bus is read in a worker of its own, since a
 malformed message can end the D-Bus library's thread: the counts then go, and come back when the worker has started
 again, after a second at first and twice as long each time, up to five minutes.
