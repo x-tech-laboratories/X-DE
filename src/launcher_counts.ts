@@ -81,19 +81,71 @@ export class SenderCounts {
 const shown = (entry: { count: number; visible: boolean }) => (entry.visible ? entry.count : 0);
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Pacing a program that sends many counts
+
+/** The shortest time between two counts of one sender for one app. */
+export const pace_in_milliseconds = 100;
+
+/** Passes a count on at once after a quiet spell, and during a burst only the latest one at each step of the pace. */
+export class PacedCounts {
+  /** The counts passed on less than one step ago, by sender and app. */
+  #recent = new Map<string, { sent: number; latest: LauncherCount; timer: NodeJS.Timeout }>();
+  #sink: CountSink;
+
+  constructor(sink: CountSink) {
+    this.#sink = sink;
+  }
+
+  told(count: LauncherCount): void {
+    const key = `${count.sender}/${count.app_name}`;
+    const recent = this.#recent.get(key);
+    if (recent) recent.latest = count;
+    else this.#send(key, count);
+  }
+
+  /** Passes on what still waits for a sender that left the bus, and forgets the sender. */
+  left(sender: string): void {
+    for (const [key, { sent, latest, timer }] of this.#recent) {
+      if (latest.sender !== sender) continue;
+      clearTimeout(timer);
+      this.#recent.delete(key);
+      if (latest.count !== sent) this.#sink(latest);
+    }
+  }
+
+  #send(key: string, count: LauncherCount): void {
+    // The timer keeps no worker running whose bus went away.
+    const timer = setTimeout(() => this.#step(key), pace_in_milliseconds).unref();
+    this.#recent.set(key, { sent: count.count, latest: count, timer });
+    this.#sink(count);
+  }
+
+  #step(key: string): void {
+    const recent = this.#recent.get(key);
+    this.#recent.delete(key);
+    if (recent && recent.latest.count !== recent.sent) this.#send(key, recent.latest);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Listening on the bus, in the worker
 
 /** Listens for programs' counts, and takes the dock's name so running programs send theirs again. Another dock may hold
  *  the name; the counts are heard all the same. */
 export async function listen_for_counts(sink: CountSink, bus_address?: string): Promise<void> {
   const { dbus, bus } = open_session_bus(bus_address);
-  const counts = new SenderCounts(sink);
+  const paced = new PacedCounts(sink);
+  const counts = new SenderCounts((count) => paced.told(count));
   bus.on("message", (message: BusMessage) => {
     if (message.type !== dbus.MessageType.SIGNAL || !message.sender) return;
     if (message.interface === launcher_interface && message.member === "Update") {
       const update = launcher_update(message.body as unknown[]);
       if (update) counts.updated(message.sender, update);
-    } else if (message.sender === bus_name && message.member === "NameOwnerChanged") counts.left(String(message.body[0]));
+    } else if (message.sender === bus_name && message.member === "NameOwnerChanged") {
+      const sender = String(message.body[0]);
+      counts.left(sender);
+      paced.left(sender);
+    }
   });
 
   const listen = (rule: string) => bus.call(new dbus.Message({ destination: bus_name, path: bus_path, interface: bus_name, member: "AddMatch", signature: "s", body: [rule] }));
